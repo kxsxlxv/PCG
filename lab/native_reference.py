@@ -1,0 +1,97 @@
+"""Reference lane for native lab: canonical shell and unified_detail recipes.
+No old GLB import or EGL renderer. Not yet full Stage33 equipment/calibration
+parity. The caller passes a previously measured calibration report if present.
+"""
+from pathlib import Path
+import argparse, json, hashlib, sys
+from dataclasses import asdict
+from collections import Counter
+import numpy as np
+
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE.parent/"src"))
+from pcg.reference_grammar import build, baseline, RULES, MeasuredProfile
+import unified_detail as detail
+from native_geometry_helpers import fixtures,swept_pipe,strip,quad,PERIOD
+
+def dump(path,obj):
+    path.write_text(json.dumps(obj,sort_keys=True,allow_nan=False,indent=1),encoding="utf-8")
+
+def run(out, calibration=None):
+    out.mkdir(parents=True,exist_ok=False)
+    profiles={}
+    if calibration:
+        source=json.loads(calibration.read_text(encoding="utf-8-sig"))
+        profiles={x["building"]:MeasuredProfile(**x["profile"]) for x in source["calibration"]}
+        if len(profiles)!=10: raise ValueError("Expected 10 calibrated profiles")
+    cases=[]
+    for variant in (0,1):
+        for s in fixtures(variant):
+            f=s["footprint"]; bid=f.building_id
+            kw=dict(roof=s["roof"],eave=s["eave"],party_edges=s["party"])
+            v,ref=build(f,s["rule"],s["floors"],s["top"],volume=True,measured=profiles.get(bid),**kw)
+            base=baseline(f,RULES[s["rule"]],s["floors"],s["top"],**kw)
+            assert v.mass.shell==base.mass.shell and v.plan.footprint_digest==f.digest()
+            assert v.mass.actual_roof==s["roof"] and v.eave_m==s["eave"] and v.top_m==s["top"]
+            record=dict(id=s["id"],footprint=asdict(f),decision=v.decision(),architecture=asdict(v.plan),
+                        offset=[0.,0.,0.],source_constraints=kw,reference_grammar=ref.canonical())
+            q=detail.plan(record,swept_pipe,(f,v),ref,efficient=True)
+            parts=[]
+            def emit(module,kind,role,family,tri,primary,uv=None):
+                tri=np.asarray(tri,dtype=np.float64).reshape(-1,3,3)
+                assert np.isfinite(tri).all()
+                n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+                assert np.all(np.linalg.norm(n,axis=1)>1e-9)
+                if uv is None:
+                    # Metric local face U/Z; horizontal surfaces use XY.
+                    rows=[]
+                    for t,z in zip(tri,n):
+                        if abs(z[2])/np.linalg.norm(z)>.5: rows.append(t[:,:2])
+                        else:
+                            tangent=np.array([-z[1],z[0],0.])
+                            tangent/=np.linalg.norm(tangent)
+                            rows.append(np.c_[t@tangent,t[:,2]])
+                    uv=np.array(rows)
+                parts.append(dict(module=module,kind=kind,role=role,family=family,
+                                  primary=primary,triangles=tri.tolist(),uv=np.asarray(uv).reshape(-1,3,2).tolist()))
+            shell=v.mass.shell
+            sv=np.array(shell.vertices)
+            roles={x.id:x.role for x in shell.surfaces}
+            for sid,ids in shell.triangles():
+                role=roles[sid]
+                emit(sid,"shell",role,v.archetype.wall if role=="wall" else "roof",sv[list(ids)],True)
+            modules=[]
+            for m in q["modules"]:
+                before=len(parts)
+                for role,family,t in m.geometry: emit(m.id,m.kind,role,family,t,m.primary)
+                for kind,path,h,closed in m.cuts:
+                    verts,uv,faces,_=strip(path,h,PERIOD[kind],closed)
+                    emit(m.id,m.kind,"cutout_"+kind,"painted_rail",verts[faces],m.primary,uv[faces])
+                if m.antenna:
+                    anchor,direction,k=m.antenna;verts,uv,faces=quad(anchor,direction,k)
+                    emit(m.id,m.kind,"cutout_antenna","painted_rail",verts[faces],m.primary,uv[faces])
+                assert sum(len(p["triangles"]) for p in parts[before:])==m.triangles
+                modules.append(dict(id=m.id,kind=m.kind,primary=m.primary,anchor=m.anchor,triangles=m.triangles))
+            near=sum(len(p["triangles"]) for p in parts);lite=sum(len(p["triangles"]) for p in parts if p["primary"])
+            assert (near,lite)==(q["near"],q["lite"]) and 0<lite<=near<=1800
+            anchors={o.id for w in v.plan.facades for o in w.openings if o.role=="balcony_door"}
+            assert {m["anchor"] for m in modules if m["anchor"]}==anchors
+            record.update(parts=parts,modules=modules,pairs=q["pairs"],rejected=q["rejected"],near=near,lite=lite,
+                          calibrated=bid in profiles,placement_checks=q["checks"])
+            dump(out/(s["id"]+".json"),record)
+            cases.append(dict(id=s["id"],building=bid,near=near,lite=lite,calibrated=bid in profiles,
+                              module_counts=dict(Counter(m["kind"] for m in modules)),
+                              balcony_anchors=len(anchors),opening_count=sum(len(w.openings) for w in v.plan.facades),
+                              placement_checks=q["checks"]))
+    assert len(cases)==16
+    if calibration: assert sum(x["calibrated"] for x in cases)==10
+    dump(out/"manifest.json",dict(schema="pcg.native-reference.v1",cases=cases,calibrated=bool(calibration),
+         calibration_sha256=hashlib.sha256(calibration.read_bytes()).hexdigest() if calibration else None,
+         limitations=["unified_detail baseline; detail28/equipment29 refinement not yet ported",
+                      "cutout UV preserved; native alpha material not yet validated",
+                      "diagnostic material mapping only; no native facade shader"]))
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--calibration",type=Path)
+    a=p.parse_args();run(a.out,a.calibration)
