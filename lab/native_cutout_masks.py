@@ -1,8 +1,9 @@
 """Shared Stage17/antenna masks, standalone native runtime DDS + Blender PNG."""
 from pathlib import Path
-import argparse, json, struct, hashlib
+import argparse, json, struct, hashlib, sys
 import numpy as np
 from PIL import Image,ImageDraw
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'src'))
 from native_geometry_helpers import N,GRID,SIZE,TYPES
 
 RGB={"roof":(70,73,75),"balcony":(65,49,42),"lattice":(85,89,92)}
