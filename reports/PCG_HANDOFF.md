@@ -38,10 +38,22 @@
   data verified clean (FBX + OBJ). Absent in full A/B views. Follow-up candidate.
 - No native Zero-Geometry Facades / interiors / complex glass (Stage 36).
 - glass_proxy is a flat diagnostic placeholder, not a realistic facade shader.
-- Grammar migration NOT done (Stage 35); 16-building import != migration.
+
+## Stage 35 (Blender Geometry Compiler) — ACCEPTED 2026-11-28
+- Architectural grammar migrated to Blender reusing the frozen PCG core
+  (reference_grammar/architecture/massing) for planning; BMesh compilation in
+  `lab/stage35/blender_compile.py`. Planning (uv) separated from compilation (Blender).
+- py_straight_skeleton 0.1.0 for concave/courtyard hip roofs; Building Detailer 0.9.51
+  (dormer/chimney/roof_vent) via `detailer_bridge.py`. See `lab/stage35/DEPENDENCIES.md`.
+- 16 control buildings fixtures(0/1) reproduced without EGL/GLSL; max Near 1518 <= 1800;
+  Lite <= Near; 9/9 targeted tests; 20/20 native PNGs reviewed.
+- Run: `python lab/stage35/generate.py --run-id s35 --no-capture` then
+  `python lab/stage35/capture.py --run-id s35 --launch` then `python lab/stage35/tests.py --run-id s35`.
+- Known limitation: dormers placed approximately (not slope-aligned).
+- Artifacts: `artifacts/stage34/s35/` (results.json, test_summary.json, contact_sheet.png, shots/).
 
 ## Next single action
-- Stage 35: migrate the architectural grammar to Blender (both Buildings Packs).
+- Stage 36: native UUSL facades / Zero-Geometry shader transfer (do not start without owner request).
 
 ## Checkpoint
 - artifacts/stage34/<run-id>/state.json + suite_summary.json capture run state.
