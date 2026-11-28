@@ -1,0 +1,10 @@
+{
+  "blender_exe": "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe",
+  "unigine_project": "C:/Users/<user>/OneDrive/Документы/UNIGINE Projects/RealCityPCG",
+  "artifacts_dir": "C:/Users/<user>/PycharmProjects/RealCityPCG/artifacts/stage34",
+  "mcp_url": "http://127.0.0.1:8765/mcp",
+  "data_subdir": "stage34",
+  "settle_seconds": 0.5,
+  "capture_timeout_seconds": 30.0,
+  "blender_timeout_seconds": 240.0
+}

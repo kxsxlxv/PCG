@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "building_id": "stage34_fixture",
+  "variant": "B",
+  "seed": 3401,
+  "footprint": [[0, 0], [12, 0], [12, 8], [7, 8], [7, 12], [0, 12]],
+  "floors": 5,
+  "floor_height": 3.0,
+  "ground_floor_height": 3.6,
+  "roof": {"type": "flat", "slab_thickness": 0.3, "parapet_height": 0.9, "parapet_thickness": 0.25},
+  "balcony_envelope": 1.2,
+  "balconies": [
+    {"edge": 0, "t": 0.25, "floors": [2, 3, 4], "width": 1.6, "depth": 1.1, "guard_height": 1.0},
+    {"edge": 0, "t": 0.75, "floors": [2, 3, 4], "width": 1.6, "depth": 1.1, "guard_height": 1.0},
+    {"edge": 1, "t": 0.5, "floors": [3, 4], "width": 1.8, "depth": 1.2, "guard_height": 1.1}
+  ],
+  "window_zones": {"sill": 0.9, "height": 1.5, "width": 1.2, "spacing": 2.4},
+  "entrance": {"edge": 0, "t": 0.5, "width": 1.8, "height": 2.4},
+  "geo": {
+    "horizontal_crs": "EPSG:32637",
+    "vertical_datum": "WGS84_Ellipsoid",
+    "anchor_easting": 500000.0,
+    "anchor_northing": 6100000.0,
+    "anchor_height": 12.0,
+    "axis_order": "east_north_up",
+    "units": "m",
+    "lonlat_order": "lon,lat"
+  }
+}

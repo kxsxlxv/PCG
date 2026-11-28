@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "building_id": "stage34_neighbor",
+  "variant": "N",
+  "seed": 3403,
+  "footprint": [[0, 0], [8, 0], [8, 8], [0, 8]],
+  "floors": 3,
+  "floor_height": 3.0,
+  "ground_floor_height": 3.3,
+  "roof": {"type": "flat", "slab_thickness": 0.3, "parapet_height": 0.4, "parapet_thickness": 0.2},
+  "balcony_envelope": 1.2,
+  "balconies": [],
+  "window_zones": {"sill": 0.9, "height": 1.5, "width": 1.2, "spacing": 2.4},
+  "geo": {
+    "horizontal_crs": "EPSG:32637",
+    "vertical_datum": "WGS84_Ellipsoid",
+    "anchor_easting": 500025.0,
+    "anchor_northing": 6100000.0,
+    "anchor_height": 12.0,
+    "axis_order": "east_north_up",
+    "units": "m",
+    "lonlat_order": "lon,lat"
+  }
+}
