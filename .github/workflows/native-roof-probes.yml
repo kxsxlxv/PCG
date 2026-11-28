@@ -1,0 +1,28 @@
+name: Complex hip shell geometry probes
+on:
+  push:
+    branches: [research/stage35-stacks]
+    paths: ['.github/workflows/native-roof-probes.yml','lab/native_roof_probes.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r lab/requirements.txt py_straight_skeleton==0.1.0
+      - run: python lab/native_roof_probes.py --out results
+      - run: cat results/report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roof-probe-shells
+          path: results
+          if-no-files-found: error
+          retention-days: 7
