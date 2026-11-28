@@ -1,6 +1,6 @@
-"""Reference lane for native lab: canonical shell and unified_detail recipes.
-No old GLB import or EGL renderer. Not yet full Stage33 equipment/calibration
-parity. The caller passes a previously measured calibration report if present.
+"""Reference lane for native lab: canonical Stage33 geometry plus refinements.
+The caller supplies the measured calibration and accepted module oracle.
+No old GLB import or EGL renderer; native materials remain diagnostic.
 """
 from pathlib import Path
 import argparse, json, hashlib, sys
@@ -12,6 +12,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"src"))
 from pcg.reference_grammar import build, baseline, RULES, MeasuredProfile
 import unified_detail as detail
+from native_refinement import refine
 from native_geometry_helpers import fixtures,swept_pipe,strip,quad,PERIOD
 
 def dump(path,obj):
@@ -19,10 +20,11 @@ def dump(path,obj):
 
 def run(out, calibration=None):
     out.mkdir(parents=True,exist_ok=False)
-    profiles={}
+    profiles={}; oracle={}
     if calibration:
         source=json.loads(calibration.read_text(encoding="utf-8-sig"))
         profiles={x["building"]:MeasuredProfile(**x["profile"]) for x in source["calibration"]}
+        oracle=source.get("oracle",{})
         if len(profiles)!=10: raise ValueError("Expected 10 calibrated profiles")
     cases=[]
     for variant in (0,1):
@@ -34,7 +36,7 @@ def run(out, calibration=None):
             assert v.mass.shell==base.mass.shell and v.plan.footprint_digest==f.digest()
             assert v.mass.actual_roof==s["roof"] and v.eave_m==s["eave"] and v.top_m==s["top"]
             record=dict(id=s["id"],footprint=asdict(f),decision=v.decision(),architecture=asdict(v.plan),
-                        offset=[0.,0.,0.],source_constraints=kw,reference_grammar=ref.canonical())
+                        offset=s["offset"],source_constraints=kw,reference_grammar=ref.canonical())
             q=detail.plan(record,swept_pipe,(f,v),ref,efficient=True)
             parts=[]
             def emit(module,kind,role,family,tri,primary,uv=None):
@@ -74,20 +76,33 @@ def run(out, calibration=None):
                 modules.append(dict(id=m.id,kind=m.kind,primary=m.primary,anchor=m.anchor,triangles=m.triangles))
             near=sum(len(p["triangles"]) for p in parts);lite=sum(len(p["triangles"]) for p in parts if p["primary"])
             assert (near,lite)==(q["near"],q["lite"]) and 0<lite<=near<=1800
+            near,lite,refinement=refine(record,q,ref,parts,modules,emit)
+            opening_count=sum(len(w.openings) for w in v.plan.facades)
+            module_rows=sorted((m["id"],m["kind"],m["triangles"],m.get("lite_triangles",m["triangles"] if m["primary"] else 0)) for m in modules)
+            module_sha=hashlib.sha256(json.dumps(module_rows,separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
+            if oracle:
+                expected=oracle[s["id"]]
+                assert [near,lite,opening_count,len(modules),module_sha]==expected,(s["id"],[near,lite,opening_count,len(modules),module_sha],expected)
+            # Facade-relative camera: choose the facade with most semantic openings,
+            # then longest length, excluding party/courtyard faces.
+            facade=max((w for w in v.plan.facades if not w.party and not w.courtyard),
+                       key=lambda w:(len(w.openings),w.length,w.id))
+            direction=list(facade.outward)
             anchors={o.id for w in v.plan.facades for o in w.openings if o.role=="balcony_door"}
             assert {m["anchor"] for m in modules if m["anchor"]}==anchors
             record.update(parts=parts,modules=modules,pairs=q["pairs"],rejected=q["rejected"],near=near,lite=lite,
-                          calibrated=bid in profiles,placement_checks=q["checks"])
+                          calibrated=bid in profiles,placement_checks=q["checks"],refinement=refinement,camera_outward=direction,module_sha256=module_sha)
             dump(out/(s["id"]+".json"),record)
             cases.append(dict(id=s["id"],building=bid,near=near,lite=lite,calibrated=bid in profiles,
                               module_counts=dict(Counter(m["kind"] for m in modules)),
                               balcony_anchors=len(anchors),opening_count=sum(len(w.openings) for w in v.plan.facades),
-                              placement_checks=q["checks"]))
+                              placement_checks=q["checks"],refinement=refinement,camera_outward=direction,module_sha256=module_sha))
     assert len(cases)==16
     if calibration: assert sum(x["calibrated"] for x in cases)==10
     dump(out/"manifest.json",dict(schema="pcg.native-reference.v1",cases=cases,calibrated=bool(calibration),
          calibration_sha256=hashlib.sha256(calibration.read_bytes()).hexdigest() if calibration else None,
-         limitations=["unified_detail baseline; detail28/equipment29 refinement not yet ported",
+         stage33_oracle_match=bool(oracle),
+         limitations=["Stage28 efficient planner and Stage29 geometry recipes; native facade ABI not transferred",
                       "cutout UV preserved; native alpha material not yet validated",
                       "diagnostic material mapping only; no native facade shader"]))
 if __name__=="__main__":
