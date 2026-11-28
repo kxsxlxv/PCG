@@ -15,24 +15,30 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <vector>
 
 using namespace Unigine;
 using namespace Unigine::Math;
 
 // Stage34 standalone lab: file-driven mesh update + native screenshot.
-// Controlled by data/stage34/sl_cmd.txt + sl_mesh.bin (written by the Python
-// driver from the Blender cook). No editor / MCPBridge involved.
+// Camera aiming/framing uses native SDK methods (setWorldDirection + bound
+// sphere); no hand-rolled quaternion. Controlled by data/stage34/sl_cmd.txt
+// + sl_mesh.bin written by the Python driver from the Blender cook.
 
 namespace {
 	int g_last_rev = -1;
+	int g_last_preset = -1;
 	int g_settle = 0;
 	int g_frame = 0;
 	int g_triangles = 0;
 	bool g_pending = false;
+	bool g_wait_file = false;
+	long long g_cap_time = 0;
 	String g_capture_path;
 	ObjectMeshDynamicPtr g_obj;
 	PlayerSpectatorPtr g_cam;
+	const float FOV = 60.0f;
 
 	const char *CMD = "stage34/sl_cmd.txt";
 	const char *MESH = "stage34/sl_mesh.bin";
@@ -62,7 +68,6 @@ namespace {
 		}
 	}
 
-	// Build an ObjectMeshDynamic from the flat binary exported by the driver.
 	void rebuildMesh() {
 		FilePtr f = File::create();
 		if (!f->open(MESH, "rb")) return;
@@ -98,21 +103,45 @@ namespace {
 		mesh->createBounds();
 		ObjectMeshDynamicPtr obj = ObjectMeshDynamic::create(mesh);
 		obj->setName("sl_building");
-		FilePtr dbg = File::create();
-		dbg->open("stage34/sl_debug.txt", "w");
 		for (int s = 0; s < names.size(); s++) {
 			String path = String::format("stage34/materials/%s.mat", names[s].get());
 			MaterialPtr mat = Materials::loadMaterial(path.get());
 			if (!mat) mat = Materials::findManualMaterial(names[s].get());
 			if (mat) obj->setMaterial(mat, s);
-			if (dbg->isOpened()) {
-				String line = String::format("%s -> %s\n", names[s].get(), mat ? "OK" : "NULL");
-				dbg->write(line.get(), (int)line.size());
-			}
 		}
 		if (g_obj) g_obj.deleteLater();
 		g_obj = obj;
 		g_triangles = total_tris;
+	}
+
+	// Native auto-framing from the object's bounding sphere. preset:
+	// 0 = perspective 3/4, 1 = front, 2 = side, 3 = top.
+	void frameCamera(int preset, float margin) {
+		if (!g_obj || !g_cam) return;
+		WorldBoundSphere bs = g_obj->getWorldBoundSphere();
+		vec3 center((float)bs.center.x, (float)bs.center.y, (float)bs.center.z);
+		float radius = (float)bs.radius;
+		if (radius < 0.001f) radius = 1.0f;
+		vec3 offset;
+		vec3 up(0, 0, 1);
+		switch (preset) {
+			case 1: offset = vec3(0, -1, 0.18f); break;          // front
+			case 2: offset = vec3(-1, 0, 0.18f); break;          // side
+			case 3: offset = vec3(0, 0.001f, 1); up = vec3(0, 1, 0); break; // top
+			default: offset = vec3(1, -1, 0.6f); break;          // 3/4
+		}
+		offset.normalize();
+		float aspect = 1920.0f / 1080.0f;
+		float halfV = FOV * 0.5f * 0.0174532925f;
+		float halfH = atanf(tanf(halfV) * aspect);
+		float halfMin = (halfV < halfH) ? halfV : halfH;
+		float distance = radius / sinf(halfMin) * margin;
+		vec3 pos = center + offset * distance;
+		g_cam->setWorldPosition(Vec3(pos.x, pos.y, pos.z));
+		vec3 dir = center - pos;
+		dir.normalize();
+		g_cam->setWorldDirection(dir, up);
+		g_cam->setFov(FOV);
 	}
 
 	void readCommand() {
@@ -125,16 +154,15 @@ namespace {
 		if (rev <= 0 || rev == g_last_rev) return;
 		if (f->readToken(tok, sizeof(tok)) <= 0) return;
 		String path = tok;
-		float v[8];
-		for (int i = 0; i < 8; i++) {
-			if (f->readToken(tok, sizeof(tok)) <= 0) return;
-			v[i] = (float)atof(tok);
-		}
+		if (f->readToken(tok, sizeof(tok)) <= 0) return;
+		int preset = atoi(tok);
+		float margin = 1.2f;
+		if (f->readToken(tok, sizeof(tok)) > 0) margin = (float)atof(tok);
 		rebuildMesh();
-		if (g_cam) {
-			g_cam->setWorldPosition(Vec3(v[0], v[1], v[2]));
-			g_cam->setRotation(quat(v[3], v[4], v[5], v[6]));
-			g_cam->setFov(v[7]);
+		// Keep the camera fixed for the same preset so A/B/A share framing.
+		if (preset != g_last_preset || g_last_rev < 0) {
+			frameCamera(preset, margin);
+			g_last_preset = preset;
 		}
 		g_last_rev = rev;
 		g_capture_path = path;
@@ -154,13 +182,23 @@ AppWorldLogic::AppWorldLogic() {}
 AppWorldLogic::~AppWorldLogic() {}
 
 int AppWorldLogic::init() {
+	// Keep rendering even when the window loses focus / is minimized.
+	Engine::get()->setBackgroundUpdate(Engine::BACKGROUND_UPDATE_RENDER_ALWAYS);
 	applyRenderSettings();
 	hideEditorContent();
 	g_cam = PlayerSpectator::create();
 	g_cam->setZNear(0.1f);
-	g_cam->setZFar(2000.0f);
-	g_cam->setFov(60.0f);
+	g_cam->setZFar(5000.0f);
+	g_cam->setFov(FOV);
 	Game::setPlayer(g_cam);
+	if (EngineWindowViewportPtr win = WindowManager::getMainWindow())
+		win->setSize(ivec2(1920, 1080));
+	// Never show an empty scene: build the last cooked mesh if present.
+	if (FileSystem::isFileExist(MESH)) {
+		rebuildMesh();
+		frameCamera(0, 1.2f);
+		g_last_preset = 0;
+	}
 	return 1;
 }
 
@@ -169,11 +207,22 @@ int AppWorldLogic::update() {
 	readCommand();
 	if (g_pending) {
 		g_settle++;
-		if (g_settle >= 30) {
+		if (g_settle >= 90) {  // ~1.5 s: let geometry/resources become resident
+			g_cap_time = (long long)time(nullptr);
 			EngineWindowViewportPtr win = WindowManager::getMainWindow();
 			if (win) win->screenshot(g_capture_path.get());
-			writeStatus();
 			g_pending = false;
+			g_wait_file = true;
+			g_settle = 0;
+		}
+	}
+	if (g_wait_file) {
+		g_settle++;
+		bool ready = FileSystem::isFileExist(g_capture_path.get()) &&
+			FileSystem::getMTime(g_capture_path.get()) >= g_cap_time;
+		if (ready || g_settle > 240) {
+			writeStatus();  // only after the PNG is actually saved
+			g_wait_file = false;
 		}
 	}
 	return 1;

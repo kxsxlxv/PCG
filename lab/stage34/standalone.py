@@ -1,8 +1,9 @@
 """Stage34 standalone Release lab driver (no editor / MCPBridge).
 
-Cooks fixture A/B with the existing Blender cook, converts the canonical mesh
-to a flat binary, drives the compiled RealCityPCG_x64.exe via command files,
-and collects native Full HD PNGs + metrics. One process, A -> B -> A updates.
+Cooks fixture A/B with the existing Blender cook (per-corner binary preserving
+UVs + corner normals), drives the compiled RealCityPCG_x64.exe via command
+files, auto-framing handled natively in the app. Collects Full HD PNGs +
+metrics, rejects empty/monochrome images, and LEAVES THE APP OPEN for inspection.
 
 Usage: python lab/stage34/standalone.py --run-id sl1 [--launch] [--exe PATH]
 """
@@ -10,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import struct
 import subprocess
 import sys
@@ -19,87 +19,28 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config as config_mod
-import lab
 
 PLANS = Path(__file__).resolve().parent / "plans"
+COOK = Path(__file__).resolve().parent / "blender_cook.py"
+PRESET_NAMES = {0: "34", 1: "front", 2: "side", 3: "top"}
 
 
-def camera_quat(position, direction):
-    import numpy as np
-    f = np.array(direction, float); f /= np.linalg.norm(f)
-    up = np.array([0, 0, 1.0])
-    r = np.cross(f, up); r /= np.linalg.norm(r)
-    u = np.cross(r, f)
-    # player local -Z = forward => local Z = -f; columns X=r, Y=u, Z=-f
-    R = np.column_stack([r, u, -f])
-    tr = R[0, 0] + R[1, 1] + R[2, 2]
-    if tr > 0:
-        s = math.sqrt(tr + 1.0) * 2
-        w = 0.25 * s; x = (R[2, 1] - R[1, 2]) / s; y = (R[0, 2] - R[2, 0]) / s; z = (R[1, 0] - R[0, 1]) / s
-    elif R[0, 0] > R[1, 1] and R[0, 0] > R[2, 2]:
-        s = math.sqrt(1.0 + R[0, 0] - R[1, 1] - R[2, 2]) * 2
-        w = (R[2, 1] - R[1, 2]) / s; x = 0.25 * s; y = (R[0, 1] + R[1, 0]) / s; z = (R[0, 2] + R[2, 0]) / s
-    elif R[1, 1] > R[2, 2]:
-        s = math.sqrt(1.0 + R[1, 1] - R[0, 0] - R[2, 2]) * 2
-        w = (R[0, 2] - R[2, 0]) / s; x = (R[0, 1] + R[1, 0]) / s; y = 0.25 * s; z = (R[1, 2] + R[2, 1]) / s
-    else:
-        s = math.sqrt(1.0 + R[2, 2] - R[0, 0] - R[1, 1]) * 2
-        w = (R[1, 0] - R[0, 1]) / s; x = (R[0, 2] + R[2, 0]) / s; y = (R[1, 2] + R[2, 1]) / s; z = 0.25 * s
-    q = np.array([x, y, z, w]); q /= np.linalg.norm(q)
-    return [float(v) for v in q]
+def cook_bin(cfg, plan: Path, rd: Path, data_dir: Path):
+    out_fbx = rd / "fixture.fbx"
+    bin_path = data_dir / "sl_mesh.bin"
+    cmd = [cfg["blender_exe"], "-b", "--factory-startup", "-P", str(COOK), "--",
+           "--plan", str(plan), "--out", str(out_fbx), "--bin", str(bin_path)]
+    t0 = time.monotonic()
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=cfg["blender_timeout_seconds"])
+    elapsed = time.monotonic() - t0
+    line = next((l for l in proc.stdout.splitlines() if l.startswith("COOK_OK")), None)
+    if proc.returncode != 0 or not line:
+        raise RuntimeError(f"cook failed: {proc.stdout[-800:]} {proc.stderr[-800:]}")
+    info = json.loads(line[len("COOK_OK "):])
+    return elapsed, info["mesh_sha256"], info["triangles"]
 
 
-def canonical_to_binary(canonical: dict, out: Path):
-    verts = canonical["vertices"]
-    norms = canonical["face_normals"]  # per polygon; need per-vertex -> use vertex normals
-    vnorm = canonical.get("normals", [[0, 0, 1]] * len(verts))
-    uv = canonical["corner_uv"]  # per loop
-    mats = canonical["materials"]
-    # loop order: polygons in order, 3 loops each (triangulated). Build per-surface.
-    # corner_uv is per mesh loop; triangles_by_surface gives vertex-index triples.
-    # We reconstruct per-surface vertices with averaged vertex normals and loop UVs.
-    surfaces = canonical["triangles_by_surface"]
-    # map global loop index: polygons ordered by material? Not guaranteed. Instead
-    # build per-surface from triangles and assign UV from corner_uv by loop order
-    # of polygons grouped in mesh order. Simpler: recompute planar UV per vertex.
-    blobs = []
-    for si, tris in sorted(surfaces.items(), key=lambda kv: int(kv[0])):
-        # collect unique verts in this surface
-        remap = {}
-        local_pos = []
-        local_idx = []
-        for tri in tris:
-            for vi in tri:
-                if vi not in remap:
-                    remap[vi] = len(local_pos)
-                    local_pos.append(verts[vi])
-                local_idx.append(remap[vi])
-        vc = len(local_pos)
-        pos = [c for p in local_pos for c in p]
-        nrm = [c for vi in remap for c in vnorm[vi]]
-        # planar metric UV per vertex (dominant axis of average normal)
-        uvs = []
-        for vi, p in zip(remap, local_pos):
-            n = vnorm[vi]
-            ax = max(range(3), key=lambda i: abs(n[i]))
-            axes = [i for i in range(3) if i != ax]
-            uvs.extend([p[axes[0]], p[axes[1]]])
-        name = mats[int(si)].encode()
-        blobs.append((name, vc, len(local_idx), pos, nrm, uvs, local_idx))
-    with open(out, "wb") as fh:
-        fh.write(b"PCGM")
-        fh.write(struct.pack("<i", len(blobs)))
-        for name, vc, ic, pos, nrm, uvs, idx in blobs:
-            fh.write(struct.pack("<i", len(name))); fh.write(name)
-            fh.write(struct.pack("<ii", vc, ic))
-            fh.write(struct.pack(f"<{len(pos)}f", *pos))
-            fh.write(struct.pack(f"<{len(nrm)}f", *nrm))
-            fh.write(struct.pack(f"<{len(uvs)}f", *uvs))
-            fh.write(struct.pack(f"<{len(idx)}i", *idx))
-    return sum(b[2] for b in blobs) // 3
-
-
-def wait_status(data_dir: Path, rev: int, timeout: float = 60.0):
+def wait_status(data_dir: Path, rev: int, timeout: float = 90.0):
     p = data_dir / "sl_status.txt"
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
@@ -109,6 +50,22 @@ def wait_status(data_dir: Path, rev: int, timeout: float = 60.0):
                 return {"rev": int(parts[0]), "triangles": int(parts[1]), "frame": int(parts[2])}
         time.sleep(0.1)
     raise TimeoutError(f"status rev {rev} not reached")
+
+
+def validate_png(png: Path):
+    from PIL import Image
+    import numpy as np
+    if not png.exists():
+        return False, "missing"
+    im = Image.open(png).convert("RGB")
+    w, h = im.size
+    if w < 1280 or h < 720:
+        return False, f"too small {w}x{h}"
+    a = np.asarray(im, dtype=np.float32)
+    std = float(a.std())
+    if std < 8.0:
+        return False, f"monochrome std={std:.2f}"
+    return True, f"{w}x{h} std={std:.1f}"
 
 
 def main():
@@ -125,6 +82,12 @@ def main():
     rd.mkdir(parents=True, exist_ok=True)
     exe = args.exe or str(proj / "bin" / "RealCityPCG_x64.exe")
 
+    # remove stale command/status so a fresh run cannot read old state
+    for n in ("sl_cmd.txt", "sl_status.txt"):
+        p = data_dir / n
+        if p.exists():
+            p.unlink()
+
     proc = None
     if args.launch:
         cmd = [exe, "-video_app", "dx12", "-video_refresh", "0", "-video_debug", "0",
@@ -132,47 +95,51 @@ def main():
                "-main_window_fullscreen", "0", "-render_vsync", "0", "-sound_app", "null",
                "-data_path", "../data/", "-microprofile_enabled", "0",
                "-console_command", 'config_autosave 0 && world_load "RealCityPCG"']
-        proc = subprocess.Popen(cmd, cwd=str(proj / "bin"))
-        time.sleep(6.0)  # engine init + world load
+        flags = 0
+        if sys.platform == "win32":
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        proc = subprocess.Popen(cmd, cwd=str(proj / "bin"), creationflags=flags)
+        time.sleep(6.0)
 
-    preset = {"position": [26, -24, 9], "direction": [-0.62, 0.57, -0.25], "fov": 60}
-    quat = camera_quat(preset["position"], preset["direction"])
     records = []
     rev = 0
+
+    def capture(variant, preset, plan):
+        nonlocal rev
+        cook_s, mesh_sha, exp_tris = cook_bin(cfg, plan, rd, data_dir)
+        rev += 1
+        png = rd / f"standalone_{variant}_{PRESET_NAMES[preset]}_{rev}.png"
+        (data_dir / "sl_cmd.txt").write_text(f"{rev} {png} {preset} 1.2\n")
+        t1 = time.monotonic()
+        st = wait_status(data_dir, rev)
+        update_s = time.monotonic() - t1
+        time.sleep(0.3)
+        ok, why = validate_png(png)
+        rec = {"variant": variant, "preset": PRESET_NAMES[preset], "rev": rev,
+               "cook_s": round(cook_s, 3), "update_s": round(update_s, 3),
+               "native_triangles": st["triangles"], "export_triangles": exp_tris,
+               "mesh_sha256": mesh_sha, "png": str(png),
+               "png_bytes": png.stat().st_size if png.exists() else 0,
+               "valid": ok, "check": why}
+        records.append(rec)
+        print(f"{variant}/{PRESET_NAMES[preset]} rev{rev}: cook {cook_s:.2f}s update {update_s:.2f}s "
+              f"native {st['triangles']} tris valid={ok} ({why})")
+        return ok
+
     try:
-        for variant in ("A", "B", "A"):
-            plan = PLANS / ("fixture_a.json" if variant == "A" else "fixture_b.json")
-            t0 = time.monotonic()
-            ck = lab.cook(cfg, plan, "fixture_a", rd)
-            cook_s = time.monotonic() - t0
-            canon = json.loads(Path(ck["sidecars"][".canonical.json"]).read_text())
-            tris = canonical_to_binary(canon, data_dir / "sl_mesh.bin")
-            rev += 1
-            png = rd / f"standalone_{variant}_{rev}.png"
-            cmd = f"{rev} {png} " + " ".join(str(x) for x in preset["position"]) + " " + \
-                  " ".join(f"{x:.6f}" for x in quat) + f" {preset['fov']}\n"
-            (data_dir / "sl_cmd.txt").write_text(cmd)
-            t1 = time.monotonic()
-            st = wait_status(data_dir, rev)
-            update_s = time.monotonic() - t1
-            time.sleep(0.3)
-            records.append({"variant": variant, "rev": rev, "cook_s": round(cook_s, 3),
-                            "update_s": round(update_s, 3), "native_triangles": st["triangles"],
-                            "export_triangles": tris, "mesh_sha256": ck["mesh_sha256"],
-                            "png": str(png), "png_bytes": png.stat().st_size if png.exists() else 0})
-            print(f"{variant} rev{rev}: cook {cook_s:.2f}s update {update_s:.2f}s "
-                  f"native {st['triangles']} tris png {png.stat().st_size if png.exists() else 0}B")
+        all_ok = True
+        all_ok &= capture("A", 0, PLANS / "fixture_a.json")
+        all_ok &= capture("B", 0, PLANS / "fixture_b.json")
+        all_ok &= capture("A", 0, PLANS / "fixture_a.json")
+        # diagnostic angles on the final A geometry
+        for p in (1, 2, 3):
+            all_ok &= capture("A", p, PLANS / "fixture_a.json")
     finally:
         summary = {"run_id": args.run_id, "exe": exe, "records": records,
-                   "camera": preset, "camera_quat": quat}
+                   "all_valid": bool(all_ok), "app_left_open": proc is not None}
         (rd / "standalone_summary.json").write_text(json.dumps(summary, indent=1))
-        if proc:
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-    print("DONE", json.dumps([{k: r[k] for k in ('variant', 'native_triangles', 'cook_s', 'update_s')} for r in records]))
+        # NOTE: the app is intentionally LEFT OPEN for visual inspection.
+    print("DONE all_valid=", all_ok, "app_left_open=", proc is not None)
 
 
 if __name__ == "__main__":

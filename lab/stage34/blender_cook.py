@@ -292,6 +292,45 @@ def build_building(plan: dict) -> tuple[bpy.types.Object, dict]:
     return obj, {"canonical": canonical, "meta": meta}
 
 
+def write_pcgm_binary(mesh, path: str) -> None:
+    """Per-corner PCGM binary preserving Blender UVs and corner normals.
+
+    Each triangle contributes 3 independent corners (pos, normal, uv), so UV
+    seams and hard/custom normals are kept exactly. Indices are sequential.
+    """
+    import struct
+    mesh.calc_loop_triangles()
+    uv_data = mesh.uv_layers.active.data
+    corner_normals = mesh.corner_normals
+    groups = {}
+    for lt in mesh.loop_triangles:
+        groups.setdefault(lt.material_index, []).append(lt)
+    with open(path, "wb") as fh:
+        fh.write(b"PCGM")
+        fh.write(struct.pack("<i", len(groups)))
+        for mi in sorted(groups):
+            name = mesh.materials[mi].name.encode("utf-8")
+            corners_pos = []
+            corners_nrm = []
+            corners_uv = []
+            for lt in groups[mi]:
+                for li in lt.loops:
+                    vi = mesh.loops[li].vertex_index
+                    co = mesh.vertices[vi].co
+                    cn = corner_normals[li].vector
+                    uv = uv_data[li].uv
+                    corners_pos.extend((co.x, co.y, co.z))
+                    corners_nrm.extend((cn.x, cn.y, cn.z))
+                    corners_uv.extend((uv.x, uv.y))
+            cc = len(corners_pos) // 3
+            fh.write(struct.pack("<i", len(name))); fh.write(name)
+            fh.write(struct.pack("<ii", cc, cc))
+            fh.write(struct.pack(f"<{len(corners_pos)}f", *corners_pos))
+            fh.write(struct.pack(f"<{len(corners_nrm)}f", *corners_nrm))
+            fh.write(struct.pack(f"<{len(corners_uv)}f", *corners_uv))
+            fh.write(struct.pack(f"<{cc}i", *range(cc)))
+
+
 def main() -> int:
     argv = sys.argv
     argv = argv[argv.index("--") + 1:] if "--" in argv else []
@@ -299,6 +338,7 @@ def main() -> int:
     ap.add_argument("--plan", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--format", choices=("fbx", "obj"), default="fbx")
+    ap.add_argument("--bin", help="write per-corner PCGM binary (preserves Blender UVs + corner normals)")
     args = ap.parse_args(argv)
 
     with open(args.plan, encoding="utf-8") as f:
@@ -341,6 +381,9 @@ def main() -> int:
         f.write(canonical_json(dumps["canonical"]))
     with open(out + ".meta.json", "w", encoding="utf-8") as f:
         json.dump(dumps["meta"], f, ensure_ascii=False, indent=1)
+
+    if args.bin:
+        write_pcgm_binary(obj.data, args.bin)
 
     # free temporary data
     mesh = obj.data
