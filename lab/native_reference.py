@@ -20,6 +20,37 @@ from native_geometry_helpers import fixtures,swept_pipe,strip,quad,PERIOD
 def dump(path,obj):
     path.write_text(json.dumps(obj,sort_keys=True,allow_nan=False,indent=1),encoding="utf-8")
 
+def ac_surface_semantics(parts,walls):
+    """Split only semantic keys, not topology; UV0 of the AC front is unit square."""
+    result=[]
+    for p in parts:
+        if p["kind"] not in ("ac","facade_ac") or p["role"] not in ("ac","ac_ac_body","facade_ac_ac_body"):
+            result.append(p);continue
+        tri=np.asarray(p["triangles"],float)
+        assert len(tri)==12,(p["module"],p["role"],len(tri))
+        center=tri.reshape(-1,3).mean(0)
+        def host_score(w):
+            T=(np.asarray(w.end)-w.start)/w.length;N=np.asarray(w.outward)
+            q=center[:2]-w.start;u=q@T
+            return abs(q@N)+max(0.,-u,u-w.length)*10
+        w=min(walls,key=lambda w:(host_score(w),w.id))
+        N=np.r_[w.outward,0.]
+        normal=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+        normal/=np.linalg.norm(normal,axis=1)[:,None]
+        front=normal@N>.9999
+        assert front.sum()==2,(p["module"],"AC front must be one quad")
+        distance=(tri[...,:2]-w.start)@np.asarray(w.outward)
+        assert abs(distance.min())<3e-4 and distance.max()>.05,(p["module"],"AC is not flush")
+        uv=np.asarray(p["uv"],float)
+        q=uv[front];lo=q.min((0,1));hi=q.max((0,1))
+        assert np.all(hi-lo>.05)
+        # Keep same orientation as source UV0 for tangent-space normal map.
+        q=(q-lo)/(hi-lo)
+        assert np.allclose(q.min((0,1)),0.) and np.allclose(q.max((0,1)),1.)
+        result.append(dict(p,role="ac_front",family="painted_trim",triangles=tri[front].tolist(),uv=q.tolist()))
+        result.append(dict(p,role="ac_case",family="painted_trim",triangles=tri[~front].tolist(),uv=uv[~front].tolist()))
+    return result
+
 def run(out, calibration=None, stacked=False, full=False, editor_recovery=False):
     if full and not stacked:raise ValueError('full lane requires stacked balconies')
     out.mkdir(parents=True,exist_ok=False)
@@ -104,6 +135,9 @@ def run(out, calibration=None, stacked=False, full=False, editor_recovery=False)
             if full:
                 near,lite,accessory_report=extend(record,v,ref,parts,modules,emit)
             if editor_recovery:
+                parts=ac_surface_semantics(parts,v.plan.facades)
+                assert near==sum(len(p["triangles"]) for p in parts if p.get("near",True))
+                assert lite==sum(len(p["triangles"]) for p in parts if p["primary"])
                 assert not ref.projections
                 assert not any(p["role"].startswith("ref_projection") or "ac_support" in p["role"] or p["role"] in ("belt","plinth") for p in parts)
                 for w in v.plan.facades:

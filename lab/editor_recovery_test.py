@@ -27,4 +27,17 @@ with tempfile.TemporaryDirectory() as tmp:
     for case in data["cases"]:
         assert 0<case["lite"]<=case["near"]<=1800
         assert not case["module_counts"].get("ref_projection")
+        plan=json.loads((root/(case["id"]+".json")).read_text())
+        for part in plan["parts"]:
+            if part["role"]=="ac_front":
+                uv=np.asarray(part["uv"])
+                assert uv.shape==(2,3,2) and np.allclose(uv.min((0,1)),0.) and np.allclose(uv.max((0,1)),1.)
+                assert len(part["triangles"])==2
+        for module in plan["modules"]:
+            if module["kind"] not in ("ac","facade_ac"):continue
+            pp=[p for p in plan["parts"] if p["module"]==module["id"]]
+            assert {p["role"] for p in pp}=={"ac_front","ac_case"},(module["id"],[p["role"] for p in pp])
+            for lane in ("near","lite"):
+                rows=[p for p in pp if p.get("near",True)] if lane=="near" else [p for p in pp if p["primary"]]
+                assert sum(len(p["triangles"]) for p in rows)==12
     print("EDITOR_RECOVERY_GEOMETRY_PASS",sum(c["near"] for c in data["cases"]), "near triangles")
