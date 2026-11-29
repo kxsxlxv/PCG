@@ -14,12 +14,14 @@ from pcg.reference_grammar import build, baseline, RULES, MeasuredProfile
 import unified_detail as detail
 from native_refinement import refine
 from native_balcony_stacks import optimize
+from native_final_accessories import extend
 from native_geometry_helpers import fixtures,swept_pipe,strip,quad,PERIOD
 
 def dump(path,obj):
     path.write_text(json.dumps(obj,sort_keys=True,allow_nan=False,indent=1),encoding="utf-8")
 
-def run(out, calibration=None, stacked=False):
+def run(out, calibration=None, stacked=False, full=False):
+    if full and not stacked:raise ValueError('full lane requires stacked balconies')
     out.mkdir(parents=True,exist_ok=False)
     profiles={}; oracle={}
     if calibration:
@@ -95,20 +97,23 @@ def run(out, calibration=None, stacked=False):
             stack_report=None
             if stacked:
                 near,lite,stack_report=optimize(record,v,parts,modules,"retrofit" if v.archetype.id=="panel_slab" else "uniform")
+            accessory_report=None
+            if full:
+                near,lite,accessory_report=extend(record,v,ref,parts,modules,emit)
             candidate_rows=sorted((m["id"],m["kind"],m["triangles"],m.get("lite_triangles",m["triangles"] if m["primary"] else 0)) for m in modules)
             candidate_sha=hashlib.sha256(json.dumps(candidate_rows,separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
             record.update(parts=parts,modules=modules,pairs=q["pairs"],rejected=q["rejected"],near=near,lite=lite,
-                          calibrated=bid in profiles,placement_checks=q["checks"],refinement=refinement,camera_outward=direction,baseline_module_sha256=module_sha,module_sha256=candidate_sha,balcony_stacks=stack_report)
+                          calibrated=bid in profiles,placement_checks=q["checks"],refinement=refinement,camera_outward=direction,baseline_module_sha256=module_sha,module_sha256=candidate_sha,balcony_stacks=stack_report,final_accessories=accessory_report)
             dump(out/(s["id"]+".json"),record)
             cases.append(dict(id=s["id"],building=bid,near=near,lite=lite,calibrated=bid in profiles,
                               module_counts=dict(Counter(m["kind"] for m in modules)),
                               balcony_anchors=len(anchors),opening_count=sum(len(w.openings) for w in v.plan.facades),
-                              placement_checks=q["checks"],refinement=refinement,camera_outward=direction,baseline_module_sha256=module_sha,module_sha256=candidate_sha,balcony_stacks={k:v for k,v in stack_report.items() if k!='rows'} if stack_report else None))
+                              placement_checks=q["checks"],refinement=refinement,camera_outward=direction,baseline_module_sha256=module_sha,module_sha256=candidate_sha,balcony_stacks={k:v for k,v in stack_report.items() if k!='rows'} if stack_report else None,final_accessories=accessory_report))
     assert len(cases)==16
     if calibration: assert sum(x["calibrated"] for x in cases)==10
     dump(out/"manifest.json",dict(schema="pcg.native-reference.v1",cases=cases,calibrated=bool(calibration),
          calibration_sha256=hashlib.sha256(calibration.read_bytes()).hexdigest() if calibration else None,
-         stage33_oracle_match=bool(oracle),stacked_balconies=stacked,
+         stage33_oracle_match=bool(oracle),stacked_balconies=stacked,full_accessories=full,
          limitations=["Stage28 efficient planner and Stage29 geometry recipes; native facade ABI not transferred",
                       "cutout UV preserved; native alpha material not yet validated",
                       "diagnostic material mapping only; no native facade shader"]))
@@ -117,4 +122,5 @@ if __name__=="__main__":
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--calibration",type=Path)
     p.add_argument("--stacked-balconies",action="store_true")
-    a=p.parse_args();run(a.out,a.calibration,a.stacked_balconies)
+    p.add_argument("--full-accessories",action="store_true")
+    a=p.parse_args();run(a.out,a.calibration,a.stacked_balconies,a.full_accessories)
