@@ -20,7 +20,7 @@ from native_geometry_helpers import fixtures,swept_pipe,strip,quad,PERIOD
 def dump(path,obj):
     path.write_text(json.dumps(obj,sort_keys=True,allow_nan=False,indent=1),encoding="utf-8")
 
-def run(out, calibration=None, stacked=False, full=False):
+def run(out, calibration=None, stacked=False, full=False, editor_recovery=False):
     if full and not stacked:raise ValueError('full lane requires stacked balconies')
     out.mkdir(parents=True,exist_ok=False)
     profiles={}; oracle={}
@@ -33,13 +33,16 @@ def run(out, calibration=None, stacked=False, full=False):
     for variant in (0,1):
         for s in fixtures(variant):
             f=s["footprint"]; bid=f.building_id
-            kw=dict(roof=s["roof"],eave=s["eave"],party_edges=s["party"])
-            v,ref=build(f,s["rule"],s["floors"],s["top"],volume=True,measured=profiles.get(bid),**kw)
+            # Isolated review fixtures have no actual adjoining buildings.
+            # Production callers must still pass real GIS party edges explicitly.
+            kw=dict(roof=s["roof"],eave=s["eave"],party_edges=() if editor_recovery else s["party"])
+            v,ref=build(f,s["rule"],s["floors"],s["top"],volume=True,measured=profiles.get(bid),flush_facades=editor_recovery,**kw)
             base=baseline(f,RULES[s["rule"]],s["floors"],s["top"],**kw)
             assert v.mass.shell==base.mass.shell and v.plan.footprint_digest==f.digest()
             assert v.mass.actual_roof==s["roof"] and v.eave_m==s["eave"] and v.top_m==s["top"]
             record=dict(id=s["id"],footprint=asdict(f),decision=v.decision(),architecture=asdict(v.plan),
                         offset=s["offset"],source_constraints=kw,reference_grammar=ref.canonical())
+            if editor_recovery:record["editor_recovery"]=True
             q=detail.plan(record,swept_pipe,(f,v),ref,efficient=True)
             parts=[]
             def emit(module,kind,role,family,tri,primary,uv=None):
@@ -83,7 +86,7 @@ def run(out, calibration=None, stacked=False, full=False):
             opening_count=sum(len(w.openings) for w in v.plan.facades)
             module_rows=sorted((m["id"],m["kind"],m["triangles"],m.get("lite_triangles",m["triangles"] if m["primary"] else 0)) for m in modules)
             module_sha=hashlib.sha256(json.dumps(module_rows,separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
-            if oracle:
+            if oracle and not editor_recovery:
                 expected=oracle[s["id"]]
                 assert [near,lite,opening_count,len(modules),module_sha]==expected,(s["id"],[near,lite,opening_count,len(modules),module_sha],expected)
             # Facade-relative camera: choose the facade with most semantic openings,
@@ -100,6 +103,12 @@ def run(out, calibration=None, stacked=False, full=False):
             accessory_report=None
             if full:
                 near,lite,accessory_report=extend(record,v,ref,parts,modules,emit)
+            if editor_recovery:
+                assert not ref.projections
+                assert not any(p["role"].startswith("ref_projection") or "ac_support" in p["role"] or p["role"] in ("belt","plinth") for p in parts)
+                for w in v.plan.facades:
+                    if not w.party and not w.courtyard and w.length>=max(8.,.4*max(f.length for f in v.plan.facades if not f.courtyard)):
+                        assert w.openings,(s["id"],w.id,"unexpected blind long facade")
             candidate_rows=sorted((m["id"],m["kind"],m["triangles"],m.get("lite_triangles",m["triangles"] if m["primary"] else 0)) for m in modules)
             candidate_sha=hashlib.sha256(json.dumps(candidate_rows,separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
             record.update(parts=parts,modules=modules,pairs=q["pairs"],rejected=q["rejected"],near=near,lite=lite,
@@ -113,7 +122,7 @@ def run(out, calibration=None, stacked=False, full=False):
     if calibration: assert sum(x["calibrated"] for x in cases)==10
     dump(out/"manifest.json",dict(schema="pcg.native-reference.v1",cases=cases,calibrated=bool(calibration),
          calibration_sha256=hashlib.sha256(calibration.read_bytes()).hexdigest() if calibration else None,
-         stage33_oracle_match=bool(oracle),stacked_balconies=stacked,full_accessories=full,
+         stage33_oracle_match=bool(oracle) and not editor_recovery,editor_recovery=editor_recovery,stacked_balconies=stacked,full_accessories=full,
          limitations=["Stage28 efficient planner and Stage29 geometry recipes; native facade ABI not transferred",
                       "cutout UV preserved; native alpha material not yet validated",
                       "diagnostic material mapping only; no native facade shader"]))
@@ -123,4 +132,5 @@ if __name__=="__main__":
     p.add_argument("--calibration",type=Path)
     p.add_argument("--stacked-balconies",action="store_true")
     p.add_argument("--full-accessories",action="store_true")
-    a=p.parse_args();run(a.out,a.calibration,a.stacked_balconies,a.full_accessories)
+    p.add_argument("--editor-recovery",action="store_true",help="opt-in flush facade candidate; does not change frozen oracle")
+    a=p.parse_args();run(a.out,a.calibration,a.stacked_balconies,a.full_accessories,a.editor_recovery)

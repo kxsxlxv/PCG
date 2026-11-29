@@ -36,10 +36,13 @@ def pipe(x,y,z0,z1,r,sides=8):
     return np.asarray(out)
 
 
-def recipe(kind,variant,extent,lite=False):
+def recipe(kind,variant,extent,lite=False,flush_ac=False):
     # Fractions fit the accepted envelope, not donor vertices.
     w,d,h=extent
     if kind=='ac':
+        if flush_ac:
+            # One closed body against the facade; no support boxes in either LOD.
+            return [('ac','ac_body',box([0,0,0],[w,d,h]))]
         z=.20 if variant==0 else .25
         parts=[('ac','ac_body',box([0,.16*d,z*h],[w,d,h]))]
         for x in (.12,.78):
@@ -148,7 +151,8 @@ def refine(record, q, ref, parts, modules, emit):
         basis,lo,hi=frame(record,m,world);extent=hi-lo
         assert min(extent)>.05
         variant=stable(key)%2
-        full=recipe(m["kind"],variant,extent);simple=recipe(m["kind"],variant,extent,True)
+        flush=bool(record.get("editor_recovery"))
+        full=recipe(m["kind"],variant,extent,flush_ac=flush);simple=recipe(m["kind"],variant,extent,True,flush_ac=flush)
         old=len(tri);new=sum(len(t) for _,_,t in full);delta=new-old
         accepted=near+delta<=limit
         if accepted:
@@ -169,6 +173,7 @@ def refine(record, q, ref, parts, modules, emit):
         target["lite_triangles"]=sum(len(p["triangles"]) for p in parts if p["module"]==key and p["primary"])
         lite+=target["lite_triangles"]
         equipment.append(dict(id=key,kind=m["kind"],accepted=accepted,variant=(
+            ("flush","flush") if flush and m["kind"]=="ac" else
             ("bracket_low","bracket_high") if m["kind"]=="ac" else ("air_handler","twin_stacks"))[variant],
             near=target["triangles"],lite=target["lite_triangles"]))
     assert near==sum(len(p["triangles"]) for p in parts if p.get("near",True))

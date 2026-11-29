@@ -65,12 +65,12 @@ def extend(record,v,ref,parts,modules,emit):
             origin=world(w,u-W/2,0,z)
             def lane(simple):
                 out=[]
-                for role,tag,t in recipe("ac",variant%2,(W,D,H),simple):
+                for role,tag,t in recipe("ac",variant%2,(W,D,H),simple,flush_ac=bool(record.get("editor_recovery"))):
                     t=t@B.T+origin
                     if np.linalg.det(B)<0:t=t[:,::-1]
                     out.append(("facade_"+role+"_"+tag,"painted_trim",t,None))
                 return out
-            high,low=lane(False),lane(True)
+            high=lane(False);low=high if record.get('editor_recovery') else lane(True)
         else:
             raise ValueError(kind)
         points=np.concatenate([t.reshape(-1,3) for _,_,t,_ in high+low])

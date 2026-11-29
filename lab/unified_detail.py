@@ -385,6 +385,7 @@ def plan(record,pipe_fn,prepared=None,reference=None,*,efficient=False):
         bands=[('plinth',.12,.22,.075,'stone_plinth')] if a.id=='glass_grid' else [('plinth',.43,.53,.075,'stone_plinth')]
         if a.composition in ('sections','paired','blind_end') and len(v.plan.floor_levels)>2:
             Z=v.plan.floor_levels[1]-.17;bands.append(('belt',Z-.09,Z,.09,'painted_trim'))
+        if record.get('editor_recovery'):bands=[] # facade paint zones belong in shader, not protruding strips
         for kind,z,Z,d,mat in bands:
             if not 0<z<Z<h:continue
             spans=[(.12,w.length-.12)]

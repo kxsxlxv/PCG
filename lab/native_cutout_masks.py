@@ -8,14 +8,16 @@ from native_geometry_helpers import N,GRID,SIZE,TYPES
 
 RGB={"roof":(70,73,75),"balcony":(65,49,42),"lattice":(85,89,92)}
 
-def pattern(kind,n):
+def pattern(kind,n,editor_recovery=False):
     # Original analytic repeatable masks. Supersample to retain thin strokes
     # at base resolution; vertical axis is clamped, horizontal axis repeats.
     s=n*4
     x,y=np.meshgrid((np.arange(s)+.5)/s,1-(np.arange(s)+.5)/s)
     def periodic(u):return np.abs((u+.5)%1-.5)
     if kind=="roof":
-        m=(periodic(x)<.018/2.4)|(np.abs(y-.53)<.020)|(np.abs(y-.974)<.020)
+        post=.041 if editor_recovery else .018
+        rail=.032 if editor_recovery else .020
+        m=(periodic(x)<post/2.4)|(np.abs(y-.53)<rail)|(np.abs(y-.974)<rail)
     elif kind=="balcony":
         m=(periodic(3*x+.12*np.sin(2*np.pi*y))<.055)|(y<.045)|(y>.955)
     else:
@@ -48,12 +50,14 @@ def mip_chain(rgba,correct):
     return rows,metrics
 
 
-def atlas():
+def atlas(editor_recovery=False):
     out=Image.new("RGBA",(SIZE,SIZE),(116,117,115,0))
     for k,(name,w,h) in enumerate(TYPES):
         scale=3;im=Image.new("RGBA",(N*scale,N*scale),(120,120,117,0));d=ImageDraw.Draw(im)
         def line(points,width,color):
-            d.line([(round(x*scale),round(y*scale)) for x,y in points],fill=color,width=max(1,round(width*scale)))
+            # Preserve fine highlight widths, enlarge structural steel silhouettes.
+            gain=1.65 if editor_recovery and k<4 and width>1.5 else 1.
+            d.line([(round(x*scale),round(y*scale)) for x,y in points],fill=color,width=max(1,round(width*scale*gain)))
         steel=(126,130,130,255);dark=(66,69,67,255);bright=(190,194,191,255)
         if k<4:
             line([(127,248),(127,17 if k==1 else 40)],4,dark)
@@ -125,7 +129,25 @@ def dds(path,rows):
     path.write_bytes(b'DDS '+struct.pack('<31I',*header)+b''.join(np.ascontiguousarray(q[::-1,:,[2,1,0,3]]).tobytes() for q in rows))
     np.testing.assert_array_equal(np.asarray(Image.open(path).convert("RGBA")),rows[0][::-1])
 
-def antenna_mips(a):
+def antenna_mips(a,editor_recovery=False):
+    if editor_recovery:
+        # Preserve coverage independently per atlas cell, not a global multiplier
+        # that lets a filled dish dominate a very thin rooftop antenna.
+        pyramids={}
+        for k in range(len(TYPES)):
+            y,x=divmod(k,GRID)
+            pyramids[k]=mip_chain(a[y*N:(y+1)*N,x*N:(x+1)*N],True)[0]
+        rows=[a]
+        for level in range(1,len(next(iter(pyramids.values())))):
+            s=N>>level;q=np.zeros((GRID*s,GRID*s,4),np.uint8)
+            q[:,:,:3]=[116,117,115]
+            for k,levels in pyramids.items():
+                y,x=divmod(k,GRID);q[y*s:(y+1)*s,x*s:(x+1)*s]=levels[level]
+            rows.append(q)
+        while len(rows[-1])>1:
+            n=len(rows[-1])//2
+            rows.append(np.asarray(Image.fromarray(rows[-1]).resize((n,n),Image.Resampling.BOX)).copy())
+        return rows
     rows=[a]
     while len(rows[-1])>1:
         n=len(rows[-1])//2
@@ -133,12 +155,12 @@ def antenna_mips(a):
         rows.append(q)
     return rows
 
-def main(out):
+def main(out,editor_recovery=False):
     out.mkdir(parents=True,exist_ok=True)
     stats={}
     for kind in ("roof","balcony","antenna"):
-        base=atlas() if kind=="antenna" else pattern(kind,512)
-        rows=antenna_mips(base) if kind=="antenna" else mip_chain(base,True)[0]
+        base=atlas(editor_recovery) if kind=="antenna" else pattern(kind,512,editor_recovery)
+        rows=antenna_mips(base,editor_recovery) if kind=="antenna" else mip_chain(base,True)[0]
         png=out/("pcg_cutout_"+kind+".png");Image.fromarray(base).save(png)
         path=out/("pcg_cutout_"+kind+".dds");dds(path,rows)
         stats[kind]=dict(size=len(base),mips=len(rows),coverage=float((base[:,:,3]>=128).mean()),
@@ -146,4 +168,4 @@ def main(out):
         assert 0<stats[kind]["coverage"]<1
     (out/"cutout_masks.json").write_text(json.dumps(stats,indent=2),encoding="utf-8")
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--out",type=Path,required=True);main(p.parse_args().out)
+    p=argparse.ArgumentParser();p.add_argument("--out",type=Path,required=True);p.add_argument("--editor-recovery",action="store_true");a=p.parse_args();main(a.out,a.editor_recovery)

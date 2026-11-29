@@ -126,7 +126,7 @@ class MeasuredProfile:
 
 def clamp(x,lo,hi):return min(hi,max(lo,x))
 
-def build(f,rule_id,floors,top,*,roof='flat',eave=None,party_edges=(),volume=False,measured=None):
+def build(f,rule_id,floors,top,*,roof='flat',eave=None,party_edges=(),volume=False,measured=None,flush_facades=False):
     rule=RULES[rule_id];old=baseline(f,rule,floors,top,roof=roof,eave=eave,party_edges=party_edges)
     h=old.eave_m;fh=h/floors;party=set(party_edges)
     if measured is not None:
@@ -168,7 +168,7 @@ def build(f,rule_id,floors,top,*,roof='flat',eave=None,party_edges=(),volume=Fal
             # stay coherent rather than filling the remainder with random bays.
             groups=[list(range(k,min(k+rule.section,count))) for k in range(0,count,rule.section)]
             core=[g[len(g)//2] for g in groups if len(g)>=3]
-            proj=[g[0]+1 for g in groups if len(g)>=4] if long and floors>=3 and rule.projection else []
+            proj=[g[0]+1 for g in groups if len(g)>=4] if long and floors>=3 and rule.projection and not flush_facades else []
             if measured is not None and measured.relief_phase is not None and proj:
                 # A source offset selects an interior bay in each section.
                 # Preserve space for a complete balcony stack on its other side.
