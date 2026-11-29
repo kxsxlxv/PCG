@@ -5,8 +5,8 @@ balcony or pre-existing module changes. All dimensions in metres.
 from collections import Counter
 import hashlib
 import numpy as np
-from shapely.geometry import Polygon
-from unified_detail import wall_box
+from shapely.geometry import Polygon,Point,LineString
+from unified_detail import wall_box,roof_planes,height_at
 from native_geometry_helpers import quad,TYPES
 from native_refinement import recipe
 
@@ -126,6 +126,58 @@ def extend(record,v,ref,parts,modules,emit):
                 for u,z in attempts:
                     if try_add(w,o,kind,u,z,int(k%4)):
                         count+=1;perwall[w.id]+=1;break
+    # Recover the four original rooftop antenna atlas variants. Keep the
+    # Stage33 antenna unchanged; fill only supported, unobstructed roof slots.
+    # Per-triangle obstacle bounds avoid treating an entire parapet ring as
+    # a solid rectangle across the roof.
+    if use in ("apartments","house"):
+        planes=roof_planes(v.mass)
+        roof_parts=[p for p in parts if p["kind"]!="shell" and p.get("near",True)]
+        tri_obstacles=np.concatenate([np.asarray(p["triangles"]) for p in roof_parts],axis=0)
+        obs_lo=tri_obstacles.min(1);obs_hi=tri_obstacles.max(1)
+        old_cards=[p for p in roof_parts if p["kind"]=="antenna" and p["role"]=="cutout_antenna"]
+        existing=set()
+        for p in old_cards:
+            uv=np.asarray(p["uv"])
+            col=int(np.floor(uv[...,0].mean()*4))
+            row=int(np.floor((1-uv[...,1].mean())*4))
+            existing.add(row*4+col)
+        xmin,ymin,xmax,ymax=polygon.bounds
+        centers=[(xmin+(xmax-xmin)*x,ymin+(ymax-ymin)*y) for x in (.20,.35,.50,.65,.80) for y in (.22,.40,.60,.78)]
+        roof_rows=[]
+        for k in range(4):
+            if k in existing or near+2>cap:continue
+            for x,y in sorted(centers,key=lambda q:seed(bid,"roof-antenna",k,*q)):
+                center=Point(x,y)
+                if not polygon.buffer(-.30).covers(center):continue
+                choices=[A for P,A in planes if P.buffer(1e-7).covers(center)]
+                if not choices:continue
+                A=choices[0];g=A[:2];ng=np.linalg.norm(g)
+                if ng>1e-8:direction=np.r_[[-g[1]/ng,g[0]/ng],0.]
+                else:
+                    angle=(.23+.67*k)
+                    direction=np.array([np.cos(angle),np.sin(angle),0.])
+                W,H=TYPES[k][1:]
+                ends=np.array([x,y])+np.array([[-W/2],[W/2]])*direction[:2]
+                line=LineString(ends)
+                if not polygon.buffer(-.25).covers(line):continue
+                z=height_at(planes,x,y)
+                # The full horizontal foot of a vertical antenna card must
+                # lie on the same roof height, including across facet seams.
+                samples=np.linspace(ends[0],ends[1],9)
+                if max(abs(height_at(planes,*q)-z) for q in samples)>.002:continue
+                V,UV,F=quad((x,y,z-.012),direction,k)
+                lo,hi=V.min(0),V.max(0)
+                checks+=len(obs_lo)
+                if np.any(np.all(np.minimum(hi+.035,obs_hi+.035)-np.maximum(lo-.035,obs_lo-.035)>EPS,axis=1)):
+                    continue
+                key=bid+":final:roof_antenna:"+str(k)
+                emit(key,"roof_antenna","cutout_antenna","painted_rail",V[F],True,UV[F])
+                modules.append(dict(id=key,kind="roof_antenna",anchor=None,primary=True,triangles=2,lite_triangles=2))
+                near+=2;lite+=2
+                accepted.append(dict(id=key,kind="roof_antenna",variant=k,anchor=[x,y,z],direction=direction.tolist(),near=2,lite=2))
+                obs_lo=np.concatenate([obs_lo,V[F].min(1)]);obs_hi=np.concatenate([obs_hi,V[F].max(1)])
+                existing.add(k);break
     assert 0<lite<=near<=cap
     assert near==sum(len(p["triangles"]) for p in parts if p.get("near",True))
     assert lite==sum(len(p["triangles"]) for p in parts if p["primary"])
