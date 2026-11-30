@@ -94,12 +94,14 @@ class ArchitecturePlan:
         return hashlib.sha256(self.canonical().encode()).hexdigest()
 
 
-def plan_facades(f:Footprint,eave_m,levels,profile:Profile,*,party_edges=(),entrance_edge=None,slot_policy=None):
+def plan_facades(f:Footprint,eave_m,levels,profile:Profile,*,party_edges=(),entrance_edge=None,slot_policy=None,
+                 facade_profiles=None):
     """Party edges and entrance refer to (canonical ring index, edge index).
     A suppressed party edge is entire facade, not automatic GIS adjacency.
     The door retains a positive threshold to keep its aperture inside the wall.
     Optional slot_policy(r,i,floor,bay,count,length) returns window, balcony or blank.
     It may suppress a regular cell but never bypass canonical fit/exclusion checks.
+    Optional facade_profiles overrides bay dimensions on individual canonical edges.
     """
     h=number(eave_m,"eave_m")
     if h<=0 or type(levels) is not int or not 1<=levels<=200:
@@ -109,6 +111,10 @@ def plan_facades(f:Footprint,eave_m,levels,profile:Profile,*,party_edges=(),entr
     floors=tuple(h*i/levels for i in range(levels+1))
     rings=(f.exterior,*f.holes)
     keys={(r,i) for r,ring in enumerate(rings) for i in range(len(ring))}
+    default_profile=profile
+    facade_profiles={} if facade_profiles is None else facade_profiles
+    if set(facade_profiles)-keys or any(not isinstance(p,Profile) for p in facade_profiles.values()):
+        raise ValueError("invalid facade profile override")
     party=set(party_edges)
     if not party<=keys:raise ValueError("unknown party edge")
     if entrance_edge is not None and (entrance_edge not in keys or entrance_edge in party or entrance_edge[0]!=0):
@@ -123,6 +129,7 @@ def plan_facades(f:Footprint,eave_m,levels,profile:Profile,*,party_edges=(),entr
     clearance=.05
     for r,ring in enumerate(rings):
         for i,(a,b) in enumerate(zip(ring,ring[1:]+ring[:1])):
+            profile=facade_profiles.get((r,i),default_profile)
             length=math.dist(a,b)
             normal=((b[1]-a[1])/length,-(b[0]-a[0])/length)
             fid=f"{f.building_id}:facade:{r}:{i}"
@@ -175,4 +182,4 @@ def plan_facades(f:Footprint,eave_m,levels,profile:Profile,*,party_edges=(),entr
                                 balcony_fallbacks.append((f"{fid}:window:{floor}:{bay}",reason))
                         openings.append(Opening(f"{fid}:window:{floor}:{bay}",role,floor,u,bottom,profile.window_width,height,profile.recess))
             facades.append(Facade(fid,a,b,length,normal,r>0,suppressed,tuple(openings)))
-    return ArchitecturePlan(f.building_id,f.digest(),profile,floors,tuple(facades),tuple(balcony_fallbacks))
+    return ArchitecturePlan(f.building_id,f.digest(),default_profile,floors,tuple(facades),tuple(balcony_fallbacks))

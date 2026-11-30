@@ -99,6 +99,9 @@ def skeleton_roof_shell(f: Footprint, eave: float, rise: float):
 
 
 def export_plan(spec: dict) -> dict:
+    if "archetype" in spec:
+        from adler_plan import export_adler
+        return export_adler(spec, skeleton_roof_shell)
     bid = spec["building_id"]
     ext = [tuple(p) for p in spec["footprint"]["exterior"]]
     holes = [[tuple(p) for p in h] for h in spec["footprint"].get("holes", [])]

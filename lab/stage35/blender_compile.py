@@ -40,6 +40,9 @@ class Builder:
     def __init__(self):
         self.bm = bmesh.new()
         self.bm.loops.layers.uv.new("UVMap")
+        self.layout = self.bm.faces.layers.int.new("PCGLayout")
+        self.semantic = []
+        self.semantic_id = 0
         self.mat = {k: i for i, k in enumerate(MATERIAL_KEYS)}
         self.tris = 0
 
@@ -48,6 +51,7 @@ class Builder:
         f = self.bm.faces.new(vs)
         f.smooth = False
         f.material_index = self.mat[material]
+        f[self.layout] = self.semantic_id
         n = (b - a).cross(d - a).normalized()
         ax = max(range(3), key=lambda i: abs(n[i]))
         axes = [i for i in range(3) if i != ax]
@@ -55,6 +59,7 @@ class Builder:
         for lp in f.loops:
             co = lp.vert.co
             lp[uv].uv = (co[axes[0]], co[axes[1]])
+        return f
 
     def box(self, center, size, material):
         cx, cy, cz = center
@@ -88,14 +93,14 @@ class Builder:
         c = {(u, z, d): pt(u, z, d) for u in (u0, u1) for z in (z0, z1) for d in (d0, d1)}
         A = c[(u0, z0, d0)]; B = c[(u1, z0, d0)]; C = c[(u1, z1, d0)]; D = c[(u0, z1, d0)]
         E = c[(u0, z0, d1)]; F = c[(u1, z0, d1)]; G = c[(u1, z1, d1)]; H = c[(u0, z1, d1)]
-        self._quad(A, B, C, D, material)  # inner (d0)
+        self._quad(A, D, C, B, material)  # inner (d0)
         self._quad(E, F, G, H, material)  # outer (d1)
         self._quad(A, B, F, E, material)  # bottom
-        self._quad(D, C, G, H, material)  # top
-        self._quad(A, D, H, E, material)  # u0 side
+        self._quad(D, H, G, C, material)  # top
+        self._quad(A, E, H, D, material)  # u0 side
         self._quad(B, C, G, F, material)  # u1 side
 
-    def shell(self, shell, centroid=None):
+    def shell(self, shell, centroid=None, facades=None):
         vids = [self.bm.verts.new(Vector(v)) for v in shell["vertices"]]
         uv = self.bm.loops.layers.uv.active
         if centroid is None:
@@ -113,6 +118,9 @@ class Builder:
             f = self.bm.faces.new(vs)
             f.smooth = False
             f.material_index = self.mat[mat]
+            if facades is not None:
+                self.mark(s["id"], s["role"], "shell", mat)
+                f[self.layout] = self.semantic_id
             a, b, c = vs[0].co, vs[1].co, vs[2].co
             n = (b - a).cross(c - a)
             if s["role"] == "roof":
@@ -126,10 +134,15 @@ class Builder:
                 n = -n
             n = n.normalized()
             ax = max(range(3), key=lambda i: abs(n[i]))
-            axes = [i for i in range(3) if i != ax]
+            axes = [0,1] if facades is not None and s["role"]=="roof" else [i for i in range(3) if i != ax]
             for lp in f.loops:
                 co = lp.vert.co
                 lp[uv].uv = (co[axes[0]], co[axes[1]])
+                if facades is not None and s["role"] == "wall":
+                    suffix = s["id"].split(":wall:")[1]
+                    key = s["id"].split(":wall:")[0] + ":facade:" + (suffix if ":" in suffix else "0:"+suffix)
+                    outward = facades[key]["outward"]
+                    lp[uv].uv = (-outward[1]*co.x + outward[0]*co.y, co.z)
         if flip:
             bmesh.ops.reverse_faces(self.bm, faces=flip)
 
@@ -138,11 +151,96 @@ class Builder:
         self.bm.normal_update()
         self.tris = len(self.bm.faces)
 
+    def mark(self, module, role, kind, family):
+        self.semantic_id = len(self.semantic)
+        self.semantic.append((module, role, kind, family))
+
+    def roof_box(self, module):
+        def ring(heights):
+            return [Vector((x,y,z)) for (x,y),z in zip(module["corners"],heights)]
+        z, top = module["z"], module["Z"]
+        heights = module.get("rim",[top]*4)
+        a,b,c,d = ring([height-(top-z) for height in heights])
+        e,f,g,h = ring(heights)
+        material = module["material"]
+        # Eave corners run in the opposite direction to interior roof furniture.
+        reverse = "rim" in module
+        faces = ((d,c,b,a),(a,b,f,e),(b,c,g,f),(c,d,h,g),(d,a,e,h))
+        for face in faces:
+            if reverse:
+                face=face[::-1]
+            self._quad(*face,material)
+        if module["kind"] == "dormer":
+            p = (e+h)/2 + Vector((0,0,.38))
+            q = (f+g)/2 + Vector((0,0,.38))
+            self._quad(e,f,q,p,"roof")
+            self._quad(p,q,g,h,"roof")
+            for i, j, k in ((h,e,p),(f,g,q)):
+                verts = [self.bm.verts.new(v) for v in (i,j,k)]
+                face = self.bm.faces.new(verts)
+                face.material_index = self.mat[material]
+                face[self.layout] = self.semantic_id
+                for loop,t in zip(face.loops,((0,0),(1,0),(.5,1))):
+                    loop[self.bm.loops.layers.uv.active].uv = t
+        else:
+            self._quad(*(h,g,f,e) if reverse else (e,f,g,h),material)
+
+
+def build_adler(plan, tier):
+    b = Builder()
+    near=tier=="Near"
+    facades = {fc["id"]:fc for fc in plan["facades" if near else "lite_facades"]}
+    b.shell(plan["shell"], facades=facades)
+    budget = plan["budget" if near else "lite_budget"]
+    used = sum(len(face.verts)-2 for face in b.bm.faces)
+    components = []
+    for module in plan["modules" if near else "lite_modules"]:
+        kind = module["kind"]
+        stages = module.get("steps",0)
+        guard = module.get("guard",0)
+        cost = module["tris"]
+        family = "painted_trim" if kind in ("garage","garage_row","sectional") else module["material"]
+        b.mark(module["id"], "slab" if guard else kind, "detail", family)
+        if "corners" in module:
+            b.roof_box(module)
+        else:
+            fc = facades[module["facade"]]
+            u,end,z,top,d0,d1 = (module[key] for key in ("u","U","z","Z","d0","d1"))
+            material = module["material"]
+            if stages:
+                width = (end-u)/stages
+                for i in range(stages):
+                    b.facade_box(fc,u+i*width,u+(i+1)*width,z,z+(top-z)*(i+1)/stages,d0,d1,material)
+            else:
+                b.facade_box(fc,u,end,z,top,d0,d1,material)
+            if guard:
+                # Three sheet surfaces. The existing shared alpha-test guard
+                # material provides pickets without adding per-picket geometry.
+                s,t,o = b._frame(fc)
+                uv = b.bm.loops.layers.uv.active
+                for (a,da),(c,dc) in (((u,d1),(end,d1)),((end,d1),(end,0)),((u,0),(u,d1))):
+                    p = s+t*a+o*da+Vector((0,0,top))
+                    q = s+t*c+o*dc+Vector((0,0,top))
+                    h = Vector((0,0,guard))
+                    face = b._quad(p,q,q+h,p+h,"guard")
+                    span = (q-p).length
+                    for loop,coords in zip(face.loops,((0,0),(span,0),(span,1),(0,1))):
+                        loop[uv].uv = coords
+        used += cost
+        components.append({"type":kind,"id":module["id"],"tris":cost})
+    b.finalize()
+    if b.tris != used or b.tris > budget:
+        raise ValueError(f"geometry budget/count mismatch {b.tris}, planned {used}, cap {budget}")
+    b.omitted = plan["omitted_near" if near else "omitted_lite"]
+    return b,components
+
 
 def build(plan: dict, tier: str):
     """Budget-aware assembly: primary modules first, secondary whole modules
     dropped to keep actual exported triangles <= BUDGET. Near keeps secondary;
     Lite drops it. Balconies are added as whole modules within the remaining cap."""
+    if "modules" in plan:
+        return build_adler(plan,tier)
     b = Builder()
     b.shell(plan["shell"])
     shell_tris = sum(len(s["verts"]) - 2 for s in plan["shell"]["surfaces"])

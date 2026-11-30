@@ -1,0 +1,320 @@
+"""Join Adler architecture to the Stage 35 geometry and semantic contracts."""
+from dataclasses import asdict, replace
+import math
+
+from shapely import constrained_delaunay_triangles
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import split
+
+from pcg import adler, massing
+from pcg.archetypes import stable
+from pcg.footprint import Footprint
+from pcg.geometry import Shell, Surface
+
+
+def profile_roof(footprint, eave, rise, roof):
+    """Piecewise planar roof over the exact outline and holes."""
+    flat = massing.build_massing(footprint, eave).shell
+    poly = footprint.polygon()
+    ring = footprint.exterior
+    a, b = max(zip(ring, ring[1:] + ring[:1]), key=lambda edge: math.dist(*edge))
+    length = math.dist(a, b)
+    tx, ty = (b[0]-a[0])/length, (b[1]-a[1])/length
+
+    def normal(point):
+        return -ty*(point[0]-a[0]) + tx*(point[1]-a[1])
+
+    low, high = min(map(normal, ring)), max(map(normal, ring))
+    reach = math.hypot(poly.bounds[2]-poly.bounds[0], poly.bounds[3]-poly.bounds[1]) * 2
+    breaks = {"shed":(), "gable":(.5,), "mansard":(.20,.50,.80)}[roof]
+    ridges = []
+    pieces = (poly,)
+    for fraction in breaks:
+        offset = low + fraction*(high-low)
+        x, y = a[0]-offset*ty, a[1]+offset*tx
+        ridge = LineString([(x-reach*tx,y-reach*ty),(x+reach*tx,y+reach*ty)])
+        ridges.append(ridge)
+        pieces = tuple(part for piece in pieces for part in split(piece, ridge).geoms)
+
+    def height(point):
+        t = min(1.,max(0.,(normal(point)-low)/(high-low)))
+        section = min(t,1-t)
+        if roof=="shed":
+            return eave+rise*t
+        if roof=="gable":
+            return eave+rise*(2*section)
+        # Steep lower skirt, shallow upper slope.
+        return eave+rise*(min(section,.20)*3.65+max(0.,section-.20)*.90)
+
+    points = list(flat.vertices)
+    vertices = {tuple(round(v,9) for v in point):i for i,point in enumerate(points)}
+
+    def vertex(p):
+        key=tuple(round(v,9) for v in p)
+        if key not in vertices:
+            vertices[key] = len(points)
+            points.append(p)
+        return vertices[key]
+
+    surfaces = [s for s in flat.surfaces if s.role == "base"]
+    for ri,boundary in enumerate((ring,*footprint.holes)):
+        for ei,(p,q) in enumerate(zip(boundary,boundary[1:]+boundary[:1])):
+            edge=LineString([p,q])
+            crests=[edge.intersection(ridge) for ridge in ridges]
+            crossings=[(crest.x,crest.y) for crest in crests if crest.geom_type=="Point" and not crest.is_empty
+                       and min(crest.distance(Point(p)),crest.distance(Point(q))) > 1e-8]
+            upper = [q,*sorted(crossings,key=lambda pos:math.dist(pos,q)),p]
+            wall = [(p[0],p[1],0.),(q[0],q[1],0.)] + [(u,v,height((u,v))) for u,v in upper]
+            surfaces.append(Surface(f"{footprint.building_id}:wall:{ri}:{ei}", "wall",
+                                    tuple(map(vertex,wall))))
+    for piece in pieces:
+        for triangle in constrained_delaunay_triangles(piece).geoms:
+            xy = list(triangle.exterior.coords)[:-1]
+            if not triangle.exterior.is_ccw:
+                xy.reverse()
+            surface_id = f"{footprint.building_id}:roof:{len(surfaces)}"
+            surfaces.append(Surface(surface_id, "roof", tuple(vertex((u,v,height((u,v)))) for u,v in xy)))
+    return Shell(footprint.building_id, tuple(points), tuple(surfaces), ())
+
+
+def triangulate_roof(shell):
+    """Triangulate each roof facet in XY, the footprint coverage domain."""
+    result=[]
+    for face in shell.surfaces:
+        if face.role!="roof" or len(face.vertices)==3:
+            result.append(face)
+            continue
+        positions={shell.vertices[i][:2]:i for i in face.vertices}
+        polygon=Polygon(list(positions))
+        if len(positions)!=len(face.vertices) or not polygon.is_valid:
+            raise ValueError(f"Invalid roof ring {face.id}")
+        for triangle in constrained_delaunay_triangles(polygon).geoms:
+            xy=list(triangle.exterior.coords)[:-1]
+            if not triangle.exterior.is_ccw:
+                xy.reverse()
+            result.append(Surface(face.id+":"+str(len(result)), "roof", tuple(positions[p] for p in xy)))
+    return replace(shell,surfaces=tuple(result))
+
+
+def roof_accessories(footprint, shell, archetype, roof, eave, observed):
+    if observed:
+        return []
+    poly = footprint.polygon()
+    ring = footprint.exterior
+    a,b = max(zip(ring,ring[1:]+ring[:1]), key=lambda edge:math.dist(*edge))
+    length = math.dist(a,b)
+    tx,ty = (b[0]-a[0])/length,(b[1]-a[1])/length
+    p = poly.representative_point()
+    modifiers = {
+        "chimney": (.50, .60, .86, 1),
+        "dormer": (1.35, 1.30, 1.25, 1),
+        "core": (3.0, 2.2, 1.30, 1),
+        "equipment": (1.8, 1.1, .65, 3),
+        "skylight": (3.2, 1.25, .33, 2),
+    }
+    result = []
+    for j,kind in enumerate(archetype.modules):
+        if kind not in modifiers:
+            continue
+        pitched = kind in ("chimney","dormer")
+        if pitched == (roof == "flat"):
+            continue
+        w,d,h,count = modifiers[kind]
+        for i in range(count):
+            offset = (i-(count-1)/2)*(w+.8)
+            shift = 1.2 if kind=="dormer" else 0.
+            x,y = p.x+tx*offset+ty*shift,p.y+ty*offset-tx*shift
+            corners = [(x+tx*u-ty*v,y+ty*u+tx*v) for u,v in
+                       ((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))]
+            if not poly.buffer(-.18).covers(Polygon(corners)):
+                continue
+            z = eave-.04
+            high = eave+h
+            if pitched:
+                roof_heights = []
+                for face in shell.surfaces:
+                    if face.role != "roof":
+                        continue
+                    pts = [shell.vertices[i] for i in face.vertices]
+                    if not Polygon([pt[:2] for pt in pts]).buffer(1e-6).covers(Point(x,y)):
+                        continue
+                    a,b,c = pts[:3]
+                    ux,uy,uz = (v-u for u,v in zip(a,b))
+                    vx,vy,vz = (v-u for u,v in zip(a,c))
+                    nz=ux*vy-uy*vx
+                    if abs(nz)>1e-9:
+                        roof_heights.append(a[2]-((uy*vz-uz*vy)*(x-a[0])+(uz*vx-ux*vz)*(y-a[1]))/nz)
+                if not roof_heights:
+                    continue
+                local_height=max(roof_heights)
+                z = max(eave-.06,local_height-.65)
+                high = local_height+h*(.62 if kind=="dormer" else 1.)
+            result.append(dict(id=f"{footprint.building_id}:{kind}:{j}:{i}", kind=kind,
+                               corners=corners, z=z, Z=high, secondary=kind!="dormer",
+                               material="glass_proxy" if kind=="skylight" else "concrete"))
+    return result
+
+
+def eaves(footprint, layout, archetype, shell, roof, eave, obstacles):
+    kind=next((m for m in archetype.modules if m in ("eave","deep_eave")),None)
+    if roof=="flat" or kind is None:
+        return []
+    depth=.85 if kind=="deep_eave" else .46
+    poly=footprint.polygon()
+    wall_heights={}
+    for facet in shell.surfaces:
+        if facet.role=="roof":
+            for i in facet.vertices:
+                x,y,z=shell.vertices[i]
+                key=(round(x,6),round(y,6))
+                wall_heights[key]=max(wall_heights.get(key,z),z)
+    outside=[fc for fc in layout.facades if not fc.courtyard]
+    eligible=[]
+    for fc in outside:
+        za=wall_heights.get(tuple(round(i,6) for i in fc.start),eave)
+        zb=wall_heights.get(tuple(round(i,6) for i in fc.end),eave)
+        # On gables, the verge changes height at a ridge crossing. The
+        # eaves stay at the common low boundary along the sloping panels.
+        if roof in ("gable","mansard") and max(za,zb)>eave+.08:
+            continue
+        if not fc.party and fc.length>.35:
+            eligible.append((fc,za,zb))
+    faces={f.id for f,_,_ in eligible}
+
+    def join(a,b):
+        dot=sum(u*v for u,v in zip(a,b))
+        if dot < -.45:
+            return a
+        return tuple((u+v)/(1+dot) for u,v in zip(a,b))
+
+    modules=[]
+    for fc,za,zb in eligible:
+        i=int(fc.id.rsplit(":",1)[1])
+        previous,next_=outside[i-1],outside[(i+1)%len(outside)]
+        na=join(fc.outward,previous.outward) if previous.id in faces else fc.outward
+        nb=join(fc.outward,next_.outward) if next_.id in faces else fc.outward
+        x,y=fc.start
+        u,v=fc.end
+        corners=[(x,y),(u,v),(u+depth*nb[0],v+depth*nb[1]),(x+depth*na[0],y+depth*na[1])]
+        apron=Polygon(corners)
+        if not apron.is_valid or apron.intersection(poly).area>1e-6 or any(apron.intersection(g).area>1e-6 for g in obstacles):
+            continue
+        modules.append(dict(id=fc.id+":"+kind,kind=kind,corners=corners,z=eave-.09,Z=eave,
+                            rim=[za,zb,zb-.11,za-.11],material="roof",secondary=False))
+    return modules
+
+
+def balcony_access(layout,modules):
+    apertures={}
+    for module in modules:
+        if module.get("guard"):
+            apertures.setdefault(module["facade"],[]).append(module)
+    faces=[]
+    for facade in layout.facades:
+        accesses=set()
+        for module in apertures.get(facade.id,()):
+            floor=min(range(len(layout.floor_levels)),
+                      key=lambda i:abs(layout.floor_levels[i]-module["z"]))
+            choices=[o for o in facade.openings if o.role=="window" and o.floor==floor
+                     and module["u"]+.07<o.u and o.u+o.width<module["U"]-.07]
+            if choices:
+                mid=(module["u"]+module["U"])/2
+                accesses.add(min(choices,key=lambda o:abs(o.u+o.width/2-mid)).id)
+        openings=[]
+        for o in facade.openings:
+            if o.id in accesses and layout.floor_levels[o.floor+1]-layout.floor_levels[o.floor]>1.9:
+                z=layout.floor_levels[o.floor]+.17
+                o=replace(o,role="balcony_door",z=z,height=min(2.13,layout.floor_levels[o.floor+1]-z-.09))
+            openings.append(o)
+        faces.append(replace(facade,openings=tuple(openings)))
+    return replace(layout,facades=tuple(faces))
+
+
+def allocate_modules(modules, shell, budget):
+    """Keep whole modules, then derive balcony apertures from retained decks."""
+    used = sum(len(surface.vertices)-2 for surface in shell.surfaces)
+    if used > budget:
+        raise ValueError(f"Shell alone uses {used} triangles, budget {budget}")
+    def cost(module):
+        kind = module["kind"]
+        return 12*module.get("steps",1)+(6 if module.get("guard") else 0)+(4 if kind=="dormer" else 0)
+
+    ordered = sorted(modules,key=lambda row:row["secondary"])
+    if used+sum(map(cost,ordered))<=budget:
+        return [dict(module,tris=cost(module)) for module in ordered],[]
+    groups={}
+    primary,secondary=[],[]
+    for module in ordered:
+        if module["kind"]=="stagger":
+            key=(module["facade"],round(module["u"],5),round(module["U"],5))
+            groups.setdefault(key,[]).append(module)
+        elif module["secondary"]:
+            secondary.append([module])
+        else:
+            primary.append([module])
+    # An undersized budget drops complete vertical balcony sequences. This
+    # avoids crowding every balcony into the lowest levels of the first wall.
+    repeats=[groups[key] for key in sorted(groups,key=lambda key:stable(*key,"deck-stack"))]
+    included,omitted=[],[]
+    for group in primary+repeats+secondary:
+        total=sum(map(cost,group))
+        if used+total <= budget:
+            included.extend(dict(module,tris=cost(module)) for module in group)
+            used+=total
+        else:
+            omitted.extend(module["id"] for module in group)
+    return included,omitted
+
+
+def export_adler(spec, skeleton_roof_shell):
+    f = Footprint(spec["building_id"], spec["footprint"]["exterior"], spec["footprint"].get("holes", ()))
+    archetype = adler.BY_ID[spec["archetype"]]
+    floors, eave, top = spec["floors"], spec["eave_m"], spec["top_m"]
+    roof = spec["roof"]
+    party = tuple(tuple(edge) for edge in spec.get("party_edges", ()))
+    layout, front, overrides = adler.plan(f, archetype, floors, eave, party, spec["seed"])
+    if roof in ("gable", "shed", "mansard"):
+        shell = profile_roof(f,eave,top-eave,roof)
+        actual, algorithm, fallback = roof, "clipped_roof_planes", None
+    else:
+        mass = massing.build_massing(f,eave,roof,top-eave)
+        shell, actual, algorithm, fallback = mass.shell, mass.actual_roof, "analytical_massing", mass.fallback_reason
+        if actual != roof and roof == "hip":
+            sk_shell, reason = skeleton_roof_shell(f,eave,top-eave)
+            if sk_shell is not None:
+                shell, actual, algorithm, fallback = sk_shell, roof, reason, None
+            else:
+                fallback = reason
+    if actual != roof and spec["observed_roof"]:
+        raise ValueError(f"Cannot reproduce observed roof {roof}: {fallback}")
+    shell = triangulate_roof(shell)
+    obstacles = [Polygon(row["exterior"],row.get("holes", ())) for row in spec.get("obstacles", ())]
+    artifacts = adler.attachments(f,layout,front,archetype,spec["seed"],actual,eave,
+                                  spec["observed_height"],obstacles)
+    artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
+    artifacts += roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
+    budget = adler.NEAR_CAP[archetype.use]
+    lite_budget = max(120,budget//3)
+    artifacts,omitted = allocate_modules(artifacts,shell,budget)
+    lite_candidates=[dict(module,steps=5) if module.get("steps",0)>5 else module
+                     for module in artifacts if not module["secondary"]]
+    lite_modules,lite_omitted = allocate_modules(lite_candidates,shell,lite_budget)
+    lite_omitted += [module["id"] for module in artifacts if module["secondary"]]
+    lite_layout = balcony_access(layout,lite_modules)
+    layout = balcony_access(layout,artifacts)
+    def facade_records(facades):
+        return [dict(asdict(facade),profile=asdict(overrides[facade.id])) if facade.id in overrides
+                else asdict(facade) for facade in facades]
+
+    return {
+        **spec, "rule": archetype.id, "variant": 0, "roof_requested": roof,
+        "roof_actual": actual, "roof_algorithm": algorithm, "fallback_reason": fallback,
+        "shell": {"vertices": shell.vertices,
+                  "surfaces": [{"id":s.id,"role":s.role,"verts":s.vertices} for s in shell.surfaces]},
+        "facades":facade_records(layout.facades),
+        "lite_facades":facade_records(lite_layout.facades),
+        "profile": asdict(layout.profile), "floor_levels":layout.floor_levels, "modules":artifacts,
+        "lite_modules":lite_modules, "omitted_near":omitted, "omitted_lite":omitted+lite_omitted,
+        "projections": [], "entries": [], "roof_cores": [], "balconies": [], "parapet": None,
+        "budget":budget, "lite_budget":lite_budget,
+    }

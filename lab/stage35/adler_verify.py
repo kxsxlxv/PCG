@@ -1,0 +1,88 @@
+"""Verify geometry exported by Blender against the exact GIS cases."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import math
+from pathlib import Path
+
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify(folder,case,previous=None):
+    plan=read(folder/"plan.json")
+    report=read(folder/"mesh-report.json")
+    recipe=read(folder/"semantic-input.json")["plan"]
+    assert plan["geo"]==case["geo"] and plan["footprint"]==case["footprint"]
+    assert plan["floors"]==case["floors"] and plan["top_m"]==case["top_m"]
+    faces=recipe["architecture"]["facades"]
+    assert all(not f["openings"] for f in faces if f["party"])
+    assert report["Near"]["triangles"]<=plan["budget"]
+    assert report["Lite"]["triangles"]<=min(plan["lite_budget"],report["Near"]["triangles"])
+    if plan["use"]=="house":
+        assert report["Near"]["triangles"]<=1500
+    shell=[part for part in recipe["parts"] if part["kind"]=="shell"]
+    xy=plan["footprint"]
+    polygon=Polygon(xy["exterior"],xy["holes"])
+    footprint_error={}
+    for role in ("base","roof"):
+        pieces=[Polygon([point[:2] for point in face]) for part in shell if part["role"]==role
+                for face in part["triangles"]]
+        combined=unary_union(pieces)
+        area=max(1.,polygon.area)
+        deviation=combined.symmetric_difference(polygon).area/area
+        overlap=(sum(piece.area for piece in pieces)-combined.area)/area
+        assert max(deviation,overlap)<1e-5,(case["building_id"],role,"footprint coverage",deviation,overlap)
+        footprint_error[role]=[deviation,overlap]
+    points=[p for part in shell for triangle in part["triangles"] for p in triangle]
+    max_z=max(p[2] for p in points)
+    if plan["roof_actual"]==plan["roof_requested"]:
+        assert math.isclose(max_z,case["top_m"],abs_tol=2e-5),(case["building_id"],max_z,case["top_m"])
+    if case["observed_height"]:
+        all_z=max(p[2] for part in recipe["parts"] for triangle in part["triangles"] for p in triangle)
+        assert all_z<=case["top_m"]+2e-5
+    doors=[(fc,o) for fc in faces for o in fc["openings"] if o["role"]=="balcony_door"]
+    placed={component["id"] for component in report["Near"]["components"]}
+    for fc,o in doors:
+        assert any(m["id"] in placed and m.get("guard") and m["facade"]==fc["id"]
+                   and m["u"]<=o["u"] and m["U"]>=o["u"]+o["width"]
+                   and abs(o["z"]-m["Z"])<.04 for m in plan["modules"]),(fc["id"],o["id"])
+    hashes={tier:digest(folder/f"{tier}.pcgm") for tier in ("Near","Lite")}
+    if previous and (previous/folder.name/"Near.pcgm").exists():
+        assert all(digest(previous/folder.name/f"{tier}.pcgm")==value for tier,value in hashes.items())
+    return dict(case=folder.name,id=case["building_id"],use=plan["use"],archetype=plan["archetype"],
+                source=plan["geo"]["selection"],roof_requested=plan["roof_requested"],
+                roof_actual=plan["roof_actual"],roof_fallback=plan["fallback_reason"],
+                near=report["Near"]["triangles"],lite=report["Lite"]["triangles"],
+                surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
+                holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
+                concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
+                footprint_error=footprint_error,sha256=hashes)
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cases",type=Path)
+    parser.add_argument("cook",type=Path)
+    parser.add_argument("report",type=Path)
+    parser.add_argument("--previous",type=Path)
+    args=parser.parse_args()
+    cases={case["building_id"]:case for case in read(args.cases)}
+    rows=[verify(path.parent,cases[read(path)["building_id"]],args.previous)
+          for path in sorted(args.cook.glob("*/plan.json"))]
+    assert len(rows)==len(cases)
+    args.report.write_text(json.dumps(rows,indent=1),encoding="utf-8")
+    print("GEOMETRY_VERIFIED",len(rows),"examples,",len({row["archetype"] for row in rows}),"archetypes")
+
+
+if __name__=="__main__":
+    main()
