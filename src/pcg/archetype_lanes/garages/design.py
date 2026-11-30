@@ -178,6 +178,14 @@ def attachments(footprint, layout, front, design, seed, roof, eave,
                 h = z+(Z-z)*i/4
                 box(fc,"gate_seam",u+.035,U-.035,h-.009,h+.009,.065,.080,"concrete",True)
         box(fc,"gate_lintel",u-.035,U+.035,Z,Z+.075,0.,.065,"concrete",True)
+    # Overbuilt garages have a structural slab line above the vehicle level.
+    # Keep it in Lite too; do not extend into adjoining parcels or openings.
+    if design.subtype == "garage_overbuild":
+        level = layout.floor_levels[1]
+        for fc in layout.facades:
+            if fc.length > .6:
+                box(fc,"gate_lintel",.045,fc.length-.045,level-.085,level+.085,
+                    0.,.09,"concrete",False)
     # Drainage intent is restricted to unobstructed end piers on flat/shed
     # roofs. No assumed connection through an overhanging pitched roof.
     if roof in {"flat","shed"} and front is not None:

@@ -7,6 +7,7 @@ observation. Open/closed parking decks require a different shell ABI.
 from pcg.adler import AdlerArchetype, BY_ID
 from . import design
 from shapely.geometry import Polygon
+import math
 
 
 def _design(spec, footprint):
@@ -52,16 +53,18 @@ def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacle
 
 
 def roof_modules(spec, footprint, layout, archetype, shell, actual_roof, obstacles):
-    """Thin fascia below the resolved top, no generic rooftop clutter.
-    Keep pitched roof shell untouched; do not add unconnected gutters.
-    """
-    if actual_roof!="flat":
-        return []
+    """Thin fascia below resolved roof edge; only real horizontal eaves."""
+    roof_vertices=[shell.vertices[i] for s in shell.surfaces if s.role=="roof" for i in s.vertices]
     eave=spec["eave_m"]
     out=[]
     for fc in layout.facades:
         if fc.party or fc.courtyard or fc.length<.5:
             continue
+        if actual_roof!="flat":
+            # Only actual horizontal eaves, not gable-end edges. No raised roof.
+            if not all(any(math.dist(v[:2],p)<1e-5 and abs(v[2]-eave)<1e-5
+                           for v in roof_vertices) for p in (fc.start,fc.end)):
+                continue
         u,U=.035,fc.length-.035
         d0,d1=0.,.10
         q=Polygon([fc.point(x,0,-y)[:2] for x,y in ((u,d0),(U,d0),(U,d1),(u,d1))])
