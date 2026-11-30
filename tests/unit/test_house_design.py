@@ -189,6 +189,29 @@ class HouseArchitectureTests(unittest.TestCase):
         groups={m.get("assembly") for m in lite}
         self.assertTrue(all(set(m.get("requires_assemblies",()))<=groups for m in lite))
 
+    def test_rotated_hip_corner_matches_metric_seam(self):
+        import math
+        from pcg.massing import build_massing
+        from stage35.adler_plan import house_roof_trim
+        from shapely.geometry import Point
+        angle=.37193827
+        ring=[(x*math.cos(angle)-y*math.sin(angle)+.123456789,
+               x*math.sin(angle)+y*math.cos(angle)-.987654321)
+              for x,y in ((0,0),(12,0),(12,8),(0,8))]
+        f,a,l,_=self.make("plastered_hip",ring,2,5.7)
+        s=triangulate_roof(build_massing(f,5.7,"hip",2.3).shell)
+        aprons,omitted=house_design.roof_aprons(f,l,s,a,"hip",[])
+        self.assertFalse(omitted)
+        # Reproduce tiny discrepancies across a serialized seam. This is
+        # six orders of magnitude smaller than a physical overhang.
+        m=aprons[0]
+        m["corners"]=[(x+2e-7,y-1e-7) for x,y in m["corners"]]
+        caps=unary_union([Polygon(m["corners"]) for m in house_roof_trim(f,s,aprons,"hip",8.)
+                          if m["kind"]=="flashing"])
+        for m in aprons:
+            for xy in m["corners"][2:]:
+                self.assertLess(caps.distance(Point(xy)),3e-5)
+
     def test_downpipes_attach_to_actual_horizontal_eaves(self):
         from stage35.adler_plan import connect_house_downpipes
         f,a,l,front=self.make("gable_cottage",[(0,0),(12,0),(12,8),(0,8)],1,2.85)
