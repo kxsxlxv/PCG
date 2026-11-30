@@ -1,6 +1,6 @@
 """A01 architectural grammar, compatible with canonical facade grid.
 
-This module is deliberately NOT dispatched from shared code yet. Geometry
+This module is dispatched only by the explicit Architecture Adapter V1 lane flag. Geometry
 candidates use the existing Adler module records; finish intents require the
 coordinator's reviewed export/shader adapter. No inferred mass is labelled GIS.
 """
@@ -234,6 +234,42 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         return True
 
     faces = sorted(layout.facades, key=lambda fc: (fc.id != front_id, -fc.length, fc.id))
+    signature_count = 0
+    # Signature relief and entry/roof trim are generated before deck geometry.
+    # The common allocator sorts whole assemblies by ID. Explicit priorities
+    # prevent repeated decks from exhausting the budget before signature ribs.
+    for fc in faces:
+        if fc.party or fc.length < 2.1:
+            continue
+        windows = [o for o in fc.openings if o.role == "window"]
+        # Repeated exterior fins occupy actual piers, never glazing.
+        if fc.length >= 5.0 and signature_count < 12 and archetype.id in ("brick_deep_bays","sectional_entrances","stacked_frame","landmark_fins"):
+            cols = sorted({round(o.u,5) for o in windows if o.floor == 1})
+            for idx, u in enumerate(cols):
+                if idx % (2 if archetype.id=="landmark_fins" else s.group):
+                    continue
+                if signature_count >= 12:
+                    break
+                a,b=max(.05,u-.32),u-.095
+                if any(min(b,o.u+o.width)>max(a,o.u) and o.floor>0 for o in windows):
+                    continue
+                if add(fc,"fins" if archetype.id=="landmark_fins" else "piers",
+                       a,b,levels[1]+.05,eave-.15,.37 if archetype.id=="landmark_fins" else .19,
+                       secondary=False, assembly=f"a01-00-signature-{signature_count:02d}"):
+                    signature_count += 1
+        # Entry canopy attached to the actual existing canonical door.
+        for o in fc.openings:
+            if o.role=="door":
+                z=o.z+o.height+.09
+                if z+.16 <= levels[1]:
+                    add(fc,"canopy",max(.05,o.u-.38),min(fc.length-.05,o.u+o.width+.38),
+                        z,z+.16,.90,secondary=False, assembly=f"a01-01-entry:{fc.id}")
+        # Roof trim stays below the observed/inferred top. A real parapet
+        # needs coordinated shell height accounting, not an added storey.
+        if roof=="flat":
+            add(fc,"crown",.05,fc.length-.05,eave-.12,eave-.025,.12,
+                secondary=False, assembly="a01-10-crown")
+    # Deck candidates follow only after structural/trim clearances are reserved.
     for fc in faces:
         if fc.party or fc.length < 2.1:
             continue
@@ -272,29 +308,10 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                     col = int(a.id.rsplit(":",1)[1])
                     band = (floor-1)//2
                     rank = stable(footprint.building_id, seed, fc.id, col, band, "a01-lod") % 1000000
-                    assembly = f"a01-deck-{rank:06d}:{fc.id}:{col}:{band}"
+                    assembly = f"a01-20-deck-{rank:06d}:{fc.id}:{col}:{band}"
                     add(fc, "gallery" if s.balcony=="ribbon" else "stagger",
                         u,U,levels[floor]+.01,levels[floor]+.17,s.depth,
                         "balcony_slab", .95, secondary=False, assembly=assembly)
-        # Repeated exterior fins occupy actual piers, never glazing.
-        if archetype.id in ("brick_deep_bays","sectional_entrances","stacked_frame","landmark_fins"):
-            cols = sorted({round(o.u,5) for o in windows if o.floor == 1})
-            for idx, u in enumerate(cols):
-                if idx % (2 if archetype.id=="landmark_fins" else s.group):
-                    continue
-                a,b=max(.05,u-.32),u-.095
-                if any(min(b,o.u+o.width)>max(a,o.u) and o.floor>0 for o in windows):
-                    continue
-                add(fc,"fins" if archetype.id=="landmark_fins" else "piers",
-                    a,b,levels[1]+.05,eave-.15,.37 if archetype.id=="landmark_fins" else .19,
-                    secondary=False)
-        # Entry canopy attached to the actual existing canonical door.
-        for o in fc.openings:
-            if o.role=="door":
-                z=o.z+o.height+.09
-                if z+.16 <= levels[1]:
-                    add(fc,"canopy",max(.05,o.u-.38),min(fc.length-.05,o.u+o.width+.38),
-                        z,z+.16,.90,secondary=False)
         # Baskets only where a real sill leaves room; no arbitrary units
         # suspended in front of windows or through balcony guard envelopes.
         if archetype.id in ("industrial_grid","sectional_entrances","staggered_balconies"):
@@ -305,9 +322,4 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 z=o.z-.53
                 add(fc,"facade_ac",o.u+.05,o.u+min(o.width-.05,.92),
                     z,o.z-.08,.42,secondary=True)
-        # Roof trim stays below the observed/inferred top. A real parapet
-        # needs coordinated shell height accounting, not an added storey.
-        if roof=="flat":
-            add(fc,"crown",.05,fc.length-.05,eave-.12,eave-.025,.12,
-                secondary=False)
     return modules

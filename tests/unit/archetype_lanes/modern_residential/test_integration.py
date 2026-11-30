@@ -52,6 +52,20 @@ class IntegrationTest(unittest.TestCase):
                 self.assertFalse(any(o["role"]=="balcony_door" for f in new["far_facades"] for o in f["openings"]))
                 self.assertEqual(old,export_adler(spec,unexpected))
 
+    def test_signature_relief_survives_balcony_budget(self):
+        for aid, kind in (("landmark_fins","fins"),("stacked_frame","piers"),
+                          ("brick_deep_bays","piers"),("sectional_entrances","piers")):
+            with self.subTest(aid=aid):
+                spec=dict(fixture(aid), footprint=dict(exterior=[(0,0),(60,0),(60,24),(0,24)], holes=[]),
+                          party_edges=[], archetype_lane="modern-residential")
+                result=export_adler(spec,unexpected)
+                for key in ("modules","lite_modules"):
+                    modules=result[key]
+                    self.assertGreaterEqual(sum(m["kind"]==kind for m in modules),2)
+                    self.assertTrue(any(m["kind"]=="crown" for m in modules))
+                    self.assertTrue(any(m.get("guard") for m in modules))
+                self.assertEqual(len(result["floor_levels"]),13)
+
     def test_reject_invalid_routes(self):
         base=dict(fixture("industrial_grid"),archetype_lane="modern-residential")
         for spec in (dict(base,geo=dict(construction_year=1980)),
