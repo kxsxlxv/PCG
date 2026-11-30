@@ -58,7 +58,7 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
                         combined=upper.union(patch)
                         if combined.geom_type!="Polygon" or combined.interiors or not combined.is_valid:continue
                         extra=combined.difference(upper)
-                        if extra.area<2.1 or combined.area>poly.area*.82 or combined.minimum_clearance<.035:continue
+                        if extra.geom_type!="Polygon" or extra.area<2.1 or combined.area>poly.area*.815 or combined.minimum_clearance<.035:continue
                         candidates.append((extra.area,combined,extra,dep,w))
         if candidates:
             _,combined,extra,dep,w=max(candidates,key=lambda row:row[0])
