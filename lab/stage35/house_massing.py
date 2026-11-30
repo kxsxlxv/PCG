@@ -153,6 +153,101 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         ground_area_m2=poly.area,terrace_area_m2=terrace.area,terrace_z=z,
         terrace_access=terrace_access,lower_floors=lower_count)
 
+def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
+    """A full facade-connected transverse roof, not a dormer or extra box.
+
+    The replacement triangular plan reaches the original wall, with two
+    valleys ending on that wall and one continuous ridge. Preserve the GIS
+    projection and the original crest. Use the existing exact wall/bay ABI.
+    """
+    from pcg._grammar_bays import window_offsets
+    from shapely.ops import unary_union
+    from shapely import set_precision
+    if roof!="gable" or top-eave<1.85 or f.holes:
+        return shell,None
+    if spec["archetype"] not in {"gable_cottage"}:
+        return shell,None
+    tags=spec.get("geo",{}).get("observations_osm",{})
+    if tags.get("building:part") or str(tags.get("roof:levels",""))=="0":
+        return shell,None
+    for fc in sorted(layout.facades,key=lambda x:(-x.length,x.id)):
+        if fc.party or fc.courtyard or fc.length<6.2:continue
+        L=fc.length;a=fc.start
+        t=((fc.end[0]-a[0])/L,(fc.end[1]-a[1])/L)
+        n=(-fc.outward[0],-fc.outward[1])
+        def local(p):
+            x,y=p[0]-a[0],p[1]-a[1]
+            return (round(x*t[0]+y*t[1],8),round(x*n[0]+y*n[1],8))
+        def world(u,v,z):
+            return (a[0]+u*t[0]+v*n[0],a[1]+u*t[1]+v*n[1],z)
+        # Main eave must be horizontal and roof must rise perpendicular to
+        # this facade. Group all coplanar triangles before retriangulation.
+        planes={}
+        for face in shell.surfaces:
+            if face.role!="roof" or len(face.vertices)!=3:continue
+            pp=[shell.vertices[i] for i in face.vertices]
+            xy=[local(p) for p in pp]
+            (x,y),(X,Y),(u,v)=xy
+            dx,dy=X-x,Y-y;ex,ey=u-x,v-y
+            det=dx*ey-dy*ex
+            if abs(det)<1e-8:continue
+            dz=pp[1][2]-pp[0][2];ez=pp[2][2]-pp[0][2]
+            gx=(dz*ey-dy*ez)/det;gy=(dx*ez-dz*ex)/det
+            k=pp[0][2]-gx*x-gy*y
+            if abs(gx)>1e-5 or gy<.18 or abs(k-eave)>1e-5:continue
+            planes.setdefault(round(gy,6),[]).append((face,Polygon(xy)))
+        profile=profiles.get(fc.id,layout.profile)
+        centers=window_offsets(L,profile.window_width,profile.spacing,profile.margin)
+        for g,rows in sorted(planes.items()):
+            region=set_precision(unary_union([p for _,p in rows]),1e-8)
+            for c in sorted(centers,key=lambda x:abs(x-L*.5)):
+                c=round(c,8)
+                for w in (5.0,4.2,3.6):
+                    lo=round(c-w/2,8);hi=round(c+w/2,8)
+                    if lo<.65 or hi>L-.65:continue
+                    peak=top-.09
+                    dep=round((peak-eave)/g,8)
+                    patch=Polygon([(lo,0),(hi,0),(c,dep)])
+                    if not region.buffer(2e-7).covers(patch):continue
+                    if patch.area<5.0:continue
+                    # Rebuild just the one main slope. Exact local precision
+                    # avoids near-collinear microscopic Blender triangles.
+                    remainder=region.difference(patch,grid_size=1e-8)
+                    if abs(remainder.area+patch.area-region.area)>1e-5:continue
+                    vertices=list(shell.vertices)
+                    ids={tuple(round(x,7) for x in p):i for i,p in enumerate(vertices)}
+                    surfaces=[]
+                    def vertex(p):
+                        key=tuple(round(x,7) for x in p)
+                        if key not in ids:ids[key]=len(vertices);vertices.append(tuple(p))
+                        return ids[key]
+                    def add(sid,role,pts):
+                        surfaces.append(Surface(sid,role,tuple(vertex(p) for p in pts)))
+                    removed={face.id for face,_ in rows}
+                    wall_id=fc.id.replace(":facade:",":wall:")
+                    for face in shell.surfaces:
+                        if face.id in removed:continue
+                        if face.id==wall_id:
+                            add(face.id,"wall",[world(0,0,0),world(L,0,0),
+                                world(L,0,eave),world(hi,0,eave),world(c,0,peak),
+                                world(lo,0,eave),world(0,0,eave)])
+                        else:surfaces.append(face)
+                    for tri in constrained_delaunay_triangles(remainder).geoms:
+                        if tri.area<1e-7:continue
+                        xy=list(tri.exterior.coords)[:-1]
+                        if not tri.exterior.is_ccw:xy.reverse()
+                        add(f.building_id+":roof:cross_host:"+str(len(surfaces)),"roof",
+                            [world(u,v,eave+g*v) for u,v in xy])
+                    A=world(lo,0,eave);B=world(hi,0,eave)
+                    C=world(c,0,peak);P=world(c,dep,peak)
+                    add(f.building_id+":roof:cross_gable:0","roof",[A,C,P])
+                    add(f.building_id+":roof:cross_gable:1","roof",[C,B,P])
+                    return replace(shell,vertices=tuple(vertices),surfaces=tuple(surfaces)),dict(
+                        source="inferred_transverse_gable",facade=fc.id,width_m=w,
+                        depth_m=dep,crest_m=peak,area_m2=patch.area,
+                        corners=[world(u,v,0)[:2] for u,v in list(patch.exterior.coords)[:-1]])
+    return shell,None
+
 def attic_glazing(f,layout,shell,roof,eave,top,spec,profiles):
     """Actual semantic windows in gable wall, not opaque glass-proxy boxes.
     Keep the observed main floor count; add a separate roof-space interval
