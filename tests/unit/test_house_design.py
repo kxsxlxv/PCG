@@ -62,3 +62,39 @@ class HouseArchitectureTests(unittest.TestCase):
         cover=next(m for m in modules if m.get("label")=="veranda_cover")
         self.assertGreater(cover["rim"][0],cover["rim"][2])
         self.assertGreaterEqual(sum(m["kind"]=="porch_post" for m in modules),3)
+
+    def test_guesthouse_room_balconies_are_separate_and_accessible(self):
+        f,a,l,front=self.make("private_guesthouse",[(0,0),(14,0),(14,9),(0,9)],3,8.7)
+        modules=adler.attachments(f,l,front,a,3701,"hip",8.7,True)
+        decks=[m for m in modules if m["kind"]=="gallery"]
+        self.assertGreaterEqual(len(decks),4)
+        self.assertTrue(all(m["U"]-m["u"]<2.6 for m in decks))
+        for floor_z in sorted({m["z"] for m in decks}):
+            spans=sorted((m["u"],m["U"]) for m in decks if m["z"]==floor_z)
+            self.assertTrue(all(b<c for (_,b),(c,_) in zip(spans,spans[1:])))
+        revised=balcony_access(l,modules)
+        self.assertEqual(sum(o.role=="balcony_door" for fc in revised.facades for o in fc.openings),len(decks))
+
+    def test_villa_gallery_has_structural_supports(self):
+        f,a,l,front=self.make("villa_loggia",[(0,0),(14,0),(14,9),(0,9)],3,8.7)
+        modules=adler.attachments(f,l,front,a,3701,"hip",8.7,True)
+        decks=[m for m in modules if m["kind"]=="gallery"]
+        self.assertTrue(decks)
+        for deck in decks:
+            posts=[m for m in modules if m["kind"]=="gallery_column" and m.get("assembly")==deck.get("assembly")]
+            self.assertGreaterEqual(len(posts),2)
+            self.assertTrue(all(p["Z"]==deck["z"] and p["d1"]<=deck["d1"] for p in posts))
+
+    def test_roof_trim_follows_actual_crease_without_raising_gis_top(self):
+        from stage35.adler_plan import house_roof_trim
+        f,a,l,_=self.make("gable_cottage",[(0,0),(12,0),(12,8),(0,8)],1,2.85)
+        s=triangulate_roof(profile_roof(f,2.85,2.2,"gable"))
+        aprons,_=house_design.roof_aprons(f,l,s,a,"gable",[])
+        rows=house_roof_trim(f,s,aprons,"gable",5.05)
+        ridge=[m for m in rows if m["kind"]=="flashing"]
+        self.assertGreaterEqual(len(ridge),2)
+        self.assertTrue(any(m["kind"]=="gutter_side" for m in rows))
+        self.assertTrue(all(max(m["rim"])<=5.05 for m in rows))
+        self.assertTrue(all(f.polygon().buffer(1e-6).covers(Polygon(m["corners"])) for m in ridge))
+        self.assertTrue(all(Polygon(m["corners"]).is_valid for m in rows))
+        self.assertEqual(house_roof_trim(f,s,aprons,"flat",5.05),[])
