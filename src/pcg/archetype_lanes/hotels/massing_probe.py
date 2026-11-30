@@ -6,7 +6,7 @@ roles or production shell. Coordinates are quantized at 1e-8 m for topology.
 import math
 from collections import Counter
 from shapely import constrained_delaunay_triangles, set_precision
-from shapely.geometry import Polygon, LineString
+from shapely.geometry import Polygon, LineString, Point
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from pcg.footprint import Footprint
@@ -27,10 +27,36 @@ def candidate(spec):
     party=[LineString([fp.exterior[j],fp.exterior[(j+1)%len(fp.exterior)]])
            for ri,j in spec["party_edges"] if ri==0]
     for dep in (2.4,2.,1.65,1.35,1.1):
-        core=base.buffer(-dep,join_style=2)
-        protected=unary_union([p.buffer(dep+1.25,cap_style=3,join_style=2)
-                               for p in party]).intersection(base) if party else Polygon()
-        upper=set_precision(core.union(protected).intersection(base),GRID)
+        if spec["archetype"]=="terraced_aparthotel":
+            core=base.buffer(-dep,join_style=2)
+            protected=unary_union([p.buffer(dep+1.25,cap_style=3,join_style=2)
+                                   for p in party]).intersection(base) if party else Polygon()
+            upper=set_precision(core.union(protected).intersection(base),GRID)
+        else:
+            # At the two-storey podium retain the exact ends of party edges;
+            # move other vertices along the bounded inward miter. Unlike
+            # buffering a protected line this does not create tiny slivers
+            # on nearly collinear original GIS sides.
+            ring=list(base.exterior.coords)[:-1]
+            normals=[]
+            for a,b in zip(ring,ring[1:]+ring[:1]):
+                length=math.dist(a,b)
+                normals.append((-(b[1]-a[1])/length,(b[0]-a[0])/length))
+            moved=[]
+            for i,q in enumerate(ring):
+                if any(Point(q).distance(edge)<5e-7 for edge in party):
+                    moved.append(q);continue
+                a,b=normals[i-1],normals[i]
+                denom=1+sum(x*y for x,y in zip(a,b))
+                if denom<.13:break
+                delta=tuple(dep*(a[k]+b[k])/denom for k in range(2))
+                if math.hypot(*delta)>dep*4:break
+                moved.append(tuple(q[k]+delta[k] for k in range(2)))
+            if len(moved)!=len(ring):continue
+            raw=Polygon(moved)
+            if not raw.is_valid:continue
+            upper=set_precision(raw,GRID)
+            if not base.covers(upper):continue
         if (upper.geom_type!="Polygon" or upper.interiors or not upper.is_valid
             or not .62<=upper.area/base.area<=.83 or upper.minimum_clearance<.06):
             continue
