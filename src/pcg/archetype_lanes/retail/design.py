@@ -289,24 +289,45 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
     tx,ty=(b[0]-a[0])/L,(b[1]-a[1])/L
     p=poly.representative_point()
     area=poly.area
-    def roofbox(kind,x,y,w,d,h,mat,secondary):
-        corners=[(x+tx*u-ty*v,y+ty*u+tx*v) for u,v in
+    def rect(x,y,w,d):
+        return [(x+tx*u-ty*v,y+ty*u+tx*v) for u,v in
                  ((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))]
-        q=Polygon(corners)
-        if not poly.buffer(-.35).covers(q) or not free(q,eave-.025,eave+h,False):
-            return
-        occupied.append((q,eave-.025,eave+h))
-        modules.append(dict(id=f"{footprint.building_id}:retail:{kind}:{len(modules)}",
-            kind=kind,corners=corners,z=eave-.025,Z=eave+h,material=mat,secondary=secondary))
+    def assembly(label,x,y,parts,secondary):
+        # Real supported three-dimensional roof plant. Test complete group
+        # before committing any primitive; all members share the LOD atom.
+        staged=[]
+        for kind,w,d,lo,hi,mat in parts:
+            corners=rect(x,y,w,d)
+            q=Polygon(corners);z,Z=eave+lo,eave+hi
+            if not poly.buffer(-.35).covers(q) or not free(q,z,Z,False):
+                return False
+            if any(z<high-1e-6 and Z>low+1e-6 and q.intersection(other).area>1e-6
+                   for other,low,high,_ in staged):return False
+            if lo>0 and not any(abs(lo-(high-eave))<1e-6 and other.buffer(1e-8).covers(q)
+                                for other,low,high,_ in staged):
+                # Small overhanging sheet cap is allowed only if its
+                # contact patch covers the entire previous support.
+                if kind!="retail_plant_cap" or not any(abs(lo-(high-eave))<1e-6 and q.covers(other)
+                                                        for other,low,high,_ in staged):return False
+            staged.append((q,z,Z,dict(kind=kind,corners=corners,z=z,Z=Z,material=mat,secondary=secondary)))
+        aid=f"{footprint.building_id}:retail:{label}:{len(modules)}"
+        for q,z,Z,m in staged:
+            occupied.append((q,z,Z))
+            modules.append(dict(m,id=f"{aid}:{m['kind']}",assembly=aid))
+        return True
     if key in (C,M,G) and area>=140:
+        # Opaque roof curb beneath existing provisional glazing geometry.
+        # The window/glass material remains exclusively A06's responsibility.
         n=min(3,max(1,int(area/450)))
         w=min(8.,max(2.8,L*.16))
         for i in range(n):
             off=(i-(n-1)/2)*(w+1.4)
-            roofbox("retail_skylight",p.x+tx*off,p.y+ty*off,w,1.6,.38,"glass_proxy",False)
-    # Separate mechanical groups over the usable roof rather than placing
-    # every unit on one arbitrary line. Deterministic attempts preserve
-    # concave edges and courtyards, with no synthetic replacement.
+            assembly("roof-skylight",p.x+tx*off,p.y+ty*off,[
+                ("retail_skylight_curb",w+.24,1.84,-.025,.18,"concrete"),
+                ("retail_skylight",w,1.60,.18,.50,"glass_proxy")],False)
+    # Different physical plant sizes from deterministic building/slot
+    # grammar. One main compact AHU group and additional smaller units
+    # for larger roofs. Not every retail roof receives six identical cubes.
     n=min(6,max(1,int(area/220)))
     placed=0
     stride=max(3.0,min(6.0,L*.10))
@@ -316,8 +337,14 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
             off=(i-(n-1)/2)*stride
             x=p.x+tx*off-ty*row*2.7
             y=p.y+ty*off+tx*row*2.7
-            before=len(modules)
-            roofbox("retail_hvac",x,y,2.25,1.35,.76,"concrete",True)
-            if len(modules)>before:placed+=1
+            large=area>=650 and placed==0 and key in (G,M)
+            choice=stable(footprint.building_id,seed,"roof-plant",placed)%3
+            w,d,h=(3.6,1.70,1.04) if large else ((1.85,1.25,.64),(2.15,1.35,.76),(1.60,1.15,.62))[choice]
+            # Mechanical plinth, enclosure and projecting coated top cap.
+            # Primary large plant persists in Lite if budget permits.
+            parts=[("retail_plant_plinth",w+.20,d+.20,-.025,.16,"concrete"),
+                   ("retail_hvac",w,d,.16,h,"concrete"),
+                   ("retail_plant_cap",w+.08,d+.08,h,h+.075,"concrete")]
+            if assembly("roof-plant",x,y,parts,not large):placed+=1
         if placed>=n:break
     return modules
