@@ -670,9 +670,11 @@ def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
 
 # Authored appearance priors, not satellite measurements. The existing RGB
 # LUT is shared. Keep provenance explicit and respect observed OSM colour.
+# Rev13: lift inferred blue/green pigments only; previous sRGB priors were
+# near-black in the native scene. Native calibration is still required.
 PALETTE=(("terracotta",(157,100,79),35),("brick_red",(131,77,68),18),
-         ("green",(85,105,83),14),("gray",(125,130,132),13),
-         ("brown",(113,92,77),12),("blue",(82,103,128),8))
+         ("green",(111,137,108),14),("gray",(125,130,132),13),
+         ("brown",(113,92,77),12),("blue",(108,134,163),8))
 NAMED={"red":(155,57,45),"green":(65,105,73),"blue":(53,86,129),
        "grey":(115,123,128),"gray":(115,123,128),"brown":(108,81,62),
        "black":(58,62,64),"white":(205,205,196),"silver":(152,158,161)}
