@@ -3,9 +3,13 @@ Open/closed and deck heights must be supplied explicitly by the caller.
 """
 from dataclasses import dataclass
 import math
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import triangulate, unary_union
+try:
+    from shapely import constrained_delaunay_triangles
+except ImportError:
+    constrained_delaunay_triangles = None
 
 
 @dataclass(frozen=True)
@@ -25,7 +29,10 @@ def _parts(shape):
 
 
 def _triangles(poly):
-    result = [orient(t, sign=1.) for t in triangulate(poly) if poly.covers(t)]
+    candidates = (constrained_delaunay_triangles(poly).geoms
+                  if constrained_delaunay_triangles else triangulate(poly))
+    result = [orient(t, sign=1.) for t in candidates if poly.covers(t)]
+    result.sort(key=lambda t: tuple(sorted(t.exterior.coords[:-1])))
     if abs(sum(t.area for t in result)-poly.area) > max(1e-7,poly.area*1e-9):
         raise ValueError("unsupported slab triangulation: would lose GIS area")
     return result
