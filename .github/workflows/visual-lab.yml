@@ -40,7 +40,7 @@ jobs:
           python -c 'import moderngl, ctypes.util; c=moderngl.create_context(standalone=True,backend="egl",require=330,libegl=ctypes.util.find_library("EGL"),libgl=ctypes.util.find_library("GL")); print(c.info["GL_RENDERER"])'
       - name: Test core contracts
         env:
-          PYTHONPATH: src
+          PYTHONPATH: src:lab
         run: |
           set -o pipefail
           python -m unittest discover -s tests/unit -v 2>&1 | tee artifacts/core-tests.log
