@@ -437,6 +437,28 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles,depth_by_facade=
                         u=edge.project(point)
                         if 1e-5<u<fc.length-1e-5:cuts.append(u)
             cuts=sorted({round(x,7) for x in cuts})
+            # A skew verge cannot simply extrude a ridge crossing along
+            # its wall normal: that moves it off the intersection of the
+            # two real roof planes and creates a kink in the outer crest.
+            # Intersect the true crease with the offset verge line instead.
+            tangent=((q[0]-p[0])/fc.length,(q[1]-p[1])/fc.length)
+            def crease_offset(u):
+                xy=tuple(edge.interpolate(u).coords[0])
+                adjacent=[t for t in triangles if t[0].distance(Point(xy))<1e-5]
+                slopes={}
+                for t in adjacent:
+                    slopes.setdefault((round(t[2],7),round(t[3],7)),t)
+                if len(slopes)!=2:return single
+                first,second=slopes.values()
+                g=(first[2]-second[2],first[3]-second[3])
+                along=sum(x*y for x,y in zip(g,tangent))
+                if abs(along)<1e-7:return single
+                shift=(plane(first,xy)-plane(second,xy)-sum(x*y for x,y in zip(g,single)))/along
+                # A nearly parallel or exceptional multi-facet crossing
+                # must not make an arbitrarily long or inverted apron.
+                if abs(shift)>2.3*local_depth(i):return single
+                return tuple(v+shift*t for v,t in zip(single,tangent))
+            offsets={u:crease_offset(u) for u in cuts[1:-1]}
             for j,(u,U) in enumerate(zip(cuts,cuts[1:])):
                 if U-u<1e-5:continue
                 a,b=tuple(edge.interpolate(u).coords[0]),tuple(edge.interpolate(U).coords[0])
@@ -444,8 +466,8 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles,depth_by_facade=
                 ts=[t for t in triangles if t[0].distance(m)<1e-5]
                 if not ts:bad.add(i);continue
                 t=ts[0]
-                na=t0 if j==0 else single
-                nb=t1 if j==len(cuts)-2 else single
+                na=t0 if j==0 else offsets[u]
+                nb=t1 if j==len(cuts)-2 else offsets[U]
                 A=tuple(x+y for x,y in zip(a,na));B=tuple(x+y for x,y in zip(b,nb))
                 corners=[a,b,B,A];area=Polygon(corners)
                 if not area.is_valid or area.area<1e-5 or area.intersection(poly).area>1e-5 or any(area.intersection(o).area>1e-5 for o in obstacles):
