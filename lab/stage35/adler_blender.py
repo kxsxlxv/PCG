@@ -52,7 +52,7 @@ def export_native(builder, plan, output, tier):
         "id":plan["building_id"],
         "use":plan["use"],
         "decision":{"archetype":{"id":plan["archetype"]},"actual_roof":plan["roof_actual"]},
-        "architecture":{"facades":plan["facades" if near else "lite_facades"],"profile":plan["profile"],
+        "architecture":{"facades":plan["facades" if near else "far_facades" if tier=="Far" else "lite_facades"],"profile":plan["profile"],
                         "floor_levels":plan["floor_levels"]},
         "parts":list(parts.values()),
         "roof_appearance":plan.get("roof_appearance"),
