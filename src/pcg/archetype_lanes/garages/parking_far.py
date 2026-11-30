@@ -5,7 +5,8 @@ No shared compiler activation, fake windows, or inferred circulation guarantee.
 Reject an impossible budget rather than closing an open structure.
 """
 from collections import defaultdict
-from shapely.geometry import LineString
+from itertools import combinations
+from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 from .parking import Solid, _parts, structure, mesh
 
@@ -44,6 +45,23 @@ def open_far(footprint, levels, party=(), *, roof="covered", cap=300, access=Fal
         edges={k for k,line in exposed.items() if xy.distance(line)<1e-7}
         if not edges:
             continue # interior columns are beyond the Far silhouette need
+        # At Far only: replace a clipped rectangular column by an inscribed
+        # triangular prism if it retains the same exposed edges and >=45%
+        # of its footprint. Keep its actual vertical spans; never add a new
+        # support or move it across the OSM boundary.
+        choices=[]
+        for corners in combinations(list(xy.exterior.coords)[:-1],3):
+            q=Polygon(corners)
+            if q.area<.45*xy.area or not xy.buffer(1e-9).covers(q):
+                continue
+            if any(q.distance(exposed[e])>=1e-7 for e in edges):
+                continue
+            if q.difference(xy).area>1e-9:continue
+            choices.append(q)
+        if choices:
+            q=max(choices,key=lambda p:(p.area,p.wkb))
+            reduced=[Solid(s.role,q,s.low,s.high) for s in group]
+            if len(mesh(reduced))<len(mesh(group)):group=reduced
         candidates.append(dict(solids=group,edges=edges,cost=len(mesh(group)),
                                center=xy.centroid,key=xy.wkb))
     selected=[];remaining=set(exposed)
