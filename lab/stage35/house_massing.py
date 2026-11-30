@@ -357,7 +357,10 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles,history=None):
     shifted=replace(us,vertices=tuple((x,y,h+z) for x,y,h in us.vertices))
     if bay:
         shifted=replace(shell,surfaces=tuple(s for s in shell.surfaces if s.role=="roof" and ":roof:annex:" not in s.id))
-    aprons,omitted=house_design.roof_aprons(upper,high,shifted,archetype,"hip",obstacles)
+    # The bay has a shallow roof of its own: do not extend a deep main
+    # eave across it. Adjacent offset lines meet at a common miter.
+    bay_depths={fc.id:.22 for fc in high.facades if bay and min(distance(fc.start),distance(fc.end))<dep-1e-6}
+    aprons,omitted=house_design.roof_aprons(upper,high,shifted,archetype,"hip",obstacles,depth_by_facade=bay_depths)
     modules+=aprons+house_roof_trim(upper,shifted,aprons,"hip",top)
     # A real sloped lower apron with a gutter and connected drain. Fit
     # every projected part against the original footprint and neighbors.

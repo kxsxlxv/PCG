@@ -480,6 +480,8 @@ def export_adler(spec, skeleton_roof_shell):
     roof_appearance=appearance(spec) if archetype.use=="house" else None
     if annex and roof_appearance and roof_appearance["cover_source"]!="OSM":
         slope=math.degrees(math.atan2(annex["roof_rise_m"],annex["depth_m"]))
+        if annex.get("occupied_bay"):
+            slope=min(slope,math.degrees(math.atan2(.16,annex["occupied_bay"]["projection_m"])))
         if roof_appearance["cover"]=="clay_tile" or (roof_appearance["cover"]=="fiber_cement" and slope<10.):
             roof_appearance=dict(roof_appearance,cover="profiled_metal",cover_source="inferred_low_slope_compatible_prior")
     if step_mass:

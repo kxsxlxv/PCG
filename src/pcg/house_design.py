@@ -376,7 +376,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             box("parapet",.03,L-.03,eave-.07,eave+.42,-.01,.09)
     return modules
 
-def roof_aprons(footprint,layout,shell,archetype,roof,obstacles):
+def roof_aprons(footprint,layout,shell,archetype,roof,obstacles,depth_by_facade=None):
     """Continue actual roof planes past the wall, with a shared miter at corners.
 
     Split gable/verge edges where roof facets meet; a hip overhang does not
@@ -405,15 +405,27 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles):
         v=tuple((x+y)/(1+q) for x,y in zip(a,b))
         n=math.hypot(*v)
         return tuple(x*min(1.,2.3/n) for x in v)
+    depth_by_facade=depth_by_facade or {}
     def create(active,d):
         rows=[];bad=set()
+        def local_depth(i):return d*min(1.,depth_by_facade.get(faces[i].id,depth)/depth)
+        def offset(i,j):
+            a,b=faces[i].outward,faces[j].outward
+            da,db=local_depth(i),local_depth(j)
+            if abs(da-db)<1e-8:return tuple(x*da for x in joint(a,b))
+            q=sum(x*y for x,y in zip(a,b));den=1-q*q
+            if den<.025:return tuple((x*da+y*db)*.5 for x,y in zip(a,b))
+            A=(da-q*db)/den;B=(db-q*da)/den
+            v=tuple(A*x+B*y for x,y in zip(a,b));mag=math.hypot(*v)
+            return tuple(x*min(1.,2.3*max(da,db)/max(mag,1e-8)) for x in v)
         for i,fc in enumerate(faces):
             if i not in active:continue
             n=fc.outward
             p,q=fc.start,fc.end
             edge=LineString([p,q])
-            t0=joint(n,faces[i-1].outward) if (i-1)%len(faces) in active else n
-            t1=joint(n,faces[(i+1)%len(faces)].outward) if (i+1)%len(faces) in active else n
+            single=tuple(x*local_depth(i) for x in n)
+            t0=offset(i,(i-1)%len(faces)) if (i-1)%len(faces) in active else single
+            t1=offset(i,(i+1)%len(faces)) if (i+1)%len(faces) in active else single
             cuts=[0.,fc.length]
             for _,_,_,_,pts in triangles:
                 for v in pts:
@@ -429,9 +441,9 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles):
                 ts=[t for t in triangles if t[0].distance(m)<1e-5]
                 if not ts:bad.add(i);continue
                 t=ts[0]
-                na=t0 if j==0 else n
-                nb=t1 if j==len(cuts)-2 else n
-                A=tuple(x+d*y for x,y in zip(a,na));B=tuple(x+d*y for x,y in zip(b,nb))
+                na=t0 if j==0 else single
+                nb=t1 if j==len(cuts)-2 else single
+                A=tuple(x+y for x,y in zip(a,na));B=tuple(x+y for x,y in zip(b,nb))
                 corners=[a,b,B,A];area=Polygon(corners)
                 if not area.is_valid or area.area<1e-5 or area.intersection(poly).area>1e-5 or any(area.intersection(o).area>1e-5 for o in obstacles):
                     bad.add(i);continue
