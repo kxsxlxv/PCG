@@ -6,7 +6,7 @@ from pcg.footprint import Footprint
 from pcg.material_grammar import assignment_at,digest
 from pcg.archetype_lanes.modern_residential import grammar
 from pcg.archetype_lanes.modern_residential.finish_design import author
-from pcg.archetype_lanes.modern_residential.occupied_research import propose
+from pcg.archetype_lanes.modern_residential.occupied_research import propose,compile_research_shell
 
 
 class AuthoringTest(unittest.TestCase):
@@ -51,6 +51,20 @@ class AuthoringTest(unittest.TestCase):
                 self.assertLess(b.area,a.area)
                 self.assertEqual(lo["floor_end"],hi["floor_start"])
                 self.assertEqual(lo["z1"],hi["z0"])
+
+    def test_closed_occupied_shell(self):
+        for aid in ("stacked_frame","horizontal_terraces","sectional_entrances"):
+            p=propose(self.f,aid,12,36.)
+            mesh=compile_research_shell(p)
+            self.assertIsNotNone(mesh,aid)
+            self.assertEqual(mesh,compile_research_shell(p))
+            self.assertAlmostEqual(mesh["volume_m3"],mesh["expected_volume_m3"],places=5)
+            self.assertGreater(mesh["terrace_area_m2"],0.)
+            self.assertLessEqual(mesh["triangle_count"],300)
+            self.assertEqual(max(v[2] for v in mesh["vertices"]),36.)
+            self.assertEqual(set(mesh["roles"]),{"wall","base","terrace","roof"})
+            self.assertGreater(mesh["triangle_count"],12)
+        self.assertIsNone(compile_research_shell(None))
 
     def test_occupied_abstention(self):
         self.assertIsNone(propose(self.f,"stacked_frame",12,36.,party=[(0,1)]))
