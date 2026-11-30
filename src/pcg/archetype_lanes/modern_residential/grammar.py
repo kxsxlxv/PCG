@@ -318,7 +318,11 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
     # profiles, after the indispensable signature and entry, ahead of trim.
     # Estimate the exact shared allocator cost of earlier opaque boxes.
     primary_cost=sum(12 for m in modules if m.get("assembly","").startswith(("a01-00","a01-01")))
-    column_chunk=max(1,min(nf-1,(600-shell_cost-primary_cost-36)//18))
+    crown_cost=sum(12 for m in modules if m["kind"]=="crown")
+    # Reserve the complete crown where it can fit beside a useful deck run.
+    crown_reserve=crown_cost if crown_cost<=600-shell_cost-primary_cost-90 else 0
+    column_chunk=max(1,min(nf-1,(600-shell_cost-primary_cost-crown_reserve-36)//18))
+    principal_column=None
     for fc in faces:
         if fc.party or fc.length < 2.1:
             continue
@@ -375,8 +379,13 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                     elif s.balcony in ("columns","corner","rare"):
                         # Complete vertical stacks where feasible, not randomly
                         # sampled pairs scattered up the facade.
-                        if fc.id==front_id and s.balcony=="columns":
-                            assembly=f"a01-02-column-{col:04d}:{(floor-1)//column_chunk:03d}"
+                        if fc.id==front_id and s.balcony=="columns" and (principal_column is None or col==principal_column):
+                            if principal_column is None:
+                                principal_column=col
+                            if floor<=column_chunk:
+                                assembly=f"a01-02-column-{col:04d}:000"
+                            else:
+                                assembly=f"a01-20-column-{col:04d}:{(floor-1-column_chunk)//4:03d}"
                         else:
                             assembly = f"a01-20-stack-{facade_rank[fc.id]:03d}:{col:04d}:{(floor-1)//4:03d}"
                     else:
