@@ -453,6 +453,18 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles,depth_by_facade=
                     adjacent=[t for t in triangles if t[0].distance(Point(inner))<1e-5]
                     return min(plane(x,outer) for x in adjacent) if adjacent else plane(t,outer)
                 h=[plane(t,a),plane(t,b),outer_z(b,B),outer_z(a,A)]
+                if depth_by_facade:
+                    # Mixed-depth eaves can fold at a reentrant corner.
+                    # Reject any possible tessellation with a too-steep or
+                    # microscopic face before it reaches the metric UV ABI.
+                    pp=[(*xy,z) for xy,z in zip(corners,h)]
+                    def valid_triangle(i,j,k):
+                        u=[pp[j][v]-pp[i][v] for v in range(3)]
+                        w=[pp[k][v]-pp[i][v] for v in range(3)]
+                        N=(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])
+                        return abs(N[2])>1e-6 and abs(N[2])>math.hypot(*N)*.56
+                    if not all(valid_triangle(*ijk) for ijk in ((0,1,2),(0,2,3),(0,1,3),(1,2,3))):
+                        bad.add(i);continue
                 rows.append(dict(id=f"{fc.id}:roof_apron:{j}",kind="roof_apron",label="main_eave",facade=fc.id,
                     corners=corners,rim=h,z=min(h)-.12,Z=min(h),thickness=.12,
                     material="roof",secondary=False,assembly=footprint.building_id+":main_eaves"))
