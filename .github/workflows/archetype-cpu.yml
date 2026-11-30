@@ -1,0 +1,44 @@
+name: Archetype CPU contracts
+on:
+  push:
+    branches: ['research/archetypes-integration', 'research/archetypes/*']
+  pull_request:
+    branches: ['research/archetypes-integration']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      PYTHONPATH: src:lab
+      PYTHONHASHSEED: "0"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install -r lab/requirements.txt pytest==8.4.2
+      - name: Core regression contracts
+        run: python -m unittest discover -s tests/unit -v
+      - name: Explicitly collect and run each present architecture lane
+        shell: bash
+        run: |
+          set -euo pipefail
+          for lane in modern_residential hotels retail offices garages; do
+            dir="tests/unit/archetype_lanes/$lane"
+            if [[ -d "$dir" ]]; then
+              echo "::group::Lane $lane"
+              python -m pytest -q -ra "$dir"
+              echo "::endgroup::"
+            fi
+          done
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" == research/archetypes/* ]]; then
+            slug="${GITHUB_REF_NAME#research/archetypes/}"
+            dir="tests/unit/archetype_lanes/${slug//-/_}"
+            [[ -d "$dir" ]] || { echo "Missing lane tests: $dir"; exit 1; }
+          fi
