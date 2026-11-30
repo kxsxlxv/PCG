@@ -6,7 +6,8 @@ Reject an impossible budget rather than closing an open structure.
 """
 from collections import defaultdict
 from shapely.geometry import LineString
-from .parking import structure, mesh
+from shapely.ops import unary_union
+from .parking import Solid, _parts, structure, mesh
 
 
 def open_far(footprint, levels, party=(), *, roof="covered", cap=300, access=False):
@@ -15,8 +16,18 @@ def open_far(footprint, levels, party=(), *, roof="covered", cap=300, access=Fal
     lite=structure(footprint,levels,party,envelope="open",tier="Lite",roof=roof,access=access)
     # All floor/roof slabs and real party-wall structure remain. For an open
     # rooftop the actual top barrier must remain, not a fictional roof slab.
-    mandatory=[s for s in lite if s.role in ("deck","roof","wall","roof_party_wall","roof_guard_pier")
-               or (roof=="open_top" and s.role=="parapet" and s.low>=levels[-2]-1e-8)]
+    mandatory=[s for s in lite if s.role in ("deck","roof","wall")]
+    if roof=="open_top":
+        # At Far collapse the many coplanar top pier/guard pieces into one
+        # physical perimeter barrier, not a closed roof or a filled courtyard.
+        p=footprint.polygon()
+        inner=p.buffer(-.12,join_style=2)
+        if inner.is_empty:
+            raise ValueError("Far open roof has no remaining clear deck")
+        ring=p.difference(inner)
+        party_top=[s.xy for s in lite if s.role=="roof_party_wall"]
+        guard=unary_union([ring,*party_top]).intersection(p).simplify(0,preserve_topology=True)
+        mandatory.extend(Solid("parapet",q,levels[-2],levels[-1]) for q in _parts(guard))
     cost=len(mesh(mandatory))
     if cost>cap:
         raise ValueError("Far mandatory decks/party/top exceed budget")
