@@ -13,7 +13,7 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("blender",type=Path)
     parser.add_argument("--only",action="append")
-    parser.add_argument("--use",choices=("house","apartments","hotel","garage","retail"))
+    parser.add_argument("--use",choices=("house","apartments","hotel","garage","retail","office"))
     args = parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     rows = json.loads(args.cases.read_text(encoding="utf-8"))

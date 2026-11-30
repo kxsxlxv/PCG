@@ -10,6 +10,7 @@ from pcg import adler, massing
 from pcg.archetypes import stable
 from pcg.footprint import Footprint
 from pcg.geometry import Shell, Surface
+from stage35.archetype_dispatch import LANES, load_lane
 
 
 def profile_roof(footprint, eave, rise, roof):
@@ -591,11 +592,24 @@ def allocate_modules(modules, shell, budget):
 
 def export_adler(spec, skeleton_roof_shell):
     f = Footprint(spec["building_id"], spec["footprint"]["exterior"], spec["footprint"].get("holes", ()))
-    archetype = adler.BY_ID[spec["archetype"]]
+    lane = load_lane(spec)
+    archetype = adler.BY_ID[spec["archetype"]] if lane is None else lane.resolve(spec, f)
     floors, eave, top = spec["floors"], spec["eave_m"], spec["top_m"]
+    if lane is not None:
+        if not isinstance(archetype, adler.AdlerArchetype):
+            raise ValueError("Lane must return canonical AdlerArchetype")
+        if archetype.use != spec["use"] or archetype.id != spec["archetype"] or not archetype.levels[0] <= floors <= archetype.levels[1]:
+            raise ValueError("Lane archetype inconsistent with declared case")
     roof = spec["roof"]
     party = tuple(tuple(edge) for edge in spec.get("party_edges", ()))
-    layout, front, overrides = adler.plan(f, archetype, floors, eave, party, spec["seed"])
+    if lane is None:
+        layout, front, overrides = adler.plan(f, archetype, floors, eave, party, spec["seed"])
+    else:
+        layout, front, overrides = lane.plan(spec, f, archetype, party)
+        if layout.footprint_digest != f.digest() or len(layout.floor_levels) != floors+1 or not math.isclose(layout.floor_levels[-1],eave,rel_tol=0.,abs_tol=1e-6):
+            raise ValueError("Lane layout violates footprint/floor contract")
+        if any(fc.openings for fc in layout.facades if fc.party):
+            raise ValueError("Lane layout opens party walls")
     if roof in ("gable", "shed", "mansard"):
         shell = profile_roof(f,eave,top-eave,roof)
         actual, algorithm, fallback = roof, "clipped_roof_planes", None
@@ -638,8 +652,9 @@ def export_adler(spec, skeleton_roof_shell):
             shell,layout,front,overrides,artifacts,roof_edge_omitted,step_mass=step
             algorithm="inferred_setback_shell"
     if step_mass is None and annex is None:
-        artifacts = adler.attachments(f,layout,front,archetype,spec["seed"],actual,eave,
-                                  spec["observed_height"],obstacles)
+        artifacts = (adler.attachments(f,layout,front,archetype,spec["seed"],actual,eave,
+                                  spec["observed_height"],obstacles) if lane is None else
+                     list(lane.attachments(spec,f,layout,front,archetype,actual,obstacles)))
         roof_edge_omitted=[]
         if archetype.use=="house":
             from pcg.house_design import roof_aprons
@@ -654,14 +669,16 @@ def export_adler(spec, skeleton_roof_shell):
             artifacts += attic_modules
             if not composition and (history["roof_form"]!="plain"):
                 shell,layout,overrides,dormer=roof_dormer(f,layout,shell,actual,eave,top,spec,overrides)
-        else:
+        elif lane is None or not callable(getattr(lane,"roof_modules",None)):
             artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
-        accessories=roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
+        accessories=(list(lane.roof_modules(spec,f,layout,archetype,shell,actual,obstacles))
+                     if lane is not None and callable(getattr(lane,"roof_modules",None)) else
+                     roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"]))
         if dormer or composition:
             patch=Polygon((dormer or composition)["corners"])
             accessories=[m for m in accessories if not patch.buffer(.20).intersects(Polygon(m["corners"]))]
         artifacts += accessories
-    budget = adler.NEAR_CAP[archetype.use]
+    budget = adler.NEAR_CAP[archetype.use] if lane is None else LANES[spec["archetype_lane"]][2]
     lite_budget = max(120,budget//3)
     artifacts,omitted = allocate_modules(artifacts,shell,budget)
     omitted += roof_edge_omitted
