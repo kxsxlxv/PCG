@@ -248,7 +248,7 @@ class Builder:
 def build_adler(plan, tier):
     b = Builder()
     near=tier=="Near"
-    facades = {fc["id"]:fc for fc in plan["facades" if near else "lite_facades"]}
+    facades = {fc["id"]:fc for fc in plan["facades" if near else "far_facades" if tier=="Far" else "lite_facades"]}
     b.shell(plan["shell"], facades=facades)
     if tier=="Far":
         # Rebuild from the primary architectural shell, not decimated
