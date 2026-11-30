@@ -58,21 +58,49 @@ def mesh(solids):
     return tuple(out)
 
 
+def _interior_columns(p):
+    """Inferred metric grid aligned to GIS minimum rectangle; no site facts."""
+    a,b,c,_=list(p.minimum_rotated_rectangle.exterior.coords)[:4]
+    L,W=math.dist(a,b),math.dist(b,c)
+    if min(L,W)<7.2:
+        return []
+    ux,uy=(b[0]-a[0])/L,(b[1]-a[1])/L
+    vx,vy=(c[0]-b[0])/W,(c[1]-b[1])/W
+    n,m=math.ceil(L/7.2),math.ceil(W/7.2)
+    out=[]
+    for i in range(1,n):
+        for j in range(1,m):
+            x=a[0]+ux*i*L/n+vx*j*W/m
+            y=a[1]+uy*i*L/n+vy*j*W/m
+            q=Polygon([(x+u*ux+v*vx,y+u*uy+v*vy)
+                       for u,v in ((-.23,-.23),(.23,-.23),(.23,.23),(-.23,.23))])
+            if p.covers(q) and p.boundary.distance(q)>.5:
+                out.append(q)
+    return out
+
+
 def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="covered"):
-    """Build slabs, edge columns and parapets inside the exact GIS outline.
-    levels are walking-deck elevations plus observed top; roof=covered only.
-    Open top geometry is not assumed. No fictitious ramps or interior cars.
-    Far returns a compact closed envelope; structural rhythm metadata is a
-    separate future shader contract. Near/Lite currently share structure.
+    """Build slabs, edge/interior columns and barriers within the GIS outline.
+    Covered: levels contain deck elevations and observed roof top.
+    Open top: final span is explicit barrier height, not a fictional storey.
+    Near uses concrete barriers and rail/posts; Lite uses simplified barriers.
+    Far returns a compact closed envelope, pending facade semantic encoding.
+    No inferred ramps, car placement or traffic circulation guarantee.
     """
-    if envelope not in {"open", "closed"} or roof != "covered":
+    if envelope not in {"open", "closed"} or roof not in {"covered","open_top"}:
         raise ValueError("explicit supported parking envelope/roof required")
+    if roof=="open_top" and envelope!="open":
+        raise ValueError("open roof requires open structural envelope")
     if tier not in {"Near","Lite","Far"}:
         raise ValueError("unknown tier")
     if len(levels)<3 or levels[0]!=0 or any(not math.isfinite(x) for x in levels):
         raise ValueError("resolved deck elevations required")
-    if any(b-a<2.4 for a,b in zip(levels,levels[1:])):
+    spans=tuple(zip(levels,levels[1:]))
+    occupied=spans if roof=="covered" else spans[:-1]
+    if any(b-a<2.4 for a,b in occupied):
         raise ValueError("insufficient parking storey height")
+    if roof=="open_top" and not .8<=levels[-1]-levels[-2]<=1.5:
+        raise ValueError("open top requires explicit barrier height of .8–1.5 m")
     p=footprint.polygon(); top=levels[-1]
     rings=(footprint.exterior,*footprint.holes)
     keys={(r,i) for r,ring in enumerate(rings) for i in range(len(ring))}
@@ -81,7 +109,7 @@ def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="cover
         raise ValueError("unknown party edge")
     if tier=="Far":
         return (Solid("far_envelope",p,0.,top),)
-    walls=[]; columns=[]; guards=[]
+    walls=[]; columns=[]; guards=[]; posts=[]
     for r,ring in enumerate(rings):
         for i,(a,b) in enumerate(zip(ring,ring[1:]+ring[:1])):
             line=LineString([a,b]); L=line.length
@@ -93,16 +121,38 @@ def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="cover
                 point=line.interpolate(k/n,normalized=True)
                 columns.append(point.buffer(.28,cap_style=3).intersection(p))
             guards.append(line.buffer(.12,cap_style=2).intersection(p))
+            for k in range(1,n*2):
+                point=line.interpolate(k/(n*2),normalized=True)
+                posts.append(point.buffer(.075,cap_style=3).intersection(p))
     wall=unary_union(walls)
-    col=unary_union(columns).difference(wall)
+    edge_col=unary_union(columns).difference(wall)
+    col=unary_union([edge_col,*_interior_columns(p)]).difference(wall)
     guard=unary_union(guards).difference(unary_union([wall,col]))
+    post=unary_union(posts).intersection(guard)
     slab=.26
     out=[Solid("deck",p,0.,slab)]
-    for floor,(a,b) in enumerate(zip(levels,levels[1:])):
+    def add(role,shape,low,high):
+        if high>low+1e-8:
+            out.extend(Solid(role,q,low,high) for q in _parts(shape))
+    def barrier(shape,supports,low,high):
+        if tier=="Lite":
+            add("parapet",shape,low,high)
+        else:
+            mid=low+(high-low)*.60
+            add("parapet",shape,low,mid)
+            add("rail_post",supports,mid,high-.075)
+            add("rail",shape,high-.075,high)
+    for floor,(a,b) in enumerate(occupied):
         low=slab if floor==0 else a
         high=b-slab
-        for role,shape,Z in (("wall",wall,high),("column",col,high),
-                             ("parapet",guard,min(low+.95,high))):
-            out.extend(Solid(role,q,low,Z) for q in _parts(shape))
-        out.append(Solid("roof" if b==top else "deck",p,high,b))
+        add("wall",wall,low,high)
+        add("column",col,low,high)
+        barrier(guard,post,low,min(low+.95,high))
+        out.append(Solid("roof" if roof=="covered" and b==top else "deck",p,high,b))
+    if roof=="open_top":
+        a,b=spans[-1]
+        # Roof guard follows all exposed ring segments; party walls remain solid.
+        add("roof_party_wall",wall,a,b)
+        add("roof_guard_pier",edge_col,a,b)
+        barrier(guard,post,a,b)
     return tuple(out)
