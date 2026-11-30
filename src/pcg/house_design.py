@@ -289,12 +289,17 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                 for floor in range(1,len(layout.floor_levels)-1):
                     usable=sorted((o for o in windows if o.floor==floor),key=lambda o:o.u)
                     if not usable:continue
+                    rhythm=regional_identity(footprint.building_id,archetype,seed)["rhythm"]
                     if aid=="private_guesthouse":
-                        groups=[(o,) for o in usable]
+                        # Paired-room galleries or individual balconies:
+                        # do not change the actual canonical window centers.
+                        groups=[usable[i:i+2] for i in range(0,len(usable),2)] if rhythm in {"paired_rooms","living_room_accent"} else [(o,) for o in usable]
                     elif aid=="exterior_stair_house":
                         groups=[(min(usable,key=lambda o:abs(o.u+o.width*.5-L*.5)),)]
                     elif aid=="courtyard_house":
                         groups=[usable[:max(1,(len(usable)+1)//2)]]
+                    elif aid=="villa_loggia" and rhythm=="paired_rooms" and len(usable)>=3:
+                        groups=[usable[i:i+2] for i in range(0,len(usable),2)]
                     else:
                         groups=[usable]
                     for j,group in enumerate(groups):
@@ -307,6 +312,8 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                         # Side galleries read as shallow cantilevered balconies,
                         # not a continuous cage of posts around the entire villa.
                         if aid=="villa_loggia" and not is_front:depth=.92
+                        elif aid=="private_guesthouse" and len(group)>1:depth=1.20
+                        elif aid=="courtyard_house" and rhythm=="compact_service":depth=1.08
                         z=layout.floor_levels[floor]
                         row=deck(a,b,z,depth)
                         if row and aid=="villa_loggia" and is_front:

@@ -122,3 +122,20 @@ class HouseMassingTests(unittest.TestCase):
         self.assertTrue(all(o.z+o.height<=m["lower_top_m"]-m["roof_rise_m"]-.10 for o in windows))
         base=[Polygon([shell.vertices[i][:2] for i in s.vertices]) for s in shell.surfaces if s.role=="base"]
         self.assertAlmostEqual(unary_union(base).symmetric_difference(f.polygon()).area,0.,places=5)
+
+    def test_occupied_bay_has_separate_roof_and_glazing(self):
+        from stage35.house_massing import annex_house
+        f=Footprint("bay-fixture",[(0,0),(16,0),(16,12),(0,12)])
+        a=adler.BY_ID["plastered_hip"]
+        result=annex_house(f,a,2,5.8,8.1,(),3701,[],{"phase":"partial_renewal"})
+        self.assertIsNotNone(result)
+        shell,layout,_,_,_,_,m=result
+        bay=m["occupied_bay"]
+        self.assertIsNotNone(bay)
+        patch=Polygon(bay["ring"])
+        self.assertGreaterEqual(patch.area,2.1)
+        self.assertTrue(f.polygon().buffer(1e-7).covers(patch))
+        roofs=[Polygon([shell.vertices[i][:2] for i in s.vertices]) for s in shell.surfaces if s.role=="roof"]
+        self.assertAlmostEqual(unary_union(roofs).symmetric_difference(f.polygon()).area,0.,places=5)
+        self.assertAlmostEqual(sum(q.area for q in roofs),f.polygon().area,places=5)
+        self.assertTrue(any(o.floor==1 for fc in layout.facades if fc.id in bay["facades"] for o in fc.openings))

@@ -256,7 +256,61 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles,history=None):
                          aperture_area_m2=sum(o.width*o.height for o in selected),
                          source="inferred_enclosed_veranda_conversion")
         if glazed:low=replace(low,facades=tuple(faces))
+    # Occupied upper-storey bay extending into the existing lower wing.
+    # A shallow trapezoid, with its own sloped roof and two angled walls.
+    # Never extend beyond the observed ground outline or change the crest.
+    bay=None;bay_patch=None;core=upper.polygon()
+    if history and history["phase"] in {"partial_renewal","facade_renewal"}:
+        edge=LineString([(a[0]-n[1]*reach+n[0]*dep,a[1]+n[0]*reach+n[1]*dep),
+                         (a[0]+n[1]*reach+n[0]*dep,a[1]-n[0]*reach+n[1]*dep)]).intersection(core.buffer(1e-8))
+        if edge.geom_type=="LineString" and edge.length>=4.7:
+            # Use canonical core edge exactly, rather than buffered line.
+            candidates=[]
+            ring=upper.exterior
+            for p,q in zip(ring,ring[1:]+ring[:1]):
+                if max(abs(distance(p)-dep),abs(distance(q)-dep))>1e-6:continue
+                L=math.dist(p,q)
+                if L<4.7:continue
+                tx,ty=(q[0]-p[0])/L,(q[1]-p[1])/L
+                def pos(u,d):return (p[0]+u*tx-d*n[0],p[1]+u*ty-d*n[1])
+                for width in (3.4,3.0,2.7):
+                    for projection in (1.15,.95,.8):
+                        for center in (L*.5,L*.38,L*.62):
+                            lo,hi=center-width*.5,center+width*.5
+                            if lo<.5 or hi>L-.5 or projection>dep-.45:continue
+                            shoulder=.42
+                            patch=Polygon([pos(lo,-.05),pos(hi,-.05),pos(hi-shoulder,projection),pos(lo+shoulder,projection)])
+                            combined=core.union(patch)
+                            if combined.geom_type!="Polygon" or combined.interiors or combined.minimum_clearance<.035:continue
+                            if not poly.buffer(-.35).covers(patch):continue
+                            extra=combined.difference(core);remaining=poly.difference(combined)
+                            if extra.geom_type!="Polygon" or remaining.geom_type!="Polygon" or extra.area<2.1 or remaining.area<10.:continue
+                            candidates.append((extra.area,combined,extra,remaining,projection,width))
+            if candidates:
+                _,combined,bay_patch,wing,projection,width=max(candidates,key=lambda row:row[0])
+                upper=Footprint(f.building_id+":upper",list(combined.exterior.coords)[:-1])
+                bay=dict(source="inferred_occupied_canted_bay",ring=list(bay_patch.exterior.coords)[:-1],
+                         area_m2=bay_patch.area,projection_m=projection,width_m=width,core_ring=list(core.exterior.coords)[:-1])
+    def upper_height(p):
+        return eave-.16*max(0.,min(1.,(dep-distance(p))/(bay["projection_m"] if bay else 1.)))
     high,_,hi_profiles=adler.plan(upper,archetype,1,z,(),seed)
+    if bay:
+        # Keep bay aperture heads below the sloping roof and ensure a
+        # substantial central window on the new occupied front wall.
+        faces=[];bay_faces=[]
+        for fc in high.facades:
+            if min(distance(fc.start),distance(fc.end))>=dep-1e-6:
+                faces.append(fc);continue
+            ops=[]
+            for o in fc.openings:
+                if o.role!="window":continue
+                h=min(o.height,min(upper_height(fc.point(o.u,0)),upper_height(fc.point(o.u+o.width,0)))-z-o.z-.09)
+                if h>=.30:ops.append(replace(o,height=h))
+            if ops:bay_faces.append(fc.id)
+            faces.append(replace(fc,openings=tuple(ops)))
+        if not bay_faces:return None
+        high=replace(high,facades=tuple(faces))
+        bay["facades"]=bay_faces
     high=replace(high,facades=tuple(replace(fc,openings=tuple(
         replace(o,floor=1,z=o.z+z) for o in fc.openings if o.role=="window")) for fc in high.facades),
         floor_levels=(z,eave))
@@ -283,8 +337,16 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles,history=None):
         add(fc.id.replace(":facade:",":wall:"),"wall",pts)
     us=triangulate_roof(us)
     for face in us.surfaces:
-        if face.role!="base":
+        if face.role!="base" and (not bay or face.role!="wall"):
             add(face.id,face.role,[(x,y,h+z) for x,y,h in (us.vertices[i] for i in face.vertices)])
+    if bay:
+        for fc in high.facades:
+            p,q=fc.start,fc.end
+            add(fc.id.replace(":facade:",":wall:"),"wall",[(*p,z),(*q,z),(*q,upper_height(q)),(*p,upper_height(p))])
+        for i,tri in enumerate(constrained_delaunay_triangles(bay_patch).geoms):
+            xy=list(tri.exterior.coords)[:-1]
+            if not tri.exterior.is_ccw:xy.reverse()
+            add(f.building_id+":roof:occupied_bay:"+str(i),"roof",[(x,y,upper_height((x,y))) for x,y in xy])
     for i,tri in enumerate(constrained_delaunay_triangles(wing).geoms):
         xy=list(tri.exterior.coords)[:-1]
         if not tri.exterior.is_ccw:xy.reverse()
@@ -293,6 +355,8 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles,history=None):
     # Lower entrance, plinth and trim; upper eave follows actual main roof.
     modules=adler.attachments(f,low,front,archetype,seed,"flat",z,True,obstacles)
     shifted=replace(us,vertices=tuple((x,y,h+z) for x,y,h in us.vertices))
+    if bay:
+        shifted=replace(shell,surfaces=tuple(s for s in shell.surfaces if s.role=="roof" and ":roof:annex:" not in s.id))
     aprons,omitted=house_design.roof_aprons(upper,high,shifted,archetype,"hip",obstacles)
     modules+=aprons+house_roof_trim(upper,shifted,aprons,"hip",top)
     # A real sloped lower apron with a gutter and connected drain. Fit
@@ -342,7 +406,7 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles,history=None):
     return shell,layout,front,{**lo_profiles,**hi_profiles},modules,omitted,dict(
         source="inferred_occupied_single_storey_wing",upper_ring=upper.exterior,
         wing_ring=list(wing.exterior.coords)[:-1],area_m2=wing.area,depth_m=dep,
-        roof_rise_m=rise,lower_top_m=z,glazed_veranda=glazed,drain_count=sum(m["kind"]=="downpipe" for m in modules))
+        roof_rise_m=rise,lower_top_m=z,glazed_veranda=glazed,occupied_bay=bay,drain_count=sum(m["kind"]=="downpipe" for m in modules))
 
 def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
     """A full facade-connected transverse roof, not a dormer or extra box.

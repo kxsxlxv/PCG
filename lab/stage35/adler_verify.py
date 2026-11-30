@@ -129,6 +129,15 @@ def verify(folder,case,previous=None):
         actual=unary_union([Polygon([p[:2] for p in tri]) for part in shell if ":roof:annex:" in part["module"] for tri in part["triangles"]])
         assert actual.symmetric_difference(wing).area/max(1.,wing.area)<1e-5
         assert any(o["floor"]==1 for fc in faces if ":upper:facade:" in fc["id"] for o in fc["openings"])
+        bay=annex.get("occupied_bay")
+        if bay:
+            patch=Polygon(bay["ring"]);core=Polygon(bay["core_ring"])
+            assert patch.area>=2.1 and abs(patch.area-bay["area_m2"])<1e-6
+            assert core.intersection(patch).area<1e-5
+            assert unary_union([core,patch]).symmetric_difference(upper).area<1e-5
+            actual_bay=unary_union([Polygon([p[:2] for p in tri]) for part in shell if ":roof:occupied_bay:" in part["module"] for tri in part["triangles"]])
+            assert actual_bay.symmetric_difference(patch).area/max(1.,patch.area)<1e-5
+            assert all(any(o["floor"]==1 for o in facades[fid]["openings"]) for fid in bay["facades"])
         glazed=annex.get("glazed_veranda")
         if glazed:
             fc=facades[glazed["facade"]]
