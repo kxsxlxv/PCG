@@ -24,6 +24,19 @@ class OfficePlan(unittest.TestCase):
         self.assertGreater(plan["planned_triangles"]["Near"],plan["planned_triangles"]["Far"])
         self.assertLessEqual(max(v[2] for v in plan["shell"]["vertices"]),spec["top_m"])
         self.assertTrue(all(m["Z"]<=spec["top_m"] for m in plan["modules"]))
+    def test_adapter_direct_and_control(self):
+        from stage35.adler_plan import export_adler
+        from stage35.plan_export import skeleton_roof_shell
+        spec=dict(self.spec("modern_ribbon"),archetype_lane="offices")
+        a=export_adler(spec,skeleton_roof_shell)
+        b=export_adler(dict(spec,office_control=True),skeleton_roof_shell)
+        self.assertEqual(a["shell"],b["shell"])
+        self.assertEqual(a["footprint"],b["footprint"])
+        self.assertNotEqual(a["facades"],b["facades"])
+        self.assertTrue(all(not f["openings"] for f in a["facades"] if f["party"]))
+        self.assertEqual(a["facades"],a["far_facades"])
+        with self.assertRaises(ValueError):
+            export_adler(dict(spec,use="hotel"),skeleton_roof_shell)
     def test_roof_and_night(self):
         p=compile_plan(self.spec(observed=False))
         self.assertTrue(any(m["kind"]=="core" for m in p["modules"]))

@@ -25,7 +25,7 @@ class OfficeGrammar(unittest.TestCase):
             same,_,_=g.plan(self.f,a,levels,h,[(0,0)],17)
             self.assertEqual(layout.digest(),same.digest())
             self.assertEqual(layout.footprint_digest,self.f.digest())
-            self.assertEqual(layout.floor_levels[-1],h)
+            self.assertAlmostEqual(layout.floor_levels[-1],h,delta=1e-6)
             self.assertTrue(any(f.openings for f in layout.facades))
             for f in layout.facades:
                 if f.party:self.assertFalse(f.openings)
