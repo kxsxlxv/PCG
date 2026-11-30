@@ -156,24 +156,28 @@ def attachments(footprint, layout, front, design, seed, roof, eave,
     for gate in gates(footprint, layout, front, design, seed, year):
         fc = faces[gate.facade]
         u,U,z,Z = gate.u,gate.U,gate.z,gate.Z
-        if not box(fc,"garage_row",u,U,z,Z,0.,.045,"guard",False):
+        if not box(fc,"garage_row",u,U,z,Z,0.,.065,"concrete",False):
             continue
         # Jambs abut the leaf rather than intersecting it. Opaque painted trim
         # uses the existing shared ABI; per-leaf colour remains intent.
-        for a,b in ((u-.05,u),(U,U+.05)):
-            box(fc,"gate_jamb",a,b,z,Z,0.,.065,"concrete",True)
+        for a,b in ((u-.075,u),(U,U+.075)):
+            box(fc,"gate_jamb",a,b,z,Z,0.,.095,"concrete",True)
         if gate.finish == "steel_swing":
             mid = (u+U)/2
-            box(fc,"gate_seam",mid-.012,mid+.012,z+.025,Z-.025,.045,.055,"concrete",True)
+            box(fc,"gate_seam",mid-.012,mid+.012,z+.025,Z-.025,.065,.080,"concrete",True)
             # Paired latch blocks offset from the seam, no decorative random placement.
             for x in (mid-.13,mid+.13):
                 h=min(1.05,Z-.15)
-                box(fc,"gate_seam",x-.045,x+.045,h-.025,h+.025,.045,.075,"concrete",True)
+                box(fc,"gate_seam",x-.045,x+.045,h-.035,h+.035,.065,.115,"concrete",True)
+            # Two pairs of articulated hinge plates; attached at the gate face.
+            for x in (u+.065,U-.065):
+                for h in (z+.32,Z-.32):
+                    box(fc,"gate_seam",x-.025,x+.025,h-.065,h+.065,.065,.095,"concrete",True)
         else:
             for i in range(1,4):
                 h = z+(Z-z)*i/4
-                box(fc,"gate_seam",u+.035,U-.035,h-.009,h+.009,.045,.055,"concrete",True)
-        box(fc,"gate_lintel",u-.035,U+.035,Z,Z+.055,0.,.065,"concrete",True)
+                box(fc,"gate_seam",u+.035,U-.035,h-.009,h+.009,.065,.080,"concrete",True)
+        box(fc,"gate_lintel",u-.035,U+.035,Z,Z+.075,0.,.065,"concrete",True)
     # Drainage intent is restricted to unobstructed end piers on flat/shed
     # roofs. No assumed connection through an overhanging pitched roof.
     if roof in {"flat","shed"} and front is not None:

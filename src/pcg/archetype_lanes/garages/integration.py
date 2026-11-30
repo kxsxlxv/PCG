@@ -63,11 +63,11 @@ def roof_modules(spec, footprint, layout, archetype, shell, actual_roof, obstacl
         if fc.party or fc.courtyard or fc.length<.5:
             continue
         u,U=.035,fc.length-.035
-        d0,d1=0.,.06
+        d0,d1=0.,.10
         q=Polygon([fc.point(x,0,-y)[:2] for x,y in ((u,d0),(U,d0),(U,d1),(u,d1))])
         if q.intersection(footprint.polygon()).area>1e-6 or any(q.intersection(o).area>1e-6 for o in obstacles):
             continue
         out.append(dict(id=fc.id+":a05:fascia",kind="gate_lintel",facade=fc.id,
                         u=u,U=U,z=eave-.15,Z=eave,d0=d0,d1=d1,
-                        material="concrete",secondary=True))
+                        material="concrete",secondary=False))
     return out

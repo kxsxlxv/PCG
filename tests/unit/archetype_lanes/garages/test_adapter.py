@@ -45,6 +45,7 @@ class AdapterTests(unittest.TestCase):
                 near={m["id"] for m in b["modules"] if m["kind"]=="garage_row"}
                 lite={m["id"] for m in b["lite_modules"] if m["kind"]=="garage_row"}
                 self.assertTrue(near)
+                self.assertTrue(all(m["material"]=="concrete" for m in b["modules"] if m["kind"]=="garage_row"))
                 self.assertEqual(near,lite)
                 self.assertFalse(any(m["kind"]=="stair" for m in b["modules"]))
                 f=Footprint(spec["building_id"],spec["footprint"]["exterior"],spec["footprint"]["holes"])
