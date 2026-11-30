@@ -191,7 +191,7 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
     Only convex, detached two-storey houses with a feasible shallow roof fit.
     No unobserved protrusions outside the supplied GIS outline.
     """
-    from stage35.adler_plan import triangulate_roof,house_roof_trim
+    from stage35.adler_plan import triangulate_roof,house_roof_trim,connect_house_downpipes
     from shapely import constrained_delaunay_triangles
     poly=f.polygon()
     if archetype.id not in {"plastered_hip","deep_eave_house"} or floors!=2 or party or f.holes:
@@ -267,10 +267,53 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
     shifted=replace(us,vertices=tuple((x,y,h+z) for x,y,h in us.vertices))
     aprons,omitted=house_design.roof_aprons(upper,high,shifted,archetype,"hip",obstacles)
     modules+=aprons+house_roof_trim(upper,shifted,aprons,"hip",top)
+    # A real sloped lower apron with a gutter and connected drain. Fit
+    # every projected part against the original footprint and neighbors.
+    lower_aprons=[]
+    for fc in low.facades:
+        if max(abs(distance(fc.start)),abs(distance(fc.end)))>1e-5:continue
+        L=fc.length;depth=.30
+        corners=[fc.point(u,0,-d)[:2] for u,d in ((0,0),(L,0),(L,depth),(0,depth))]
+        q=Polygon(corners)
+        if not q.is_valid or q.intersection(poly).area>1e-6 or any(q.intersection(g).area>1e-6 for g in obstacles):continue
+        rim=[z-rise,z-rise,z-rise*(1+depth/dep),z-rise*(1+depth/dep)]
+        ap=dict(id=fc.id+":annex_eave",kind="roof_apron",label="main_eave",facade=fc.id,
+            corners=corners,rim=rim,z=min(rim)-.12,Z=min(rim),thickness=.12,
+            material="roof",secondary=False,assembly=f.building_id+":annex_eaves")
+        lower_aprons.append(ap)
+        for c in (.25,L-.25):
+            if any(o.u-.13<c+.055 and o.u+o.width+.13>c-.055 for o in fc.openings):continue
+            pipe=Polygon([fc.point(u,0,-d)[:2] for u,d in ((c-.045,.075),(c+.045,.075),(c+.045,.165),(c-.045,.165))])
+            if any(pipe.intersection(g).area>1e-6 for g in obstacles):continue
+            modules.append(dict(id=fc.id+":annex_downpipe",kind="downpipe",facade=fc.id,
+                u=c-.045,U=c+.045,z=.18,Z=z-rise-.12,d0=.075,d1=.165,
+                material="concrete",secondary=True))
+            break
+    modules=connect_house_downpipes(f,low,modules,lower_aprons,obstacles)
+    modules+=lower_aprons
+    modules+=house_roof_trim(f,replace(shell,surfaces=()),lower_aprons,"hip",top)
+    # Thin sheet flashing against the actual upper wall at the lean-to
+    # junction. Clip to the wing, rather than spanning neighboring roofs.
+    from shapely.geometry import LineString
+    tangent=(n[1],-n[0])
+    def pos(u,d):return (a[0]+u*tangent[0]+d*n[0],a[1]+u*tangent[1]+d*n[1])
+    strip=wing.intersection(Polygon([pos(-reach,dep-.15),pos(reach,dep-.15),pos(reach,dep),pos(-reach,dep)]))
+    if strip.geom_type=="Polygon" and strip.area>.1:
+        # Use the longest inner cut segment to fit one convex strip.
+        edge=LineString([pos(-reach,dep),pos(reach,dep)]).intersection(poly)
+        if edge.geom_type=="LineString" and edge.length>.65:
+            p,q=edge.coords[0],edge.coords[-1]
+            t=((q[0]-p[0])/edge.length,(q[1]-p[1])/edge.length)
+            P=(p[0]+t[0]*.15,p[1]+t[1]*.15);Q=(q[0]-t[0]*.15,q[1]-t[1]*.15)
+            corners=[P,Q,(Q[0]-n[0]*.12,Q[1]-n[1]*.12),(P[0]-n[0]*.12,P[1]-n[1]*.12)]
+            if wing.buffer(1e-6).covers(Polygon(corners)):
+                rim=[height(v)+.025 for v in corners]
+                modules.append(dict(id=f.building_id+":annex_abutment",kind="flashing",corners=corners,
+                    rim=rim,z=min(rim)-.035,Z=min(rim),material="concrete",secondary=False))
     return shell,layout,front,{**lo_profiles,**hi_profiles},modules,omitted,dict(
         source="inferred_occupied_single_storey_wing",upper_ring=upper.exterior,
         wing_ring=list(wing.exterior.coords)[:-1],area_m2=wing.area,depth_m=dep,
-        roof_rise_m=rise,lower_top_m=z)
+        roof_rise_m=rise,lower_top_m=z,drain_count=sum(m["kind"]=="downpipe" for m in modules))
 
 def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
     """A full facade-connected transverse roof, not a dormer or extra box.
