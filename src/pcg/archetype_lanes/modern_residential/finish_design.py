@@ -5,7 +5,7 @@ No optical/frame/interior parameters, shader code or private binary IDs.
 """
 from pcg import material_grammar as mg
 from pcg.archetypes import stable
-from .grammar import PROFILES
+from .grammar import PROFILES, OPAQUE_GUARD_PROFILES
 
 # sRGB swatches are reference priors, converted to linear once.
 # Body, accent, base, crown. Select one coordinated palette per building.
@@ -81,7 +81,7 @@ def author(layout, archetype_id, seed, construction_year=None, reference_year=20
     rows={}
     for f in layout.facades:
         system="none" if f.party else ("curtain_wall" if archetype_id=="glass_corner_tower" else "domestic")
-        guard="none" if f.party or f.courtyard else ("opaque_panel" if s.balcony=="ribbon" else "straight_metal")
+        guard="none" if f.party or f.courtyard else ("opaque_panel" if archetype_id in OPAQUE_GUARD_PROFILES else "straight_metal")
         def assignment(finish):
             return dict(finish=finish,window_system=system,guard=guard)
         zones=[]

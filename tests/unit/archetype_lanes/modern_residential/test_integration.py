@@ -80,7 +80,7 @@ class IntegrationTest(unittest.TestCase):
             groups={}
             for m in runs:
                 groups.setdefault(m["assembly"],[]).append(m)
-            self.assertTrue(any(len(v)>=3 for v in groups.values()))
+            self.assertTrue(any(len(v)==spec["floors"]-1 for v in groups.values()))
 
     def test_opaque_relief_and_roof(self):
         spec=dict(fixture("stacked_frame"),archetype_lane="modern-residential",

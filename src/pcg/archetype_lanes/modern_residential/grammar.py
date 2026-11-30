@@ -43,6 +43,10 @@ PROFILES = {
 }
 
 
+OPAQUE_GUARD_PROFILES = frozenset(("horizontal_terraces", "staggered_balconies",
+    "industrial_grid", "stacked_frame", "sectional_entrances", "landmark_fins"))
+
+
 def _style(archetype):
     if getattr(archetype, "use", None) != "apartments" or archetype.id not in PROFILES:
         raise ValueError("A01 only accepts modern residential catalog entries")
@@ -237,6 +241,12 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
     signature_count = 0
     signature_limit = 6 if archetype.id=="stacked_frame" else 12
     facade_rank = {fc.id: i for i, fc in enumerate(faces)}
+    # Flat canonical shell: two triangulated polygon caps plus walls.
+    # Reserve entry/base headroom before selecting a Lite-sized gallery stack.
+    shell_cost=4*len(layout.facades)+4*len(footprint.holes)-4
+    max_ribbon_floors=max(1,(600-shell_cost-48)//18)
+    principal_ribbon=next((fc.id for fc in faces if not fc.party and not fc.courtyard
+        and sum(o.role=="window" and o.floor==1 for o in fc.openings)>=2),None)
     # Signature relief and entry/roof trim are generated before deck geometry.
     # The common allocator sorts whole assemblies by ID. Explicit priorities
     # prevent repeated decks from exhausting the budget before signature ribs.
@@ -343,11 +353,14 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                     band = (floor-1)//2
                     rank = stable(footprint.building_id, seed, fc.id, col, band, "a01-lod") % 1000000
                     if s.balcony == "ribbon":
-                        # Complete aligned three-storey bands on the principal
-                        # facade precede roof-edge trim and other deck groups.
-                        # Reserve a coherent visible run even under Lite budget.
-                        band = (floor-1)//3
-                        priority = "02" if fc.id == front_id and band == (nf-2)//6 else "12"
+                        # V3 native review: isolated middle three floors in Lite
+                        # are not a coherent stack. Reserve an entire principal
+                        # vertical run if its actual shell budget allows it.
+                        # On very tall/complex cases retain longest feasible
+                        # contiguous groups rather than random missing floors.
+                        chunk = max(1,min(nf-1,max_ribbon_floors)) if fc.id==principal_ribbon else 3
+                        band = (floor-1)//chunk
+                        priority = "02" if fc.id == principal_ribbon else "12"
                         assembly = f"a01-{priority}-ribbon-{facade_rank[fc.id]:03d}:{col:04d}:{band:03d}"
                     elif s.balcony in ("columns","corner","rare"):
                         # Complete vertical stacks where feasible, not randomly
@@ -358,7 +371,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                     add(fc, "gallery" if s.balcony=="ribbon" else "stagger",
                         u,U,levels[floor]+.01,levels[floor]+.17,s.depth,
                         "balcony_slab", .95, secondary=False, assembly=assembly,
-                        open_guard=s.balcony != "ribbon")
+                        open_guard=archetype.id not in OPAQUE_GUARD_PROFILES)
         # Baskets only where a real sill leaves room; no arbitrary units
         # suspended in front of windows or through balcony guard envelopes.
         if archetype.id in ("industrial_grid","sectional_entrances","staggered_balconies"):

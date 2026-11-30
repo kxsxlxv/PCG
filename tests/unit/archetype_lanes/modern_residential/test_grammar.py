@@ -6,6 +6,7 @@ from pcg.adler import BY_ID
 from pcg.footprint import Footprint
 from pcg._grammar_bays import window_offsets
 from pcg.archetype_lanes.modern_residential import PROFILES, select, plan, attachments, finish_intent
+from pcg.archetype_lanes.modern_residential.grammar import OPAQUE_GUARD_PROFILES
 
 
 class TestModernResidential(unittest.TestCase):
@@ -52,7 +53,7 @@ class TestModernResidential(unittest.TestCase):
                                    ((m["u"],0),(m["U"],0),(m["U"],m["d1"]),(m["u"],m["d1"]))])
                     self.assertLess(shape.intersection(self.f.polygon()).area,1e-6)
                     if m.get("guard"):
-                        self.assertEqual(m["open_guard"],aid!="horizontal_terraces")
+                        self.assertEqual(m["open_guard"],aid not in OPAQUE_GUARD_PROFILES)
                         self.assertTrue(any(o.role=="window" and
                             abs(x.floor_levels[o.floor]+.17-m["Z"])<1e-8 and
                             m["u"]+.07<o.u and o.u+o.width<m["U"]-.07 for o in fc.openings))
