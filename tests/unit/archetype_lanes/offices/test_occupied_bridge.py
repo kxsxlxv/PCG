@@ -1,8 +1,10 @@
 """Real audit-derived geometry fixtures; no runtime/semantic acceptance claimed."""
 import json
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from pcg.archetype_lanes.offices.occupied_lut_audit import check_lut
 from pcg.archetype_lanes.offices.occupied_bridge import APPROVED,make_recipe,encode,readback,cook,require_case
 
 class OccupiedBridge(unittest.TestCase):
@@ -36,6 +38,27 @@ class OccupiedBridge(unittest.TestCase):
                         self.assertEqual(cook(case,ref,path,occupied),result)
                         self.assertEqual((path/"Near.pcgm").read_bytes(),(path/"Far.pcgm").read_bytes())
                         self.assertEqual((path/"Near.pcgm").read_bytes(),blob)
+    def test_exact_pinned_shared_pcs1_roundtrip(self):
+        # Read-only test fixture of exact UNIGINE compiler blob, NOT production
+        # source, not a second implementation. Do not retain duplicate in merge.
+        source=Path(__file__).with_name("stage36_semantic_reference.py.txt").read_bytes()
+        self.assertEqual(hashlib.sha1(f"blob {len(source)}\0".encode()+source).hexdigest(),"cdf2b188659f9ff57975788490048ede3b47368b")
+        ns={"__name__":"a04_pinned_reference","__file__":"stage36_semantic_reference.py.txt"}
+        exec(compile(source,"stage36_semantic_reference.py.txt","exec"),ns)
+        for case,ref in self.cases():
+            for occupied in (False,True):
+                with self.subTest(id=case["building_id"],occupied=occupied), tempfile.TemporaryDirectory() as d:
+                    recipe,vol,n=make_recipe(case,ref,occupied)
+                    path=Path(d)/"semantic.bin"
+                    report=ns["compile_case"](recipe["plan"],recipe,path)
+                    data=path.read_bytes()
+                    audit=check_lut(data,recipe,report)
+                    self.assertGreater(audit["openings"],0)
+                    self.assertEqual(audit["wall_keys"],len(recipe["plan"]["architecture"]["facades"]))
+                    repeat=Path(d)/"repeat.bin"
+                    ns["compile_case"](recipe["plan"],recipe,repeat)
+                    self.assertEqual(data,repeat.read_bytes())
+                    with self.assertRaises(ValueError):check_lut(data[:-4],recipe,report)
     def test_frozen_input_rejection(self):
         case,ref=next(self.cases())
         with self.assertRaises(ValueError):require_case(dict(case,top_m=case["top_m"]+.001),ref)
