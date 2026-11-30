@@ -30,6 +30,28 @@ class HouseArchitectureTests(unittest.TestCase):
                 key=tuple(round(x,6) for x in p)
                 if key in shared:self.assertAlmostEqual(shared[key],h,places=5)
                 shared[key]=h
+    def test_skew_gable_verge_preserves_true_ridge_line(self):
+        from shapely.geometry import Point
+        from stage35.adler_plan import house_roof_trim
+        f,a,l,_=self.make("gable_cottage",[(0,0),(12,0),(14,8),(2,8)],1,2.85)
+        s=triangulate_roof(profile_roof(f,2.85,2.2,"gable"))
+        rows,omitted=house_design.roof_aprons(f,l,s,a,"gable",[])
+        self.assertFalse(omitted)
+        self.assertEqual(len(rows),6)
+        crest=[]
+        for m in rows:
+            for xy,z in zip(m["corners"][2:],m["rim"][2:]):
+                if abs(z-5.05)<1e-5:
+                    self.assertAlmostEqual(xy[1],4.,places=5)
+                    crest.append(xy)
+        self.assertEqual(len(set(crest)),2)
+        caps=unary_union([Polygon(m["corners"]) for m in house_roof_trim(f,s,rows,"gable",5.05)
+                          if m["kind"]=="flashing"])
+        for xy in crest:
+            self.assertLess(caps.distance(Point(xy)),1e-6)
+        cover=unary_union([f.polygon(),*(Polygon(m["corners"]) for m in rows)])
+        self.assertTrue(cover.buffer(1e-6).covers(caps))
+
     def test_flat_villa_continuous_apron_never_exceeds_top(self):
         f,a,l,_=self.make("cantilever_villa",[(0,0),(10,0),(10,6),(6,6),(6,10),(0,10)])
         from pcg.massing import build_massing
