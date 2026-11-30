@@ -35,3 +35,8 @@ def test_section_wall_mapping(bid):
     assert len({f["id"] for s in plan["sections"] for f in s["facades"]})==sum(len(s["facades"]) for s in plan["sections"])
     assert sum(r["area_m2"] for r in plan["roof_faces"])==pytest.approx(row["area_m2"],rel=1e-5)
     assert section_mapping(dict(row,party_edges=[[0,0]])) is None
+    openings=[o for s in plan["sections"] for f in s["facades"] for o in f["openings"]]
+    assert sum(o["role"]=="door" for o in openings)==1
+    assert any(o["role"]=="window" for f in b["facades"] for o in f["openings"])
+    assert all(o["role"]=="window" and o["floor"]>=b["floor_interval"][0] for f in b["facades"] for o in f["openings"])
+    assert all(o["z"]>=b["z"] and o["z"]+o["height"]<=b["Z"]+1e-8 for f in b["facades"] for o in f["openings"])
