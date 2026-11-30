@@ -4,7 +4,7 @@ import math
 
 from shapely import constrained_delaunay_triangles
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import split
+from shapely.ops import split, unary_union
 
 from pcg import adler, massing
 from pcg.archetypes import stable
@@ -250,6 +250,9 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
     # Only paired radial edges which continue an existing true crease may
     # extend a flashing. Never extrapolate past an omitted/party eave.
     radial={}
+    cover=unary_union([Polygon([shell.vertices[i][:2] for i in f.vertices])
+                       for f in shell.surfaces if f.role=="roof"]+
+                      [Polygon(row["corners"]) for row in aprons if row.get("label")=="main_eave"])
     for row in aprons:
         if row.get("label")!="main_eave":continue
         p=[(*xy,z) for xy,z in zip(row["corners"],row["rim"])]
@@ -302,8 +305,9 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         trim=min(.035/length,.12)
         group=f"{footprint.building_id}:flashing:{len(rows)}"
         thirds=edges[(a,b)]
-        start=continued_end(a,b,width,thirds)
-        end=continued_end(b,a,width,thirds)
+        start=continued_end(a,b,width,thirds) if all(fraction(a,c,b) is None for c in thirds) else {}
+        end=continued_end(b,a,width,thirds) if all(fraction(b,c,a) is None for c in thirds) else {}
+        candidates=[]
         for c in thirds:
             t=fraction(a,b,c)
             # Miter in each triangular facet using barycentric distances.
@@ -314,11 +318,28 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
             q=blend(b,a,c,0. if right is not None else trim,0.)
             P=blend(a,b,c,left if left is not None else trim*(1-t),t)
             Q=blend(b,a,c,right if right is not None else trim*(1-t),t)
-            if left is None and c in start:p,P=start[c]
-            if right is None and c in end:q,Q=end[c]
-            pts=[p,q,Q,P]
+            base=[p,q,Q,P]
+            if c in start:p,P=start[c]
+            if c in end:q,Q=end[c]
+            candidates.append((base,[p,q,Q,P]))
+        # Never retain a one-sided extension or a strip which leaves the
+        # actual finished cover. Check both halves before emitting geometry.
+        extend=bool(start or end) and all(Polygon([v[:2] for v in pts]).is_valid and
+                    cover.buffer(2e-6).covers(Polygon([v[:2] for v in pts]))
+                    for _,pts in candidates)
+        for base,pts in candidates:
+            pts=pts if extend else base
+            count=len(rows)
             strip("flashing",[v[:2] for v in pts],
                   [min(top,v[2]+.025) for v in pts],.035,group)
+            if extend and len(rows)>count and pts!=base:
+                fallback_rim=[min(top,v[2]+.025) for v in base]
+                fallback_corners=[v[:2] for v in base]
+                if Polygon(fallback_corners).exterior.is_ccw:
+                    fallback_corners.reverse();fallback_rim.reverse()
+                rows[-1]["eave_fallback"]=dict(corners=fallback_corners,rim=fallback_rim,
+                    z=min(fallback_rim)-.035,Z=min(fallback_rim))
+                rows[-1]["requires_eaves"]=footprint.building_id+":main_eaves"
     # Eave gutters run only along the low horizontal edges of valid aprons.
     # Their whole footprint remains inside the previously cleared overhang.
     for row in aprons:
@@ -437,6 +458,11 @@ def allocate_modules(modules, shell, budget):
             used+=total
         else:
             omitted.extend(module["id"] for module in group)
+    # A reduced LOD may reject the complete apron assembly. In that case
+    # retain the original shell-only cap rather than a floating extension.
+    retained={m.get("assembly") for m in included}
+    included=[dict(m,**m["eave_fallback"]) if m.get("requires_eaves") and
+              m["requires_eaves"] not in retained else m for m in included]
     return included,omitted
 
 
