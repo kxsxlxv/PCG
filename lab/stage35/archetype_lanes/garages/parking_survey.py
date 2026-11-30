@@ -12,7 +12,8 @@ from pathlib import Path
 from shapely.geometry import LineString
 from shapely.strtree import STRtree
 from pcg.footprint import Footprint
-from pcg.archetype_lanes.garages.parking import structure, mesh, entry_bay
+from pcg.archetype_lanes.garages.parking import structure, mesh, entry_bay, containment_audit
+from pcg.archetype_lanes.garages.parking_far import open_far
 from stage35.adler_cases import metric_shape, rings, int_tag, metres
 
 SOURCE_SHA="106ef6741a40d2831feabf63625b90c65185eb01ca6adf8818dbcfe62648e9db"
@@ -72,13 +73,16 @@ def audit(path):
                 row["status"]="not sampled: bounded six-case research"
                 result["skipped"].append(row);continue
             for envelope in ("open","closed"):
-                scenario=dict(status="CPU_GEOMETRY",counts={},access=None)
+                scenario=dict(status="CPU_GEOMETRY",counts={},containment={},access=None)
                 try:
                     if envelope=="open":scenario["access"]=entry_bay(fp,party)
                     for tier in caps:
-                        solids=structure(fp,levels,party,envelope=envelope,tier=tier,access=envelope=="open")
+                        if envelope=="open" and tier=="Far":
+                            solids,scenario["far_geometry"]=open_far(fp,levels,party,cap=caps[tier],access=True)
+                        else:
+                            solids=structure(fp,levels,party,envelope=envelope,tier=tier,access=envelope=="open")
                         triangles=mesh(solids)
-                        if not all(fp.polygon().covers(s.xy) for s in solids):raise ValueError("GIS containment")
+                        scenario["containment"][tier]=containment_audit(fp.polygon(),solids)
                         if abs(max(s.high for s in solids)-top)>1e-8:raise ValueError("height mismatch")
                         scenario["counts"][tier]=len(triangles)
                     scenario["within_budget"]=all(scenario["counts"][t]<=caps[t] for t in caps)

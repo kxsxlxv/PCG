@@ -38,6 +38,26 @@ def _triangles(poly):
     return result
 
 
+def containment_audit(footprint, solids):
+    """Robust containment with nanometric tolerance, not relaxed GIS extent.
+
+    GEOS overlay of oblique edges may create floating-point slivers outside
+    the exact ring. Require BOTH a bounded positional error and negligible
+    summed outside area. Report raw covers failures for audit.
+    """
+    padded=footprint.buffer(1e-8)
+    outside=0.;strict_failures=0
+    for s in solids:
+        if footprint.covers(s.xy):
+            continue
+        strict_failures+=1
+        outside+=s.xy.difference(footprint).area
+        if not padded.covers(s.xy) or outside>1e-7:
+            raise ValueError("GIS containment exceeds 1e-8 m / 1e-7 m2")
+    return dict(strict_covers_failures=strict_failures,outside_area_m2=outside,
+                positional_tolerance_m=1e-8,total_area_tolerance_m2=1e-7)
+
+
 def mesh(solids):
     """Independent closed solids; interfaces touch, not a welded union."""
     out = []
