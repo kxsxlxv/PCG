@@ -47,10 +47,10 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
     pitch = eave/floors
     # Ground glazing and signage band are legible at aviation distance.
     width, spacing, sill, head, door = {
-        N:(2.65,3.3,.22,.75,1.8),
-        M:(3.8,4.7,.18,.95,2.4),
-        G:(2.8,3.1,.15,.46,2.6),
-        C:(3.15,3.7,.18,.64,2.2),
+        N:(2.65,3.12,.18,.95,2.2),
+        M:(4.0,4.52,.18,1.02,3.0),
+        G:(3.25,3.43,.12,.68,3.0),
+        C:(3.25,3.65,.18,1.02,2.5),
     }[key]
     default = Profile(key,width,max(.45,pitch-sill-head),sill,spacing,.38,
                       door,min(2.85,pitch-.22),.16)
@@ -68,7 +68,10 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
             le = math.dist(u,v)
             dot = ((v[0]-u[0])*dx+(v[1]-u[1])*dy)/le
             if (0,j) not in party and dot >= .70:
-                public.add((0,j))
+                # No scattered secondary storefront islands on a distant
+                # parallel facet of a deep concave service box.
+                if key != M or j in {i,(i-1)%len(ring),(i+1)%len(ring)}:
+                    public.add((0,j))
         if key == G:
             neighbors = [(math.dist(ring[j],ring[(j+1)%len(ring)]),j)
                          for j in ((i-1)%len(ring),(i+1)%len(ring)) if (0,j) not in party]
@@ -94,7 +97,7 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
             return "window" if key==C and f==floors-1 and bay%3==0 else "blank"
         if f==0:
             # Big-box glazing concentrated around the entrance, not a row of office windows.
-            if key==M and abs(bay-(count-1)/2)>max(1,count*.19):
+            if key==M and abs(bay-(count-1)/2)>max(1.6,min(4.5,count*.24)):
                 return "blank"
             return "window"
         if key==M:
@@ -132,7 +135,10 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         front_wall=fc.id==front_id
         door=next((o for o in fc.openings if o.role=="door"),None)
         def box(kind,u,U,z,Z,d,material="concrete",secondary=False):
-            if not (.04<=u<U<=L-.04 and 0<=z<Z<=eave+1e-8 and d>.02):
+            # Inferred-height flat roofs may receive a modest upstand; an
+            # observed top remains an absolute limit for every module.
+            limit=eave+.38 if kind=="retail_parapet" and roof=="flat" and not observed_height else eave
+            if not (.04<=u<U<=L-.04 and 0<=z<Z<=limit+1e-8 and d>.02):
                 return
             if U-u<.09 or Z-z<.035:
                 return
@@ -146,33 +152,85 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
             modules.append(dict(id=f"{fc.id}:retail:{kind}:{len(modules)}",
                 kind=kind,facade=fc.id,u=u,U=U,z=z,Z=Z,d0=-.015,d1=d,
                 material=material,secondary=secondary))
+            return modules[-1]
         if door and front_wall:
-            # Cantilever canopy, no fabricated supports extending into the street.
-            u,U=max(.08,door.u-.55),min(L-.08,door.u+door.width+.55)
-            z=max(o.z+o.height for o in fc.openings if o.floor==0 and
-                  u<o.u+o.width+.025 and U>o.u-.025)+.055
-            depth={N:.9,M:1.55,G:1.8,C:1.35}[key]
-            box("retail_canopy",u,U,z,min(z+.15,pitch-.20,eave-.02),depth)
-        # Below the cap, preserving even observed building height.
+            # One civic-scale entrance and continuous storefront shelter;
+            # never run a slab through an aperture or through a neighbour.
+            ground=[o for o in fc.openings if o.floor==0]
+            span={N:12.,M:22.,G:8.,C:24.}[key]
+            center=door.u+door.width*.5
+            if key in (M,C,N):
+                group=[o for o in ground if abs(o.u+o.width*.5-center)<=span*.5] or [door]
+                u=max(.12,min(o.u for o in group)-.30)
+                U=min(L-.12,max(o.u+o.width for o in group)+.30)
+            else:
+                u,U=max(.10,center-span*.5),min(L-.10,center+span*.5)
+            touching=[o for o in ground if u<o.u+o.width+.025 and U>o.u-.025]
+            head=max(o.z+o.height for o in touching)+.065
+            cap=pitch-.06
+            if roof=="flat" and len(layout.floor_levels)==2:cap=min(cap,eave-.20)
+            # A wider canopy needs a readable leading edge, not a 15 cm
+            # thumbnail at the centre of a 60 m long blank facade.
+            dep={N:1.10,M:1.90,G:1.75,C:1.45}[key]
+            thick={N:.20,M:.28,G:.24,C:.23}[key]
+            canopy=box("retail_canopy",u,U,head,min(head+thick,cap-.12),dep)
+            if canopy:
+                fascia0=canopy["Z"]+.025
+                # Main signboard is an unlettered architectural band. No
+                # invented tenant/logo, no fictitious material assignment.
+                box("retail_fascia",u,U,fascia0,min(cap,fascia0+.60),.23)
+                # Full-height portal jambs can fit only in solid wall gaps.
+                for side in (-1,1):
+                    edge=door.u if side<0 else door.u+door.width
+                    u0,u1=(edge-.48,edge-.065) if side<0 else (edge+.065,edge+.48)
+                    box("retail_portal_pier",u0,u1,.08,head-.025,.36)
+                # Repeated compact brackets in solid bays below the
+                # canopy. Secondary and never replace the load-bearing shell.
+                for left,right in zip(sorted(touching,key=lambda o:o.u),
+                                      sorted(touching,key=lambda o:o.u)[1:]):
+                    gap=right.u-left.u-left.width
+                    if gap>=.32:
+                        mid=left.u+left.width+gap*.5
+                        box("retail_bracket",mid-.11,mid+.11,head-.34,head-.025,dep*.48,
+                            secondary=True)
+            else:
+                # Limited clearance on irregular or adjacent GIS fronts:
+                # try a compact entrance cover rather than losing all shelter.
+                u0,U0=max(.08,door.u-.30),min(L-.08,door.u+door.width+.30)
+                h=max(o.z+o.height for o in ground if u0<o.u+o.width+.025 and U0>o.u-.025)+.055
+                box("retail_canopy",u0,U0,h,min(h+.17,cap),min(dep,.85))
+            # On taller solid malls a coherent projecting entrance
+            # risalit/screen, not invented occupied volume. Remains below top.
+            if key==M and eave-pitch>1.3:
+                w=min(11.,max(door.width+2.,L*.20))
+                box("retail_entry_screen",max(.15,center-w*.5),min(L-.15,center+w*.5),
+                    pitch+.08,eave-.24,.34)
+        # Re-establish a real visible roof edge on inferred flat roofs.
+        # Party/courtyard and concave corners still follow exact GIS guards.
         if roof=="flat":
-            box("retail_coping",.08,L-.08,eave-.17,eave-.015,.105)
-        if key in (N,M,C) and front_wall:
-            z=pitch-.39
-            box("retail_fascia",.13,L-.13,z,z+.19,.12,"guard")
+            if observed_height:
+                box("retail_coping",.08,L-.08,eave-.17,eave-.015,.105)
+            else:
+                box("retail_parapet",.08,L-.08,eave-.18,eave+.32,.12)
         if key==G and fc.openings:
-            # Horizontal opaque spandrel stripes between the actual apertures.
+            # Readable curtainwall spandrel band, aligned to storey datum.
             for f in range(1,len(layout.floor_levels)-1):
-                z=f*pitch-.19
-                box("retail_spandrel",.12,L-.12,z,z+.13,.10,"guard",f%2==0)
-            for u in (.16,L-.50):
-                box("retail_portal_pier",u,u+.32,.1,eave-.23,.22,"concrete")
-        if key==M and not fc.openings:
-            # Long wall panel rhythm, no artificial windows or fake loading doors.
+                z=f*pitch-.32
+                box("retail_spandrel",.12,L-.12,z,z+.23,.15,"concrete",f%2==0)
+            for u in (.16,L-.58):
+                box("retail_portal_pier",u,u+.40,.1,eave-.23,.24,"concrete")
+        if key==M:
+            # Real macro-scale bay rhythm on large blind panels, including
+            # the unglazed portion of the public face. No fake loading doors.
             n=min(12,int(L/6.))
             for i in range(1,n):
                 u=L*i/n
-                box("retail_panel_joint",u-.065,u+.065,.18,eave-.23,.06,
-                    "guard",True)
+                width=.36 if eave<7. else .52
+                box("retail_panel_joint",u-width*.5,u+width*.5,.20,eave-.24,
+                    .18,"concrete",True)
+            if eave-pitch>1.0 and L>=10:
+                z=pitch+.06
+                box("retail_upper_band",.12,L-.12,z,min(z+.38,eave-.26),.12)
     # An observed top is a hard envelope: no guessed roof furniture above it.
     if roof!="flat" or observed_height:
         return modules
@@ -191,15 +249,26 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         occupied.append((q,eave-.025,eave+h))
         modules.append(dict(id=f"{footprint.building_id}:retail:{kind}:{len(modules)}",
             kind=kind,corners=corners,z=eave-.025,Z=eave+h,material=mat,secondary=secondary))
-    if key in (C,M,G) and area>=180:
+    if key in (C,M,G) and area>=140:
         n=min(3,max(1,int(area/450)))
         w=min(8.,max(2.8,L*.16))
         for i in range(n):
             off=(i-(n-1)/2)*(w+1.4)
             roofbox("retail_skylight",p.x+tx*off,p.y+ty*off,w,1.6,.38,"glass_proxy",False)
-    n=min(5,max(1,int(area/220)))
-    for i in range(n):
-        off=(i-(n-1)/2)*2.8
-        roofbox("retail_hvac",p.x+tx*off-ty*2.7,p.y+ty*off+tx*2.7,
-                2.0,1.25,.78,"concrete",True)
+    # Separate mechanical groups over the usable roof rather than placing
+    # every unit on one arbitrary line. Deterministic attempts preserve
+    # concave edges and courtyards, with no synthetic replacement.
+    n=min(6,max(1,int(area/220)))
+    placed=0
+    stride=max(3.0,min(6.0,L*.10))
+    for row in (1.,-1.,2.,-2.,0.):
+        for i in range(n):
+            if placed>=n:break
+            off=(i-(n-1)/2)*stride
+            x=p.x+tx*off-ty*row*2.7
+            y=p.y+ty*off+tx*row*2.7
+            before=len(modules)
+            roofbox("retail_hvac",x,y,2.25,1.35,.76,"concrete",True)
+            if len(modules)>before:placed+=1
+        if placed>=n:break
     return modules

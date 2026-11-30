@@ -14,6 +14,10 @@ ROLES = {
     "retail_panel_joint": "piers",
     "retail_skylight": "skylight",
     "retail_hvac": "equipment",
+    "retail_bracket": "post",
+    "retail_parapet": "parapet",
+    "retail_entry_screen": "piers",
+    "retail_upper_band": "belt",
 }
 
 def resolve(spec, footprint):
