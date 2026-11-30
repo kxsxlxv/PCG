@@ -59,6 +59,26 @@ def regional_identity(building_id, archetype, seed):
     rhythm=("regular","paired_rooms","living_room_accent","compact_service")[stable(building_id,seed,"regional-rhythm")%4]
     return dict(style=style,rhythm=rhythm,source="regional_design_prior")
 
+def evolution(building_id,archetype,seed,identity,observations=None):
+    """Design history, not dates or inferred facts about a real address.
+    Preserve any measured condition supplied to the downstream compiler.
+    One coherent event type, shared by openings, walls and roof surfaces.
+    """
+    observations=observations or {}
+    ticket=stable(building_id,seed,"evolution-history")%100
+    modern=archetype.id in MODERN
+    if modern:phase="maintained"
+    elif ticket<30:phase="original"
+    elif ticket<62:phase="partial_renewal"
+    elif ticket<82:phase="roof_renewal"
+    else:phase="facade_renewal"
+    rhythm=identity["rhythm"]
+    roof_form={"regular":"plain","paired_rooms":"cross","living_room_accent":"offset_cross","compact_service":"dormer"}[rhythm] if archetype.id=="gable_cottage" else "default"
+    return dict(source="inferred_design_history",phase=phase,roof_form=roof_form,
+                renewal_side=stable(building_id,seed,"renewed-side")%4,
+                # No per-slope recoloring if a real roof color/material is supplied.
+                allow_roof_renewal=not any(observations.get(k) for k in ("roof:colour","roof:color","roof:material")))
+
 def plan(footprint,archetype,floors,eave,party,seed,front):
     pitch=eave/floors
     identity=regional_identity(footprint.building_id.split(":upper")[0].split(":lower")[0],archetype,seed)

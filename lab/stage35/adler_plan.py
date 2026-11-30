@@ -418,9 +418,11 @@ def export_adler(spec, skeleton_roof_shell):
     composition=None
     annex=None
     identity=None
+    history=None
     if archetype.use=="house":
-        from pcg.house_design import regional_identity
+        from pcg.house_design import regional_identity,evolution
         identity=regional_identity(f.building_id,archetype,spec["seed"])
+        history=evolution(f.building_id,archetype,spec["seed"],identity,spec["geo"]["observations_osm"])
         from stage35.house_massing import appearance
         observed_cover=appearance(spec)
         compatible_cover=not spec["geo"]["observations_osm"].get("roof:material") or (observed_cover and observed_cover.get("cover") in {"profiled_metal","standing_seam","fiber_cement"})
@@ -443,7 +445,7 @@ def export_adler(spec, skeleton_roof_shell):
         if archetype.use=="house":
             from pcg.house_design import roof_aprons
             from stage35.house_massing import attic_glazing, roof_dormer, cross_gable
-            shell,composition=cross_gable(f,layout,shell,actual,eave,top,spec,overrides)
+            shell,composition=cross_gable(f,layout,shell,actual,eave,top,dict(spec,evolution=history),overrides)
             if composition:algorithm="inferred_transverse_gable"
             aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
             artifacts = connect_house_downpipes(f,layout,artifacts,aprons,obstacles)
@@ -451,7 +453,7 @@ def export_adler(spec, skeleton_roof_shell):
             artifacts += house_roof_trim(f,shell,aprons,actual,top)
             layout,attic_modules=attic_glazing(f,layout,shell,actual,eave,top,spec,overrides)
             artifacts += attic_modules
-            if not composition:
+            if not composition and (history["roof_form"]!="plain"):
                 shell,layout,overrides,dormer=roof_dormer(f,layout,shell,actual,eave,top,spec,overrides)
         else:
             artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
@@ -485,7 +487,7 @@ def export_adler(spec, skeleton_roof_shell):
             if not any(m["kind"]=="terrace_guard" for m in tier_modules):
                 raise ValueError("setback terrace lost mandatory perimeter guard")
     return {
-        **spec, "regional_identity":identity,"annex_mass":annex,"step_mass":step_mass,"dormer":dormer,"house_composition":composition,"roof_appearance":roof_appearance,"rule": archetype.id, "variant": 0, "roof_requested": roof,
+        **spec, "evolution":history,"regional_identity":identity,"annex_mass":annex,"step_mass":step_mass,"dormer":dormer,"house_composition":composition,"roof_appearance":roof_appearance,"rule": archetype.id, "variant": 0, "roof_requested": roof,
         "roof_actual": actual, "roof_algorithm": algorithm, "fallback_reason": fallback,
         "shell": {"vertices": shell.vertices,
                   "surfaces": [{"id":s.id,"role":s.role,"verts":s.vertices} for s in shell.surfaces]},

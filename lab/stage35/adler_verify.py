@@ -140,7 +140,7 @@ def verify(folder,case,previous=None):
                 surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
                 holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
                 concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
-                footprint_error=footprint_error,max_wall_error=max_wall_error,regional_identity=plan.get("regional_identity"),annex_mass=annex,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
+                footprint_error=footprint_error,max_wall_error=max_wall_error,evolution=plan.get("evolution"),regional_identity=plan.get("regional_identity"),annex_mass=annex,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
 
 
 def main():

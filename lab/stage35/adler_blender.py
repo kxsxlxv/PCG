@@ -59,6 +59,7 @@ def export_native(builder, plan, output, tier):
         "step_mass":plan.get("step_mass"),
         "house_composition":plan.get("house_composition"),
         "regional_identity":plan.get("regional_identity"),
+        "evolution":plan.get("evolution"),
         "annex_mass":plan.get("annex_mass"),
         "building_condition":{"construction_year":year} if year else None,
     }

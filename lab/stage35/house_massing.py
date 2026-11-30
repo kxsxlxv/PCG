@@ -333,6 +333,9 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
     tags=spec.get("geo",{}).get("observations_osm",{})
     if tags.get("building:part") or str(tags.get("roof:levels",""))=="0":
         return shell,None
+    history=spec.get("evolution") or {}
+    form=history.get("roof_form","cross")
+    if form not in {"cross","offset_cross"}:return shell,None
     for fc in sorted(layout.facades,key=lambda x:(-x.length,x.id)):
         if fc.party or fc.courtyard or fc.length<6.2:continue
         L=fc.length;a=fc.start
@@ -366,7 +369,8 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
             # Recover exact slope from a distant original roof vertex.
             samples=[(local(shell.vertices[i])[1],shell.vertices[i][2]) for face,_ in rows for i in face.vertices]
             v,z=max(samples,key=lambda x:x[0]);g=(z-eave)/v
-            for c in sorted(centers,key=lambda x:abs(x-L*.5)):
+            target=L*(.34 if stable(f.building_id,spec.get("seed",0),"gable-offset")%2 else .66) if form=="offset_cross" else L*.5
+            for c in sorted(centers,key=lambda x:abs(x-target)):
                 c=round(c,8)
                 for w in ((4.2,5.0,3.6) if stable(f.building_id,spec.get("seed",0),"gable-span")%2 else (5.0,4.2,3.6)):
                     lo=round(c-w/2,8);hi=round(c+w/2,8)
@@ -418,7 +422,7 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
                     add(f.building_id+":roof:cross_gable:0","roof",[A,C,P])
                     add(f.building_id+":roof:cross_gable:1","roof",[C,B,P])
                     return replace(shell,vertices=tuple(vertices),surfaces=tuple(surfaces)),dict(
-                        source="inferred_transverse_gable",facade=fc.id,width_m=w,
+                        source="inferred_transverse_gable",style=form,facade=fc.id,width_m=w,
                         depth_m=dep,crest_m=peak,area_m2=patch.area,
                         corners=[world(u,v,0)[:2] for u,v in list(patch.exterior.coords)[:-1]])
     return shell,None
@@ -572,9 +576,9 @@ def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
 
 # Authored appearance priors, not satellite measurements. The existing RGB
 # LUT is shared. Keep provenance explicit and respect observed OSM colour.
-PALETTE=(("terracotta",(166,72,48),35),("brick_red",(133,48,42),18),
-         ("green",(65,105,73),14),("gray",(115,123,128),13),
-         ("brown",(108,81,62),12),("blue",(53,86,129),8))
+PALETTE=(("terracotta",(157,100,79),35),("brick_red",(131,77,68),18),
+         ("green",(85,105,83),14),("gray",(125,130,132),13),
+         ("brown",(113,92,77),12),("blue",(82,103,128),8))
 NAMED={"red":(155,57,45),"green":(65,105,73),"blue":(53,86,129),
        "grey":(115,123,128),"gray":(115,123,128),"brown":(108,81,62),
        "black":(58,62,64),"white":(205,205,196),"silver":(152,158,161)}
@@ -612,6 +616,6 @@ def appearance(spec):
     # Reduce saturation of inferred palettes; observed colors remain untouched.
     if source!="OSM":
         mean=sum(rgb)/3
-        rgb=tuple(.82*x+.18*mean for x in rgb)
+        rgb=tuple(.76*x+.24*mean for x in rgb)
     return dict(srgb=[x/255 for x in rgb],confidence=1. if source=="OSM" else .84,
                 source=source,palette=name,cover=cover,cover_source=cover_source)

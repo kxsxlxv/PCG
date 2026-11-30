@@ -164,3 +164,17 @@ class HouseArchitectureTests(unittest.TestCase):
         self.assertGreaterEqual(len(styles),4)
         self.assertEqual(len(rhythms),4)
         self.assertGreaterEqual(len(layouts),8)
+
+    def test_evolution_is_stable_and_not_observed_renovation(self):
+        a=adler.BY_ID["gable_cottage"]
+        phases=set();forms=set()
+        for seed in range(64):
+            i=house_design.regional_identity("history-fixture",a,seed)
+            h=house_design.evolution("history-fixture",a,seed,i)
+            self.assertEqual(h,house_design.evolution("history-fixture",a,seed,i))
+            self.assertEqual(h["source"],"inferred_design_history")
+            self.assertTrue(h["allow_roof_renewal"])
+            self.assertFalse(house_design.evolution("history-fixture",a,seed,i,{"roof:colour":"red"})["allow_roof_renewal"])
+            phases.add(h["phase"]);forms.add(h["roof_form"])
+        self.assertEqual(len(phases),4)
+        self.assertEqual(forms,{"plain","cross","offset_cross","dormer"})
