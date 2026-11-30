@@ -415,6 +415,7 @@ def export_adler(spec, skeleton_roof_shell):
     obstacles = [Polygon(row["exterior"],row.get("holes", ())) for row in spec.get("obstacles", ())]
     step_mass=None
     dormer=None
+    composition=None
     if archetype.use=="house" and actual=="flat" and not spec["geo"]["observations_osm"].get("building:part"):
         from stage35.house_massing import stepped
         step=stepped(f,archetype,floors,eave,party,spec["seed"],obstacles)
@@ -427,19 +428,22 @@ def export_adler(spec, skeleton_roof_shell):
         roof_edge_omitted=[]
         if archetype.use=="house":
             from pcg.house_design import roof_aprons
-            from stage35.house_massing import attic_glazing, roof_dormer
+            from stage35.house_massing import attic_glazing, roof_dormer, cross_gable
+            shell,composition=cross_gable(f,layout,shell,actual,eave,top,spec,overrides)
+            if composition:algorithm="inferred_transverse_gable"
             aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
             artifacts = connect_house_downpipes(f,layout,artifacts,aprons,obstacles)
             artifacts += aprons
             artifacts += house_roof_trim(f,shell,aprons,actual,top)
             layout,attic_modules=attic_glazing(f,layout,shell,actual,eave,top,spec,overrides)
             artifacts += attic_modules
-            shell,layout,overrides,dormer=roof_dormer(f,layout,shell,actual,eave,top,spec,overrides)
+            if not composition:
+                shell,layout,overrides,dormer=roof_dormer(f,layout,shell,actual,eave,top,spec,overrides)
         else:
             artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
         accessories=roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
-        if dormer:
-            patch=Polygon(dormer["corners"])
+        if dormer or composition:
+            patch=Polygon((dormer or composition)["corners"])
             accessories=[m for m in accessories if not patch.buffer(.20).intersects(Polygon(m["corners"]))]
         artifacts += accessories
     budget = adler.NEAR_CAP[archetype.use]
@@ -463,7 +467,7 @@ def export_adler(spec, skeleton_roof_shell):
             if not any(m["kind"]=="terrace_guard" for m in tier_modules):
                 raise ValueError("setback terrace lost mandatory perimeter guard")
     return {
-        **spec, "step_mass":step_mass,"dormer":dormer,"roof_appearance":roof_appearance,"rule": archetype.id, "variant": 0, "roof_requested": roof,
+        **spec, "step_mass":step_mass,"dormer":dormer,"house_composition":composition,"roof_appearance":roof_appearance,"rule": archetype.id, "variant": 0, "roof_requested": roof,
         "roof_actual": actual, "roof_algorithm": algorithm, "fallback_reason": fallback,
         "shell": {"vertices": shell.vertices,
                   "surfaces": [{"id":s.id,"role":s.role,"verts":s.vertices} for s in shell.surfaces]},
