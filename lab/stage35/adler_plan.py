@@ -258,7 +258,11 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         p=[(*xy,z) for xy,z in zip(row["corners"],row["rim"])]
         for i,j,k,l in ((0,3,1,2),(1,2,0,3)):
             inner,outer,neighbor,outer_neighbor=p[i],p[j],p[k],p[l]
-            key=(tuple(round(x,7) for x in inner),tuple(round(x,7) for x in outer))
+            # Quantized keys can disagree at a rounding boundary even for
+            # the same physical seam. Cluster only genuinely coincident 3D
+            # endpoints, with a metric tolerance much smaller than the cap.
+            key=next((k for k in radial if math.dist(k[0],inner)<2e-6 and math.dist(k[1],outer)<2e-6),None)
+            if key is None:key=(inner,outer)
             radial.setdefault(key,[]).append((neighbor,outer_neighbor,p,row))
     # A bent hip at a mixed-depth miter is a piecewise planar cover.
     # Preserve the old, zero-extra-triangle straight path; queue only
