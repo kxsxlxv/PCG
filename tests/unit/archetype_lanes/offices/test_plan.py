@@ -45,6 +45,18 @@ class OfficePlan(unittest.TestCase):
         self.assertEqual(p["office_night_intent"],compile_plan(self.spec(observed=False))["office_night_intent"])
         self.assertTrue(any(m["lit"] for m in p["office_night_intent"]))
         self.assertTrue(any(not m["lit"] for m in p["office_night_intent"]))
+    def test_anchored_piers_and_complete_parapet(self):
+        p=compile_plan(self.spec("office_stone_grid",observed=False))
+        piers=[m for m in p["modules"] if m["kind"]=="piers"]
+        self.assertTrue(piers)
+        self.assertTrue(all(m["z"]<.10 for m in piers))
+        self.assertTrue(any(m["kind"]=="piers" for m in p["lite_modules"]))
+        parapet=[m for m in p["modules"] if m["kind"]=="parapet"]
+        self.assertEqual(len(parapet),4)
+        self.assertEqual(len([m for m in p["lite_modules"] if m["kind"]=="parapet"]),4)
+        q=compile_plan(self.spec("office_stone_grid",observed=True))
+        self.assertFalse(any(m["kind"]=="parapet" for m in q["modules"]))
+        self.assertTrue(all(m["Z"]<=q["top_m"]+1e-6 for m in q["modules"]))
     def test_short_footprint_with_hole(self):
         spec=self.spec()
         spec["footprint"]["holes"]=[[(6,6),(6,9),(9,9),(9,6)]]

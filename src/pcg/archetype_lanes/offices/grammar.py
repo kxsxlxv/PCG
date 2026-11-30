@@ -1,4 +1,4 @@
-"""A04 office-only grammar. Pure regional priors; no shared dispatch yet.
+"""A04 office-only grammar. Adapter V1, regional priors and bounded detail.
 
 Uses the canonical facade planner and existing module contract. Does not
 pretend that an inferred architectural feature is a GIS observation.
@@ -92,8 +92,8 @@ def _profile(a,pitch):
     height=min(pitch*a.glazing,pitch-sill-.09)
     return Profile(a.id,a.bay,max(.45,height),sill,a.spacing,
                    .30 if a.finish=="metal" else .45,
-                   2.4 if a.finish=="metal" else 1.65,
-                   min(2.65,pitch-.12),a.recess)
+                   3.0 if a.finish=="metal" else 2.25 if a.finish=="stone" else 2.0,
+                   min(2.70,pitch-.16),a.recess)
 
 def plan(footprint, archetype, floors, eave, party, seed, direction=None):
     """Same return ABI as adler.plan; all tiers share exact opening coordinates."""
@@ -156,44 +156,83 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
     for fc in layout.facades:
         if fc.party or fc.courtyard or fc.length<2.2:
             continue
-        def add(kind,u,U,z,Z,d,secondary=False):
+        def add(kind,u,U,z,Z,d,secondary=False,assembly=None):
             if not (0<=u<U<=fc.length and 0<=z<Z<=eave+1e-8 and U-u>=.06 and Z-z>=.03):
-                return
+                return False
             if any(u<o.u+o.width+.025 and U>o.u-.025 and z<o.z+o.height+.025 and Z>o.z-.025 for o in fc.openings):
-                return
+                return False
             corners=[fc.point(x,0,-y)[:2] for x,y in ((u,0),(U,0),(U,d),(u,d))]
             shape=Polygon(corners)
             if not shape.is_valid or shape.intersection(poly).area>1e-7 or any(shape.intersection(g).area>1e-7 for g in obstacles):
-                return
+                return False
             if any(z<hi-1e-7 and Z>lo+1e-7 and shape.intersection(q).area>1e-7 for q,lo,hi in placed):
-                return
+                return False
             placed.append((shape,z,Z))
-            result.append(dict(id=f"{fc.id}:office:{kind}:{len(result)}",kind=kind,facade=fc.id,
-                               u=u,U=U,z=z,Z=Z,d0=-.015,d1=d,material="concrete",secondary=secondary))
+            row=dict(id=f"{fc.id}:office:{kind}:{len(result)}",kind=kind,facade=fc.id,
+                     u=u,U=U,z=z,Z=Z,d0=-.015,d1=d,material="concrete",secondary=secondary)
+            if assembly:row["assembly"]=assembly
+            result.append(row)
+            return True
+
+        # Entrances outrank repetitive ornament. A complete portal is retained
+        # as one assembly in both Near and Lite, or omitted as a whole.
         door=next((o for o in fc.openings if o.role=="door"),None)
         if fc.id==front_id and door:
-            add("canopy",max(.08,door.u-.35),min(fc.length-.08,door.u+door.width+.35),
-                door.z+door.height+.06,min(pitch-.04,door.z+door.height+.24),1.05)
-        # A crown is a readable architectural band, not a few centimetres of
-        # decorative trim. Respect the topmost opening and original eave.
+            upper=door.z+door.height
+            d=1.65 if a.finish=="metal" else 1.35
+            u=max(.08,door.u-.55); U=min(fc.length-.08,door.u+door.width+.55)
+            z=upper+.045; Z=min(eave-.02,upper+.32)
+            if Z-z>=.06:
+                n=len(result);p=len(placed)
+                key=fc.id+":office:entry"
+                canopy=add("canopy",u,U,z,Z,d,assembly=key)
+                if canopy and a.finish in {"metal","stone"}:
+                    # Side supports meet the canopy, not disconnected strips.
+                    w=.26 if a.finish=="metal" else .32
+                    left=add("frame",door.u-.055-w,door.u-.055,.035,z,min(.68,d),assembly=key)
+                    right=add("frame",door.u+door.width+.055,door.u+door.width+.055+w,.035,z,min(.68,d),assembly=key)
+                    if not (left and right):
+                        # A safe freestanding canopy is preferred to an
+                        # incomplete portal with one floating column.
+                        del result[n:];del placed[p:]
+                        add("canopy",u,U,z,Z,d)
+            # If no safe canopy fits the known apertures/height, omit it.
+
         highest=max((o.z+o.height for o in fc.openings),default=0.)
-        crown_z=max(eave-.48,highest+.04)
-        add("crown",.08,fc.length-.08,crown_z,eave-.015,.16)
-        if "belt" in a.modules:
+        cap=.54 if a.finish in {"masonry","stone"} else .36
+        crown_z=max(eave-cap,highest+.045)
+        add("crown",.08,fc.length-.08,crown_z,eave-.015,.28 if a.finish in {"masonry","stone"} else .20)
+        if a.finish in {"masonry","stone"}:
+            # Base band is divided at the entrance. No crossing a doorway.
+            base_top=min(.36,min((o.z for o in fc.openings if o.role=="window"),default=.36)-.04)
+            runs=[(.08,fc.length-.08)] if door is None else [(.08,door.u-.045),(door.u+door.width+.045,fc.length-.08)]
+            for u,U in runs:
+                add("belt",u,U,.035,base_top,.16)
+        if "belt" in a.modules or a.id=="civic_block":
             stride=max(1,math.ceil(floors/16))
             for i in range(stride,floors,stride):
-                add("belt",.08,fc.length-.08,i*pitch-.11,i*pitch+.06,.16,
-                    secondary=(i//stride%3!=0))
+                add("belt",.08,fc.length-.08,i*pitch-.15,i*pitch+.065,
+                    .22 if a.id=="modern_ribbon" else .13,secondary=False)
         if "piers" in a.modules:
-            columns=sorted({round(o.u,6) for o in fc.openings if o.role=="window" and o.floor>0})
-            stride=max(1,math.ceil(len(columns)/16))
-            for j,u in enumerate(columns[::stride]):
-                width=.30 if a.id=="office_stone_grid" else .23
-                add("piers",max(.05,u-width-.045),u-.045,pitch+.05,crown_z-.035,.20,
-                    secondary=(j%2!=0))
-        if fc.id==front_id and door and a.id in {"office_stone_grid","office_glass_pavilion","civic_block"}:
-            for u,U in ((door.u-.28,door.u-.045),(door.u+door.width+.045,door.u+door.width+.28)):
-                add("frame",u,U,.04,min(door.z+door.height,pitch-.10),.25)
+            # Find intervals clear of ALL openings, including ground-floor
+            # windows and entrance. Full-height structural rhythm rather
+            # than hanging strips beside a single upper-floor window.
+            intervals=sorted((max(.08,o.u-.045),min(fc.length-.08,o.u+o.width+.045))
+                             for o in fc.openings)
+            gaps=[];cursor=.08
+            for lo,hi in intervals:
+                if lo-cursor>=.19:gaps.append((cursor,lo))
+                cursor=max(cursor,hi)
+            if fc.length-.08-cursor>=.19:gaps.append((cursor,fc.length-.08))
+            stride=max(2,math.ceil(len(gaps)/12))
+            for j,(lo,hi) in enumerate(gaps):
+                # Alternating major and minor piers. Preserve major piers
+                # in Lite; minor accents may be dropped by budget.
+                major=j%stride==0 or j==len(gaps)-1
+                width=min(hi-lo-.015,.48 if major else .25)
+                center=(lo+hi)*.5
+                add("piers",center-width*.5,center+width*.5,.035,crown_z-.035,
+                    .34 if major else .19,secondary=not major)
     return result
 
 def appearance_intent(footprint,archetype,seed,year=None):
@@ -222,10 +261,44 @@ def roof_modules(footprint,archetype,seed,roof,eave,observed_height):
     d=min(5.,max(2.,w*.64))
     h=1.65 if archetype.id in {"glass_grid","office_stone_grid"} else 1.2
     candidates=[("core",0.,0.,w,d,h,False)]
-    for i in range(min(4,max(1,int(area//250)))):
-        candidates.append(("equipment",(i-1.5)*2.1,d*.5+1.3,1.35,.90,.70,True))
+    # A coherent service cluster: a lower attached-looking access volume
+    # and a row of larger HVAC housings, not tiny random boxes.
+    candidates.append(("core",w*.5+1.05,0.,1.7,min(d,2.4),h*.66,False))
+    for i in range(min(5,max(2,int(area//220)))):
+        candidates.append(("equipment",(i-2)*2.25,d*.5+1.45,1.65,1.15,.85,True))
     out=[]
     placed=[]
+    # Complete roof-edge band for unobserved flat-roof heights only.
+    # Offset vertices via intersection of inward edge lines. Reject the
+    # ENTIRE band if a narrow/concave corner is geometrically unsupported.
+    ring=footprint.exterior
+    def inset(dist):
+        pts=[]
+        for i,p0 in enumerate(ring):
+            p1,p2=ring[i-1],ring[(i+1)%len(ring)]
+            v1=(p0[0]-p1[0],p0[1]-p1[1]);v2=(p2[0]-p0[0],p2[1]-p0[1])
+            l1,l2=math.hypot(*v1),math.hypot(*v2)
+            n1=(-v1[1]/l1,v1[0]/l1);n2=(-v2[1]/l2,v2[0]/l2)
+            denom=1+n1[0]*n2[0]+n1[1]*n2[1]
+            if denom<.12:return None
+            pts.append((p0[0]+dist*(n1[0]+n2[0])/denom,p0[1]+dist*(n1[1]+n2[1])/denom))
+        return pts
+    outer,inside=inset(.10),inset(.34)
+    if outer and inside:
+        strips=[]
+        for i in range(len(ring)):
+            j=(i+1)%len(ring)
+            corners=[outer[i],outer[j],inside[j],inside[i]]
+            q=Polygon(corners)
+            if not q.is_valid or q.area<.025 or not poly.covers(q) or any(q.intersection(old).area>1e-7 for _,old in strips):
+                strips=[];break
+            strips.append((corners,q))
+        if strips:
+            key=f"{footprint.building_id}:office:parapet"
+            for corners,q in strips:
+                placed.append(q)
+                out.append(dict(id=f"{key}:{len(out)}",kind="parapet",corners=corners,
+                                z=eave-.015,Z=eave+.48,secondary=False,material="concrete",assembly=key))
     for kind,u,v,w,d,h,secondary in candidates:
         x=p.x+u*tx-v*ty;y=p.y+u*ty+v*tx
         corners=[(x+tx*du-ty*dv,y+ty*du+tx*dv) for du,dv in
