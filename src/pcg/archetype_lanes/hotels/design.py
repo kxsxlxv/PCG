@@ -12,11 +12,11 @@ from shapely.geometry import Polygon
 # room width, sill, window-height fraction, bay pitch, deck depth, visual style
 RULES = {
     "family_inn": (1.45, .70, .62, 2.85, 1.15, "gallery"),
-    "resort_room_wing": (1.85, .42, .72, 3.35, 1.45, "rooms"),
-    "panoramic_hotel": (2.65, .32, .78, 3.55, .45, "glazed"),
+    "resort_room_wing": (2.05, .42, .72, 3.35, 1.45, "rooms"),
+    "panoramic_hotel": (2.65, .18, .83, 3.10, .45, "glazed"),
     "terraced_aparthotel": (2.10, .45, .72, 3.65, 1.70, "terraces"),
     "sanatorium_gallery": (1.65, .55, .65, 3.20, 1.30, "gallery"),
-    "urban_boutique_hotel": (1.55, .55, .67, 2.95, .40, "framed"),
+    "urban_boutique_hotel": (1.75, .48, .73, 2.95, .40, "framed"),
 }
 PALETTES = {
     "family_inn": ("warm_plaster", "cream", "sand"),
@@ -102,7 +102,7 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
             # PCG2 LUT uses one set of bay centers per facade. Keep width,
             # spacing and margin unchanged; only the vertical aperture and
             # explicit ground door differ. Reserve a solid belt above it.
-            door = min(2.8, max(.15, length - 2*p.margin - .05))
+            door = min(3.2 if length >= 8.0 else 2.8, max(.15, length - 2*p.margin - .05))
             ground_profiles[key] = replace(p, sill=min(.26, pitch*.12),
                 window_height=max(.08, min(2.75, pitch-min(.26,pitch*.12)-.32)),
                 door_width=door)
@@ -143,19 +143,13 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
              for fc in layout.facades if fc.party}
     roles = _edge_roles(footprint, front, party)
     modules, occupied = [], []
-    # Budget room decks before emitting geometry. Preserve complete vertical
-    # stacks and shared slab rhythm, rather than filling the first facade.
-    guest_faces = [fc for fc in layout.facades if not fc.party and not fc.courtyard
-                   and fc.length >= 2.4 and roles[tuple(map(int, fc.id.rsplit(":", 2)[-2:]))] != "service"]
-    rows = [sum(o.floor == floor and o.role == "window" for o in fc.openings)
-            for fc in guest_faces for floor in range(1,len(layout.floor_levels)-1)]
-    # Reserve for shell, existing roof accessories and facade trim. This is a
-    # conservative candidate estimate, not the authoritative mesh allocator.
-    target = max(8,(2200-max(420,4*len(layout.facades)+160)-24*len(guest_faces))//18)
-    group_size = 2 if style == "terraces" else 1
-    if style in ("rooms","terraces"):
-        while group_size < max(rows,default=0) and sum(math.ceil(n/group_size) for n in rows)>target:
-            group_size += 1
+    # Resolve concave-corner conflicts in architectural priority order, not
+    # arbitrary canonical vertex order. The main entry facade gets first use.
+    def face_key(fc):
+        return tuple(map(int, fc.id.rsplit(":", 2)[-2:]))
+    ordered_faces = sorted(layout.facades, key=lambda fc:
+        (roles[face_key(fc)] != "entry", -fc.length, fc.id))
+    rank = {fc.id:i for i,fc in enumerate(ordered_faces)}
 
     def add(fc, kind, u, U, z, Z, d0, d1, material="concrete",
             secondary=False, guard=0., assembly=None, open_guard=False):
@@ -201,7 +195,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
             continue
         assembly = "a02:00:entrance:"+fc.id
         large = style in ("rooms","glazed","terraces") and pitch >= 2.94
-        for d, extension in ([(3.45,1.35),(1.35,.85)] if large else [(1.35,.85)]):
+        for d, extension in ([(3.60,1.65),(1.65,1.0)] if large else [(1.65,1.0),(1.35,.85)]):
             u,U=max(.20,door.u-extension),min(fc.length-.20,door.u+door.width+extension)
             z=min(pitch-.24,max(door.z+door.height+.10,2.70 if d>3 else 0.))
             if z < door.z+door.height or U-u < (4.5 if d>3 else 2.5):
@@ -215,7 +209,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 continue
             break
 
-    for fc in layout.facades:
+    for fc in ordered_faces:
         if fc.party or fc.courtyard or fc.length < 2.4:
             continue
         key = tuple(map(int, fc.id.rsplit(":", 2)[-2:]))
@@ -224,9 +218,10 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         # Horizontal division between public base and upper room volume.
         z = pitch-.16
         if not any(o.z < z+.12 and o.z+o.height > z for o in fc.openings):
-            add(fc,"belt",.12,fc.length-.12,z,z+.12,0,.14,assembly="a02:02:belt:"+fc.id)
+            add(fc,"belt",.12,fc.length-.12,z,z+.12,0,.14,
+                secondary=role!="entry",assembly="a02:10:belt:"+fc.id)
         # Crown below the observed/inferred envelope (never add height).
-        if roof == "flat" and not any(o.z<eave-.04 and o.z+o.height>eave-.21 for o in fc.openings):
+        if roof == "flat" and observed_height and not any(o.z<eave-.04 and o.z+o.height>eave-.21 for o in fc.openings):
             add(fc,"crown",.10,fc.length-.10,eave-.21,eave-.04,0,.22,assembly="a02:01:crown:"+fc.id)
         if role == "service":
             continue
@@ -236,57 +231,66 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 if not row:
                     continue
                 z = layout.floor_levels[floor]+.02
-                if style == "gallery":
-                    groups = [row] if role=="entry" or fc.length>8 else []
+                # Continuous deck runs cost 18 tris each regardless of width.
+                # Preserve the main facade at all floors. Large resort wings
+                # divide long decks into generous room groups; small wings
+                # retain individual balconies. Galleries are shared access.
+                if style == "gallery" and archetype.id == "family_inn" and role != "entry" and fc.length < 7:
+                    continue
+                if style == "rooms":
+                    group_size = 12 if poly.area >= 600 and len(row) >= 6 else 1
                 else:
-                    groups = [row[i:i+group_size] for i in range(0,len(row),group_size)]
-                for group in groups:
+                    group_size = len(row)
+                groups = [row[i:i+group_size] for i in range(0,len(row),group_size)]
+                secondary = (archetype.id == "family_inn" and role != "entry" and rank[fc.id] >= 2)
+                # Atomic facade-wide assembly keeps complete horizontal rhythm
+                # at Lite. Resolve collisions by shallower decks or splitting
+                # the obstructed run, never suppress an entire long facade.
+                assembly = f"a02:02:deck:{rank[fc.id]:04d}:{fc.id}"
+                def place(group):
                     u = max(.13,min(o.u for o in group)-.18)
                     U = min(fc.length-.13,max(o.u+o.width for o in group)+.18)
                     if not any(u+.07<o.u and o.u+o.width<U-.07 for o in group):
-                        continue
-                    # Keep coherent vertical stacks when the allocator cuts budget.
-                    stack = f"{fc.id}:{u:.3f}:{U:.3f}"
-                    order = _stable(footprint.building_id,seed,stack,"deck-stack")
-                    assembly = f"a02:10:deck:{order:016x}:{stack}"
-                    add(fc,"gallery" if style=="gallery" else "stagger",u,U,z,z+.15,
-                        0,depth,"balcony_slab",guard=.96,assembly=assembly,
-                        open_guard=archetype.id=="family_inn")
+                        return
+                    for dep in dict.fromkeys((depth,max(.85,depth*.72),.78)):
+                        if add(fc,"gallery" if style in ("gallery","terraces") or len(group)>1 else "stagger",
+                               u,U,z,z+.15,0,dep,"balcony_slab",secondary=secondary,
+                               guard=.96,assembly=assembly,open_guard=archetype.id=="family_inn"):
+                            return
+                    if len(group)>1:
+                        mid=len(group)//2
+                        place(group[:mid]);place(group[mid:])
+                for group in groups:
+                    place(group)
         elif windows:
             # Distinct large-scale frames/fins along real opaque piers only.
             cols = sorted({round(o.u,5) for o in windows})
             step = 2 if style=="glazed" else 1
-            for u in cols[::step]:
+            for index,u in enumerate(cols[::step]):
                 a, b = max(.08,u-.27), u-.06
                 if b-a < .08:
                     continue
                 if any(a<o.u+o.width+.025 and b>o.u-.025 for o in windows):
                     continue
                 add(fc,"frame" if style=="framed" else "piers",a,b,pitch+.04,
-                    eave-.26,0,.28 if style=="framed" else .18)
-    # Bound candidates before the authoritative mesh allocator. Keep whole
-    # vertical stacks; distribute the remaining deck budget across facades.
-    fixed = [m for m in modules if not m.get("assembly", "").startswith("a02:10:deck:")]
-    stacks = {}
+                    eave-.26,0,.30 if style=="framed" else .22,
+                    secondary=bool(index%2),assembly=f"a02:04:frame:{rank[fc.id]:04d}:{index:04d}")
+    # Keep complete facade assemblies before shared allocation. Explicitly
+    # reserve for the new roof parapet/core and shell; prioritize main front.
+    fixed = [m for m in modules if not m.get("assembly", "").startswith("a02:02:deck:")]
+    decks = {}
     for m in modules:
-        if m.get("assembly", "").startswith("a02:10:deck:"):
-            stacks.setdefault(m["assembly"], []).append(m)
+        if m.get("assembly", "").startswith("a02:02:deck:"):
+            decks.setdefault(m["assembly"], []).append(m)
     cost = lambda ms: sum(12+6*bool(m.get("guard")) for m in ms)
-    remaining = max(0, 2200-max(420,4*len(layout.facades)+160)-cost(fixed))
-    by_face = {}
-    for key in sorted(stacks):
-        by_face.setdefault(stacks[key][0]["facade"], []).append(key)
+    remaining = max(0, 2200-max(420,16*len(layout.facades)+100)-cost(fixed))
     chosen = set()
-    faces = sorted(by_face, key=lambda fid: (roles[tuple(map(int,fid.rsplit(":",2)[-2:]))] != "entry", fid))
-    while any(by_face.values()):
-        for fid in faces:
-            if by_face[fid]:
-                key = by_face[fid].pop(0)
-                n = cost(stacks[key])
-                if n <= remaining:
-                    chosen.add(key)
-                    remaining -= n
-    return [m for m in modules if not m.get("assembly", "").startswith("a02:10:deck:") or m["assembly"] in chosen]
+    for key in sorted(decks):
+        n = cost(decks[key])
+        if n <= remaining:
+            chosen.add(key)
+            remaining -= n
+    return [m for m in modules if not m.get("assembly", "").startswith("a02:02:deck:") or m["assembly"] in chosen]
 
 
 def setback_candidate(spec):

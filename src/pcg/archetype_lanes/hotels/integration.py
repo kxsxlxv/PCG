@@ -25,5 +25,13 @@ def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacle
                               obstacles)
 
 
-# Intentionally omit roof_modules: shared exporter calls eaves and
-# roof_accessories exactly once. No alternative shell/material ABI in V1.
+def roof_modules(spec, footprint, layout, archetype, shell, actual_roof, obstacles):
+    # This callback replaces both generic roof functions; pitched roofs
+    # retain exactly one call to the original eaves/accessories.
+    if actual_roof != "flat":
+        from adler_plan import eaves, roof_accessories
+        return (eaves(footprint, layout, archetype, shell, actual_roof, spec["eave_m"], obstacles)
+                + roof_accessories(footprint, shell, archetype, actual_roof,
+                                   spec["eave_m"], spec["observed_height"]))
+    from .roof_design import flat_roof_modules
+    return flat_roof_modules(spec, footprint)
