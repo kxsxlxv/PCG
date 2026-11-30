@@ -43,6 +43,22 @@ class ParkingMeshTests(unittest.TestCase):
                         if tier=="Far":
                             self.assertLessEqual(len(t),300)
 
+    def test_open_top_and_lod(self):
+        f=Fixture(((0,0),(35,0),(35,21),(0,21)))
+        tiers={}
+        for tier in ("Near","Lite","Far"):
+            s=structure(f,(0,3,6,9,10.05),((0,0),),envelope="open",tier=tier,roof="open_top")
+            self.assertEqual(max(x.high for x in s),10.05)
+            self.assertFalse(any(x.role=="roof" for x in s))
+            self.assertTrue(all(f.polygon().covers(x.xy) for x in s))
+            tiers[tier]=len(mesh(s))
+            for i,a in enumerate(s):
+                for b in s[:i]:
+                    if min(a.high,b.high)>max(a.low,b.low)+1e-8:
+                        self.assertLess(a.xy.intersection(b.xy).area,1e-7)
+        self.assertGreater(tiers["Near"],tiers["Lite"])
+        self.assertGreater(tiers["Lite"],tiers["Far"])
+
     def test_fail_closed(self):
         f=Fixture(((0,0),(35,0),(35,21),(0,21)))
         with self.assertRaises(ValueError):
