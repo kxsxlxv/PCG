@@ -235,6 +235,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
 
     faces = sorted(layout.facades, key=lambda fc: (fc.id != front_id, -fc.length, fc.id))
     signature_count = 0
+    signature_limit = 6 if archetype.id=="stacked_frame" else 12
     facade_rank = {fc.id: i for i, fc in enumerate(faces)}
     # Signature relief and entry/roof trim are generated before deck geometry.
     # The common allocator sorts whole assemblies by ID. Explicit priorities
@@ -243,20 +244,39 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         if fc.party or fc.length < 2.1:
             continue
         windows = [o for o in fc.openings if o.role == "window"]
+        # Real horizontal members delimit multi-storey architectural frames.
+        # Reserve their volumes before placing piers and decks; the common
+        # shell remains unchanged, so this is relief, not occupied massing.
+        frame_bands=[]
+        frame_assembly=f"a01-00-frame-{facade_rank[fc.id]:03d}"
+        if archetype.id=="stacked_frame" and fc.length>=6. and not fc.courtyard:
+            for k in sorted({nf//3,2*nf//3}):
+                if 1<k<nf-1:
+                    z,Z=levels[k]-.12,levels[k]+.10
+                    if add(fc,"stack",.07,fc.length-.07,z,Z,.42,
+                           secondary=False,assembly=frame_assembly):
+                        frame_bands.append((z,Z))
         # Repeated exterior fins occupy actual piers, never glazing.
-        if fc.length >= 5.0 and signature_count < 12 and archetype.id in ("brick_deep_bays","sectional_entrances","stacked_frame","landmark_fins"):
+        if fc.length >= 5.0 and signature_count < signature_limit and archetype.id in ("brick_deep_bays","sectional_entrances","stacked_frame","landmark_fins"):
             cols = sorted({round(o.u,5) for o in windows if o.floor == 1})
             for idx, u in enumerate(cols):
                 if idx % (2 if archetype.id=="landmark_fins" else s.group):
                     continue
-                if signature_count >= 12:
+                if signature_count >= signature_limit:
                     break
                 a,b=max(.05,u-.32),u-.095
                 if any(min(b,o.u+o.width)>max(a,o.u) and o.floor>0 for o in windows):
                     continue
-                if add(fc,"fins" if archetype.id=="landmark_fins" else "piers",
-                       a,b,levels[1]+.05,eave-.15,.37 if archetype.id=="landmark_fins" else .19,
-                       secondary=False, assembly=f"a01-00-signature-{signature_count:02d}"):
+                kind="fins" if archetype.id=="landmark_fins" else "piers"
+                depth={"landmark_fins":.55,"stacked_frame":.40,"brick_deep_bays":.28}.get(archetype.id,.22)
+                spans=[]; cursor=levels[1]+.05
+                for lo,hi in frame_bands:
+                    spans.append((cursor,lo));cursor=hi
+                spans.append((cursor,eave-.15))
+                assembly=frame_assembly if frame_bands else f"a01-00-signature-{signature_count:02d}"
+                added=[add(fc,kind,a,b,lo,hi,depth,secondary=False,assembly=assembly)
+                       for lo,hi in spans if hi-lo>=.025]
+                if any(added):
                     signature_count += 1
         # Entry canopy attached to the actual existing canonical door.
         for o in fc.openings:
@@ -264,12 +284,20 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 z=o.z+o.height+.09
                 if z+.16 <= levels[1]:
                     add(fc,"canopy",max(.05,o.u-.38),min(fc.length-.05,o.u+o.width+.38),
-                        z,z+.16,.90,secondary=False, assembly=f"a01-01-entry:{fc.id}")
+                        z,z+.16,1.20,secondary=False, assembly=f"a01-01-entry:{fc.id}")
+        # Opaque base cornice: pronounced structural seam between retail/entry
+        # plinth and apartments, never a slab that hides glazing.
+        if archetype.id in ("industrial_grid","perimeter_urban","horizontal_terraces","transitional_loggia") and fc.length>=4.:
+            k=min(s.base_floors,max(1,nf//4))
+            add(fc,"belt",.06,fc.length-.06,levels[k]-.12,levels[k]-.025,.22,
+                secondary=False,assembly=f"a01-05-base-{facade_rank[fc.id]:03d}")
         # Roof trim stays below the observed/inferred top. A real parapet
         # needs coordinated shell height accounting, not an added storey.
         if roof=="flat":
-            add(fc,"crown",.05,fc.length-.05,eave-.12,eave-.025,.12,
-                secondary=False, assembly="a01-10-crown")
+            if not add(fc,"crown",.05,fc.length-.05,eave-.25,eave-.025,.20,
+                       secondary=False,assembly="a01-10-crown"):
+                add(fc,"crown",.05,fc.length-.05,eave-.12,eave-.025,.12,
+                    secondary=False,assembly="a01-10-crown")
     # Deck candidates follow only after structural/trim clearances are reserved.
     for fc in faces:
         if fc.party or fc.length < 2.1:

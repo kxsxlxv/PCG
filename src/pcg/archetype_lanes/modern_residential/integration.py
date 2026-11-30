@@ -28,3 +28,8 @@ def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacle
     return grammar.attachments(footprint, layout, front, archetype, spec["seed"],
                                actual_roof, spec["eave_m"], spec["observed_height"],
                                obstacles)
+
+
+def roof_modules(spec, footprint, layout, archetype, shell, actual_roof, obstacles):
+    from .roof_design import modules
+    return modules(spec,footprint,layout,archetype,shell,actual_roof,obstacles)

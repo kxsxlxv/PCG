@@ -82,6 +82,22 @@ class IntegrationTest(unittest.TestCase):
                 groups.setdefault(m["assembly"],[]).append(m)
             self.assertTrue(any(len(v)>=3 for v in groups.values()))
 
+    def test_opaque_relief_and_roof(self):
+        spec=dict(fixture("stacked_frame"),archetype_lane="modern-residential",
+                  footprint=dict(exterior=[(0,0),(60,0),(60,24),(0,24)],holes=[]),
+                  party_edges=[],observed_height=False)
+        plan=export_adler(spec,unexpected)
+        for key in ("modules","lite_modules"):
+            modules=plan[key]
+            self.assertTrue(any(m["kind"]=="stack" for m in modules))
+            self.assertTrue(any(m["kind"]=="core" and m["Z"]>36. for m in modules))
+            self.assertEqual(sum(m["kind"]=="parapet" for m in modules),4)
+            self.assertTrue(any(m["kind"]=="piers" for m in modules))
+        observed=export_adler(dict(spec,observed_height=True),unexpected)
+        self.assertEqual(observed["shell"],plan["shell"])
+        self.assertTrue(all(m["Z"]+m.get("guard",0)<=36.+1e-8 for m in observed["modules"]))
+        self.assertFalse(any(m["kind"] in ("parapet","core","equipment") for m in observed["modules"]))
+
     def test_reject_invalid_routes(self):
         base=dict(fixture("industrial_grid"),archetype_lane="modern-residential")
         for spec in (dict(base,geo=dict(construction_year=1980)),
