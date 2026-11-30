@@ -63,7 +63,7 @@ def export_native(builder, plan, output, tier):
         "annex_mass":plan.get("annex_mass"),
         "building_condition":{"construction_year":year} if year else None,
     }
-    filename="semantic-input.json" if near else "semantic-input-Lite.json"
+    filename="semantic-input.json" if near else f"semantic-input-{tier}.json"
     (output/filename).write_text(json.dumps({"plan":recipe,"keys":keys},allow_nan=False),encoding="utf-8")
     return {"triangles":builder.tris,"surfaces":len(material_rows),"semantic_keys":len(keys)}
 
@@ -77,7 +77,7 @@ def main():
         plan = json.loads(path.read_text(encoding="utf-8"))
         result = {}
         try:
-            for tier in ("Near","Lite"):
+            for tier in ("Near","Lite","Far"):
                 builder,components = build(plan,tier)
                 try:
                     result[tier] = export_native(builder,plan,path.parent,tier)
@@ -85,7 +85,7 @@ def main():
                 finally:
                     builder.bm.free()
             (path.parent/"mesh-report.json").write_text(json.dumps(result,indent=1),encoding="utf-8")
-            print("ADLER_COOK",path.parent.name,result["Near"]["triangles"],result["Lite"]["triangles"],flush=True)
+            print("ADLER_COOK",path.parent.name,result["Near"]["triangles"],result["Lite"]["triangles"],result["Far"]["triangles"],flush=True)
         except (KeyError,ValueError,RuntimeError):
             traceback.print_exc()
             failures.append(path.parent.name)
