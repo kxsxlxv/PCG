@@ -113,6 +113,41 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
     return layout,front,{f"{footprint.building_id}:facade:{r}:{i}":p
                          for (r,i),p in overrides.items()}
 
+def parapet_sections(footprint, party, width=.18):
+    """Continuous mitered roof-edge strips on exact exposed GIS edges.
+
+    Inward geometry never expands the ground footprint. Each adjacent strip
+    shares exactly its radial edge, no arbitrary 8 cm terminal gap. Reject
+    unstable corners, self-intersecting offsets or thin fragmented roofs.
+    """
+    ring=footprint.exterior
+    poly=footprint.polygon()
+    normals=[]
+    for a,b in zip(ring,ring[1:]+ring[:1]):
+        length=math.dist(a,b)
+        normals.append((-(b[1]-a[1])/length,(b[0]-a[0])/length))
+    inner=[]
+    for i,a in enumerate(ring):
+        u,v=normals[i-1],normals[i]
+        den=1.+u[0]*v[0]+u[1]*v[1]
+        if den<.12:return []
+        point=tuple(a[j]+width*(u[j]+v[j])/den for j in (0,1))
+        if math.dist(a,point)>4.*width:return []
+        inner.append(point)
+    hole=Polygon(inner)
+    outer=Polygon(ring)
+    if not hole.is_valid or hole.area<=1e-7 or not outer.covers(hole):return []
+    quads=[(a,ring[(i+1)%len(ring)],inner[(i+1)%len(ring)],inner[i])
+           for i,a in enumerate(ring)]
+    parts=[Polygon(q) for q in quads]
+    if any(not q.is_valid or q.area<=1e-8 or not poly.covers(q) for q in parts):return []
+    from shapely.ops import unary_union
+    merged=unary_union(parts)
+    if merged.symmetric_difference(outer.difference(hole)).area>1e-6:return []
+    if sum(q.area for q in parts)-merged.area>1e-6:return []
+    party=set(party)
+    return [(i,q) for i,q in enumerate(quads) if (0,i) not in party]
+
 def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 observed_height, obstacles=()):
     """Atomic facade bands and roof plant. No collision/party-wall exceptions."""
@@ -121,6 +156,8 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
     pitch=eave/(len(layout.floor_levels)-1)
     modules=[]
     occupied=[]
+    party=tuple(tuple(map(int,fc.id.rsplit(':',2)[-2:])) for fc in layout.facades if fc.party)
+    parapets=parapet_sections(footprint,party) if roof=="flat" and not observed_height else []
     front_id=None if front is None else f"{footprint.building_id}:facade:{front[0]}:{front[1]}"
     def free(shape,z,Z,external):
         return (shape.is_valid and shape.area>1e-8
@@ -210,7 +247,8 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         if roof=="flat":
             if observed_height:
                 box("retail_coping",.08,L-.08,eave-.17,eave-.015,.105)
-            else:
+            elif not parapets:
+                # Conservative fallback on invalid/acute offset geometry.
                 box("retail_parapet",.08,L-.08,eave-.18,eave+.32,.12)
         if key==G and fc.openings:
             # Readable curtainwall spandrel band, aligned to storey datum.
@@ -234,6 +272,17 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
     # An observed top is a hard envelope: no guessed roof furniture above it.
     if roof!="flat" or observed_height:
         return modules
+    # Atomic roof-edge assembly, inside footprint, no corner gaps. Start
+    # above the exact shell roof; a small overlap anchors each prism.
+    if parapets:
+        z,Z=eave-.025,eave+.32
+        if all(free(Polygon(q),z,Z,False) for _,q in parapets):
+            for i,corners in parapets:
+                occupied.append((Polygon(corners),z,Z))
+                modules.append(dict(id=f"{footprint.building_id}:retail:retail_parapet:{i}",
+                    kind="retail_parapet",corners=corners,z=z,Z=Z,
+                    material="concrete",secondary=False,
+                    assembly=f"{footprint.building_id}:retail:roof-edge"))
     ring=footprint.exterior
     a,b=max(zip(ring,ring[1:]+ring[:1]),key=lambda edge:math.dist(*edge))
     L=math.dist(a,b)

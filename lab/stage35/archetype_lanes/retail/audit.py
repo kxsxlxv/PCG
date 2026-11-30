@@ -43,7 +43,10 @@ def audit(case):
             assert m['Z']<=case['top_m']+1e-8
         if 'corners' in m:
             q=Polygon(m['corners'])
-            assert fp.polygon().buffer(-.35).covers(q)
+            if m['kind']=='retail_parapet':
+                assert fp.polygon().covers(q)
+            else:
+                assert fp.polygon().buffer(-.35).covers(q)
         else:
             fc=faces[m['facade']]
             assert not (fc.party or fc.courtyard)
