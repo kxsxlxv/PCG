@@ -60,6 +60,14 @@ def plan(footprint,archetype,floors,eave,party,seed,front):
                 w=3.10 if archetype.id=="cantilever_villa" else 2.45
                 spacing=w+.38
                 sill=.18;h=min(2.62,pitch-.32);margin=.36
+                # On short entrance elevations reserve a genuine central
+                # door and one living-room opening on each side. Increasing
+                # a regular bay to a single central window erases it on door
+                # exclusion and creates an unintended blank public facade.
+                if 4.65<=length<10.0:
+                    gap=1.18
+                    w=min(w,(length-2*margin-gap)*.5-.015)
+                    spacing=w+gap
             elif archetype.id=="cantilever_villa":
                 sill=.22;h=min(2.45,pitch-.36)
         # Narrow facade still gets a real usable aperture instead of blank wall.
