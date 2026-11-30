@@ -80,10 +80,15 @@ class HouseArchitectureTests(unittest.TestCase):
         modules=adler.attachments(f,l,front,a,3701,"hip",8.7,True)
         decks=[m for m in modules if m["kind"]=="gallery"]
         self.assertTrue(decks)
+        fid=f"{f.building_id}:facade:{front[0]}:{front[1]}"
         for deck in decks:
-            posts=[m for m in modules if m["kind"]=="gallery_column" and m.get("assembly")==deck.get("assembly")]
-            self.assertGreaterEqual(len(posts),2)
-            self.assertTrue(all(p["Z"]==deck["z"] and p["d1"]<=deck["d1"] for p in posts))
+            posts=[m for m in modules if m["kind"]=="gallery_column" and m.get("assembly") and m["assembly"]==deck.get("assembly")]
+            if deck["facade"]==fid:
+                self.assertGreaterEqual(len(posts),2)
+                self.assertTrue(all(p["Z"]==deck["z"] and p["d1"]<=deck["d1"] for p in posts))
+            else:
+                self.assertFalse(posts)
+                self.assertLessEqual(deck["d1"],.92)
 
     def test_roof_trim_follows_actual_crease_without_raising_gis_top(self):
         from stage35.adler_plan import house_roof_trim
@@ -98,3 +103,14 @@ class HouseArchitectureTests(unittest.TestCase):
         self.assertTrue(all(f.polygon().buffer(1e-6).covers(Polygon(m["corners"])) for m in ridge))
         self.assertTrue(all(Polygon(m["corners"]).is_valid for m in rows))
         self.assertEqual(house_roof_trim(f,s,aprons,"flat",5.05),[])
+
+    def test_hip_flashing_miter_has_no_overlapping_strip_footprints(self):
+        from pcg.massing import build_massing
+        from stage35.adler_plan import house_roof_trim
+        f,a,l,_=self.make("plastered_hip",[(0,0),(12,0),(12,8),(0,8)],2,5.7)
+        mass=build_massing(f,5.7,"hip",2.3)
+        s=triangulate_roof(mass.shell)
+        aprons,_=house_design.roof_aprons(f,l,s,a,"hip",[])
+        strips=[Polygon(m["corners"]) for m in house_roof_trim(f,s,aprons,"hip",8.) if m["kind"]=="flashing"]
+        self.assertGreaterEqual(len(strips),8)
+        self.assertAlmostEqual(sum(p.area for p in strips),unary_union(strips).area,places=5)
