@@ -57,6 +57,27 @@ class OfficePlan(unittest.TestCase):
         q=compile_plan(self.spec("office_stone_grid",observed=True))
         self.assertFalse(any(m["kind"]=="parapet" for m in q["modules"]))
         self.assertTrue(all(m["Z"]<=q["top_m"]+1e-6 for m in q["modules"]))
+    def test_lite_signature_on_all_exposed_faces(self):
+        for kind in ("civic_block","office_stone_grid"):
+            spec=self.spec(kind,observed=False)
+            spec["footprint"]["exterior"]=[(0,0),(46,0),(46,31),(0,31)]
+            spec["party_edges"]=[]
+            p=compile_plan(spec)
+            a={m["facade"] for m in p["modules"] if m["kind"]=="piers"}
+            b={m["facade"] for m in p["lite_modules"] if m["kind"]=="piers"}
+            self.assertTrue(a)
+            self.assertEqual(a,b)
+            signature=[m for m in p["modules"] if str(m.get("assembly","")).startswith("a04:signature:")]
+            self.assertTrue(signature)
+            self.assertLessEqual(len(signature),20)
+            self.assertEqual({m["id"] for m in signature},
+                {m["id"] for m in p["lite_modules"] if str(m.get("assembly","")).startswith("a04:signature:")})
+    def test_glass_entry_canopy(self):
+        spec=self.spec("glass_grid")
+        spec["party_edges"]=[]
+        p=compile_plan(spec)
+        self.assertTrue(any(m["kind"]=="canopy" for m in p["modules"]))
+        self.assertTrue(any(m["kind"]=="canopy" for m in p["lite_modules"]))
     def test_short_footprint_with_hole(self):
         spec=self.spec()
         spec["footprint"]["holes"]=[[(6,6),(6,9),(9,9),(9,6)]]

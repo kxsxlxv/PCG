@@ -153,7 +153,9 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
     floors=len(layout.floor_levels)-1
     pitch=eave/floors
     front_id=None if front is None else f"{footprint.building_id}:facade:{front[0]}:{front[1]}"
-    for fc in layout.facades:
+    # Primary frontage first, followed by exposed elevations. Stable tie-break.
+    faces=sorted(layout.facades,key=lambda f:(f.id!=front_id,-f.length,f.id))
+    for fc in faces:
         if fc.party or fc.courtyard or fc.length<2.2:
             continue
         def add(kind,u,U,z,Z,d,secondary=False,assembly=None):
@@ -187,15 +189,23 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                 key=fc.id+":office:entry"
                 canopy=add("canopy",u,U,z,Z,d,assembly=key)
                 if canopy and a.finish in {"metal","stone"}:
-                    # Side supports meet the canopy, not disconnected strips.
                     w=.26 if a.finish=="metal" else .32
                     left=add("frame",door.u-.055-w,door.u-.055,.035,z,min(.68,d),assembly=key)
                     right=add("frame",door.u+door.width+.055,door.u+door.width+.055+w,.035,z,min(.68,d),assembly=key)
                     if not (left and right):
-                        # A safe freestanding canopy is preferred to an
-                        # incomplete portal with one floating column.
                         del result[n:];del placed[p:]
-                        add("canopy",u,U,z,Z,d)
+                        canopy=add("canopy",u,U,z,Z,d,assembly=key)
+                # Tall contiguous panes can block the extended portal.
+                # Narrower head beam in the actual doorway interval; shorter
+                # projections for nearby obstacles. Never cross an aperture.
+                if not canopy:
+                    for side in (.16,.035,0.):
+                        if canopy:break
+                        for depth in (d,1.10,.70):
+                            if add("canopy",max(.08,door.u-side),
+                                   min(fc.length-.08,door.u+door.width+side),
+                                   z,min(Z,z+.18),depth,assembly=key):
+                                canopy=True;break
             # If no safe canopy fits the known apertures/height, omit it.
 
         highest=max((o.z+o.height for o in fc.openings),default=0.)
@@ -213,11 +223,19 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                 if lo-cursor>=.19:gaps.append((cursor,lo))
                 cursor=max(cursor,hi)
             if fc.length-.08-cursor>=.19:gaps.append((cursor,fc.length-.08))
-            stride=max(2,math.ceil(len(gaps)/12))
-            for j,(lo,hi) in enumerate(gaps):
-                # Alternating major and minor piers. Preserve major piers
-                # in Lite; minor accents may be dropped by budget.
-                major=j%stride==0 or j==len(gaps)-1
+            # Keep at most ten distributed pier positions per facade.
+            # Sample by index including both end bays rather than filling
+            # one end of a long elevation when budget is exhausted.
+            count=min(10,len(gaps))
+            indices=([0] if count==1 else
+                     [round(i*(len(gaps)-1)/(count-1)) for i in range(count)] if count else [])
+            major_count=min(5 if fc.id==front_id else 3,count)
+            major_indices=({indices[len(indices)//2]} if major_count==1 else
+                           {indices[round(i*(count-1)/(major_count-1))] for i in range(major_count)}
+                           if major_count else set())
+            for j in indices:
+                lo,hi=gaps[j]
+                major=j in major_indices
                 width=min(hi-lo-.015,.48 if major else .25)
                 center=(lo+hi)*.5
                 add("piers",center-width*.5,center+width*.5,.035,crown_z-.035,
@@ -237,7 +255,13 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                     if U-hi>=.06:split.append((hi,U))
                 spans=split
             for u,U in spans:
-                add("belt",u,U,z,Z,depth,secondary=False)
+                # A cut-up 6 cm strip is not structural architecture. Keep
+                # masonry plinth fragments and minor bands subordinate.
+                has_piers=any(m.get("facade")==fc.id and m["kind"]=="piers" for m in result)
+                minimum=.60 if has_piers else .10
+                if U-u<minimum:continue
+                secondary=has_piers and (z<.10 or U-u<1.6)
+                add("belt",u,U,z,Z,depth,secondary=secondary)
         if a.finish in {"masonry","stone"}:
             base_top=min(.36,min((o.z for o in fc.openings if o.role=="window"),default=.36)-.04)
             runs=[(.08,fc.length-.08)] if door is None else [(.08,door.u-.045),(door.u+door.width+.045,fc.length-.08)]
@@ -246,6 +270,28 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             stride=max(1,math.ceil(floors/16))
             for i in range(stride,floors,stride):
                 band(i*pitch-.15,i*pitch+.065,.22 if a.id=="modern_ribbon" else .13)
+    # The allocator consumes primary modules in sequence, previously
+    # starving the visible facade in Lite. Round-robin structural signature
+    # across exposed facades; a bounded atomic group survives together.
+    primary_by_face={f.id:[m for m in result if m["kind"]=="piers" and
+                            m.get("facade")==f.id and not m["secondary"]]
+                     for f in faces}
+    selected=[]
+    for i in range(5):
+        for f in faces:
+            candidates=primary_by_face[f.id]
+            if i<len(candidates) and len(selected)<20:selected.append(candidates[i])
+    chosen={m["id"] for m in selected}
+    signature=f"a04:signature:{footprint.building_id}"
+    for m in result:
+        if m["kind"]=="piers" and not m["secondary"]:
+            if m["id"] in chosen:m["assembly"]=signature
+            else:m["secondary"]=True
+    # Whole assemblies are allocated before regular primary modules.
+    # Preserve crown and long ribbon bands before decorative fragments.
+    order={"canopy":0,"frame":0,"piers":1,"crown":2,"belt":3}
+    result.sort(key=lambda m:(m["secondary"],order.get(m["kind"],4),
+                             -(m["U"]-m["u"]),m["id"]))
     return result
 
 def appearance_intent(footprint,archetype,seed,year=None):
