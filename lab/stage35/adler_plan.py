@@ -340,9 +340,11 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         extend=bool(start or end) and all(Polygon([v[:2] for v in pts]).is_valid and
                     cover.buffer(2e-6).covers(Polygon([v[:2] for v in pts]))
                     for _,pts in candidates)
-        for a0,b0,joint_ok,continuation in ((a,b,left_joint,start),(b,a,right_joint,end)):
+        for a0,b0,joint_ok,continuation,i,j in ((a,b,left_joint,start,0,3),(b,a,right_joint,end,1,2)):
             if not joint_ok and not (extend and continuation):
-                pending.append((a0,b0,width,group))
+                ends=[(c,(pts if extend else base)[i],(pts if extend else base)[j])
+                      for c,(base,pts) in zip(thirds,candidates)]
+                pending.append((a0,b0,width,group,ends))
         for base,pts in candidates:
             pts=pts if extend else base
             count=len(rows)
@@ -362,7 +364,8 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
     def apron_split(row):
         p=[(*xy,z) for xy,z in zip(row["corners"],row["rim"])]
         area=Polygon(row["corners"]).area
-        for indices in (((0,1,2),(0,2,3)),((0,1,3),(1,2,3))):
+        choices=[row["top_split"]] if row.get("top_split") else [((0,1,2),(0,2,3)),((0,1,3),(1,2,3))]
+        for indices in choices:
             tri=[tuple(p[i] for i in idx) for idx in indices]
             regions=[Polygon([v[:2] for v in t]) for t in tri]
             if min(t.area for t in regions)>1e-7 and abs(sum(t.area for t in regions)-area)<1e-7:
@@ -382,45 +385,58 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         v=(dx*(xy[1]-a[1])-dy*(xy[0]-a[0]))/det
         return a[2]+u*dz+v*ez
     occupied=unary_union([Polygon(m["corners"]) for m in rows if m["kind"]=="flashing"])
-    for a,b,width,base_group in pending:
+    for a,b,width,base_group,ends in pending:
         for (inner,outer),pair in sorted(radial.items()):
             if len(pair)!=2 or math.dist(inner,a)>2e-6:continue
             ray=tuple(outer[i]-a[i] for i in range(2))
             axis=tuple(a[i]-b[i] for i in range(2))
             length=math.hypot(*ray);L=math.hypot(*axis)
             if length<.025 or sum(x*y for x,y in zip(ray,axis))<.70*length*L:continue
-            # Start inside the existing cap, bridge its small free-end trim,
-            # then follow the real radial seam to the outside edge.
             anchor=tuple(a[i]-.10*axis[i]/L for i in range(2))
-            tip=tuple(outer[i]+.00001*ray[i]/length for i in range(2))
             center=LineString([anchor,a[:2],outer[:2]])
-            band=LineString([anchor,a[:2],tip]).buffer(width,cap_style=2,join_style=2)
-            band=band.difference(occupied)
-            splits=[];support=list(shell_triangles)
-            for _,_,_,row in pair:
+            splits=[];bands=[]
+            # Continue each half from its EXISTING terminal cross-section,
+            # not a fresh buffered polyline. Avoid tiny overlap slivers and
+            # preserve the inner cap width through the bent joint.
+            for c,p,P in ends:
+                matches=[x for x in pair if signed_side(a,b,c)*signed_side(a,b,x[0])>0]
+                if len(matches)!=1:break
+                neighbor,far,_,row=matches[0]
+                span=abs(signed_side(a,b,neighbor))/L
+                outer_span=abs(signed_side(a,outer,far))/length
+                if min(span,outer_span)<.001:break
+                t=min(.20,width/span);u=min(.20,width/outer_span)
+                I=tuple(x+t*(y-x) for x,y in zip(a,neighbor))
+                O=tuple(x+u*(y-x) for x,y in zip(outer,far))
+                joint=Polygon([v[:2] for v in (p,a,I,P)])
+                apron=Polygon([v[:2] for v in (a,outer,O,I)])
+                if not joint.is_valid or not apron.is_valid:break
                 indices,tri=apron_split(row)
                 if indices is None:break
                 splits.append((row,indices))
-                support.extend(tri)
-            if len(splits)!=2:continue
+                bands.extend(((joint,shell_triangles),(apron,tri)))
+            if len(splits)!=2 or splits[0][0] is splits[1][0]:continue
             pieces=[]
-            for tri in support:
-                region=Polygon([v[:2] for v in tri])
-                if region.area<1e-8 or not region.intersects(band):continue
-                for piece in polygons(region.intersection(band)):
-                    if piece.area<1e-6:continue
-                    corners=list(piece.exterior.coords)[:-1]
-                    if not piece.interiors and len(corners) in (3,4) and piece.convex_hull.area-piece.area<1e-9:
-                        cells=[piece]
-                    else:
-                        cells=constrained_delaunay_triangles(piece).geoms
-                    for cell in cells:
-                        if cell.area<1e-6:continue
-                        xy=list(cell.exterior.coords)[:-1]
-                        if min(math.dist(p,q) for p,q in zip(xy,xy[1:]+xy[:1]))<1e-5:continue
-                        if cell.exterior.is_ccw:xy.reverse()
-                        rim=[min(top,height_on(tri,p)+.025) for p in xy]
-                        pieces.append((xy,rim))
+            for band,support in bands:
+                if band.area<1e-8:continue
+                band=band.difference(occupied)
+                for tri in support:
+                    region=Polygon([v[:2] for v in tri])
+                    if region.area<1e-8 or not region.intersects(band):continue
+                    for piece in polygons(region.intersection(band)):
+                        if piece.area<1e-6:continue
+                        corners=list(piece.exterior.coords)[:-1]
+                        if not piece.interiors and len(corners) in (3,4) and piece.convex_hull.area-piece.area<1e-9:
+                            cells=[piece]
+                        else:
+                            cells=constrained_delaunay_triangles(piece).geoms
+                        for cell in cells:
+                            if cell.area<1e-6:continue
+                            xy=list(cell.exterior.coords)[:-1]
+                            if min(math.dist(p,q) for p,q in zip(xy,xy[1:]+xy[:1]))<1e-5:continue
+                            if cell.exterior.is_ccw:xy.reverse()
+                            rim=[min(top,height_on(tri,p)+.025) for p in xy]
+                            pieces.append((xy,rim))
             if not pieces:continue
             combined=unary_union([Polygon(xy) for xy,_ in pieces])
             if sum(Polygon(xy).area for xy,_ in pieces)-combined.area>1e-6:continue
