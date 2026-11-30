@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, Point
 from shapely.ops import unary_union
 
 
@@ -16,6 +16,50 @@ def read(path):
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def flashing_audit(plan,report,recipe):
+    """Report observable terminal gaps and verify retained segment support."""
+    audit={}
+    for tier,key in (("Near","modules"),("Lite","lite_modules")):
+        placed={c["id"] for c in report[tier]["components"]}
+        modules=[m for m in plan[key] if m["id"] in placed]
+        caps=[m for m in modules if m["kind"]=="flashing"]
+        segments=[m for m in caps if m.get("segmented_end")]
+        groups={m.get("assembly") for m in modules}
+        for m in segments:
+            assert set(m["requires_assemblies"])<=groups,(m["id"],"floating end")
+            assert m["tris"]==4*len(m["corners"])-4
+        if not caps:
+            audit[tier]=dict(segmented_pieces=0,paired_cap_ends=0,unresolved=[])
+            continue
+        union=unary_union([Polygon(m["corners"]) for m in caps])
+        radial={}
+        for m in modules:
+            if m.get("label")!="main_eave":continue
+            p=[(*xy,z) for xy,z in zip(m["corners"],m["rim"])]
+            for i,j in ((0,3),(1,2)):
+                a,b=p[i],p[j]
+                match=next((k for k in radial if math.dist(k[0],a)<2e-6 and math.dist(k[1],b)<2e-6),None)
+                radial.setdefault(match or (a,b),[]).append(m["id"])
+        gaps=[]
+        candidates=0
+        for (a,b),ids in radial.items():
+            if len(ids)!=2 or union.distance(Point(a[:2]))>.06:continue
+            candidates+=1
+            gap=union.distance(Point(b[:2]))
+            if gap>.04:
+                gaps.append(dict(inner=a,outer=b,gap_m=gap,aprons=ids))
+        audit[tier]=dict(segmented_pieces=len(segments),paired_cap_ends=candidates,
+                         unresolved=gaps)
+    # Check the final cooked support projection, not just the planner.
+    roof=unary_union([Polygon([p[:2] for p in tri]) for part in recipe["parts"]
+                     if part["role"] in ("roof","eave_cover")
+                     for tri in part["triangles"]])
+    for m in plan["modules"]:
+        if m.get("segmented_end") and m["id"] in {c["id"] for c in report["Near"]["components"]}:
+            assert roof.buffer(2e-5).covers(Polygon(m["corners"])),(m["id"],"unsupported native cap")
+    return audit
 
 
 def verify(folder,case,previous=None):
@@ -162,7 +206,7 @@ def verify(folder,case,previous=None):
                 surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
                 holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
                 concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
-                footprint_error=footprint_error,max_wall_error=max_wall_error,evolution=plan.get("evolution"),regional_identity=plan.get("regional_identity"),annex_mass=annex,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
+                footprint_error=footprint_error,max_wall_error=max_wall_error,evolution=plan.get("evolution"),regional_identity=plan.get("regional_identity"),annex_mass=annex,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),flashing_audit=flashing_audit(plan,report,recipe) if plan["use"]=="house" else None,sha256=hashes)
 
 
 def main():
