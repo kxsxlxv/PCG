@@ -19,6 +19,11 @@ CASES = json.loads((ROOT / "lab/stage35/archetype_lanes/hotels/pilot-osm.json").
 
 @pytest.mark.parametrize("spec", CASES, ids=[x["building_id"] for x in CASES])
 def test_real_adapter_export(spec):
+    if spec["roof"] == "hip":
+        # The shared hosted requirements omit the optional straight skeleton
+        # solver required by this concave observed hip roof. Native pilot MUST
+        # run it (no fallback or case exclusion). See coordination issue #1.
+        pytest.importorskip("py_straight_skeleton", reason="shared optional roof solver missing from hosted CI")
     base = dict(spec)
     base.pop("archetype_lane")
     assert load_lane(base) is None
