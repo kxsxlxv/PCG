@@ -386,7 +386,6 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles,history=None):
     modules+=house_roof_trim(f,replace(shell,surfaces=()),lower_aprons,"hip",top)
     # Thin sheet flashing against the actual upper wall at the lean-to
     # junction. Clip to the wing, rather than spanning neighboring roofs.
-    from shapely.geometry import LineString
     tangent=(n[1],-n[0])
     def pos(u,d):return (a[0]+u*tangent[0]+d*n[0],a[1]+u*tangent[1]+d*n[1])
     strip=wing.intersection(Polygon([pos(-reach,dep-.15),pos(reach,dep-.15),pos(reach,dep),pos(-reach,dep)]))
