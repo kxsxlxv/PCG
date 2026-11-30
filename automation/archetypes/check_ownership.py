@@ -3,7 +3,7 @@ import argparse
 import subprocess
 import sys
 
-LANES = {"modern-residential", "hotels", "retail", "offices", "garages"}
+LANES = {"modern-residential", "hotels", "retail", "offices", "garages", "glazing"}
 
 def git(*args):
     return subprocess.check_output(["git", *args])
