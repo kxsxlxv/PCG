@@ -20,6 +20,8 @@ ROLES = {
     "retail_bracket": "post",
     "retail_parapet": "parapet",
     "retail_entry_screen": "piers",
+    "retail_atrium_pier": "piers",
+    "retail_atrium_crown": "belt",
     "retail_upper_band": "belt",
 }
 

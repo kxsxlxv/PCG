@@ -25,7 +25,9 @@ def test_readable_entry_and_roof_edge(key):
     assert all("corners" not in m for m in observed)
     assert any(m["kind"]=="retail_coping" for m in observed)
     if key==design.M:
-        assert any(m["kind"]=="retail_entry_screen" for m in mods)
+        assert any(o.floor>0 for o in f.openings)
+        assert any(m["kind"]=="retail_atrium_pier" for m in mods)
+        assert not any(m["kind"]=="retail_entry_screen" for m in mods)
         assert any(m["kind"]=="retail_panel_joint" and m["U"]-m["u"]>=.5 for m in mods)
     if key==design.C:
         assert canopy["U"]-canopy["u"]>=10.

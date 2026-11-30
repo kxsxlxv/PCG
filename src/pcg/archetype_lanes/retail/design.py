@@ -101,6 +101,12 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
                 return "blank"
             return "window"
         if key==M:
+            # Multi-storey commercial entry atrium on the actual main GIS
+            # frontage. A central vertical stack of large bays, not an
+            # opaque decorative screen or windows on service walls.
+            if (r,e)==front and floors>=2 and length>=14.:
+                radius=1.6 if count<=8 else 2.25 if count<=15 else 3.25
+                return "window" if abs(bay-(count-1)/2)<=radius else "blank"
             return "blank"
         if key==N:
             return "window" if bay%3!=2 else "blank"
@@ -236,12 +242,23 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 u0,U0=max(.08,door.u-.30),min(L-.08,door.u+door.width+.30)
                 h=max(o.z+o.height for o in ground if u0<o.u+o.width+.025 and U0>o.u-.025)+.055
                 box("retail_canopy",u0,U0,h,min(h+.17,cap),min(dep,.85))
-            # On taller solid malls a coherent projecting entrance
-            # risalit/screen, not invented occupied volume. Remains below top.
+            # Tall mall entrance atrium: actual multi-level aperture axis
+            # and flanking opaque architectural pilasters. Preserve every
+            # window rectangle and the observed shell; no phantom volume.
             if key==M and eave-pitch>1.3:
-                w=min(11.,max(door.width+2.,L*.20))
-                box("retail_entry_screen",max(.15,center-w*.5),min(L-.15,center+w*.5),
-                    pitch+.08,eave-.24,.34)
+                upper=[o for o in fc.openings if o.floor>0]
+                if upper:
+                    left=min(o.u for o in upper);right=max(o.u+o.width for o in upper)
+                    for u,U in ((left-.52,left-.065),(right+.065,right+.52)):
+                        box("retail_atrium_pier",max(.04,u),min(L-.04,U),pitch+.08,eave-.20,.38)
+                    z=max(o.z+o.height for o in upper)+.06
+                    box("retail_atrium_crown",max(.04,left-.52),min(L-.04,right+.52),
+                        z,min(z+.38,eave-.23),.24)
+                else:
+                    # Small/infeasible facade: retain a solid entry accent.
+                    w=min(11.,max(door.width+2.,L*.20))
+                    box("retail_entry_screen",max(.15,center-w*.5),min(L-.15,center+w*.5),
+                        pitch+.08,eave-.24,.34)
         # Re-establish a real visible roof edge on inferred flat roofs.
         # Party/courtyard and concave corners still follow exact GIS guards.
         if roof=="flat":
