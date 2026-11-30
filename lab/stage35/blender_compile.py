@@ -61,6 +61,19 @@ class Builder:
             lp[uv].uv = (co[axes[0]], co[axes[1]])
         return f
 
+    def _triangle(self,a,b,c,material):
+        f=self.bm.faces.new([self.bm.verts.new(v) for v in (a,b,c)])
+        f.smooth=False
+        f.material_index=self.mat[material]
+        f[self.layout]=self.semantic_id
+        n=(b-a).cross(c-a).normalized()
+        ax=max(range(3),key=lambda i:abs(n[i]))
+        axes=[i for i in range(3) if i!=ax]
+        uv=self.bm.loops.layers.uv.active
+        for loop in f.loops:
+            co=loop.vert.co;loop[uv].uv=(co[axes[0]],co[axes[1]])
+        return f
+
     def box(self, center, size, material):
         cx, cy, cz = center
         sx, sy, sz = (s / 2 for s in size)
@@ -164,10 +177,15 @@ class Builder:
         p=[Vector((x,y,z)) for (x,y),z in zip(module["corners"],module["rim"])]
         q=[v-Vector((0,0,module["thickness"])) for v in p]
         self.mark(module["id"]+":cover","eave_cover","detail","roof")
-        top=self._quad(*p[::-1],"roof")
+        if module.get("top_split"):
+            # Planner and cap geometry must share the exact same diagonal.
+            tops=[self._triangle(*(p[i] for i in reversed(idx)),"roof") for idx in module["top_split"]]
+        else:
+            tops=[self._quad(*p[::-1],"roof")]
         uv=self.bm.loops.layers.uv.active
-        for loop in top.loops:
-            co=loop.vert.co;loop[uv].uv=(co.x,co.y)
+        for top in tops:
+            for loop in top.loops:
+                co=loop.vert.co;loop[uv].uv=(co.x,co.y)
         self.mark(module["id"]+":trim","eave_fascia","detail","painted_trim")
         self._quad(*q,"concrete")
         for i in range(4):
@@ -192,6 +210,15 @@ class Builder:
             return [Vector((x,y,z)) for (x,y),z in zip(module["corners"],heights)]
         z, top = module["z"], module["Z"]
         heights = module.get("rim",[top]*4)
+        if module["kind"]=="flashing" and len(module["corners"])==3:
+            p=ring(heights);q=ring([h-(top-z) for h in heights])
+            material=module["material"]
+            self._triangle(*q,material)
+            self._triangle(*p[::-1],material)
+            for i in range(3):
+                j=(i+1)%3
+                self._quad(q[j],q[i],p[i],p[j],material)
+            return
         a,b,c,d = ring([height-(top-z) for height in heights])
         e,f,g,h = ring(heights)
         material = module["material"]
