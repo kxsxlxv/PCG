@@ -93,18 +93,19 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
             p = replace(p, window_width=min(width, 1.25), spacing=max(3.0, spacing),
                         sill=min(.85, pitch * .28),
                         window_height=max(.08, min(height, pitch - min(.85, pitch*.28) - .09)))
-        if .85 < length < p.window_width + 2*p.margin:
-            w = max(.15, length - .46)
-            p = replace(p, window_width=w, spacing=max(w+.18, length-.12), margin=.21)
+        if 1.65 <= length < p.window_width + 2*p.margin:
+            w = length - .54
+            p = replace(p, window_width=w, spacing=max(w+.30, length-.18), margin=.25)
         local[key] = p
         # The public base is spatially distinct from the bedroom grid.
         if role == "entry":
-            w = min(3.1, max(.20, length - .80))
-            door = min(2.8, max(.15, length - .80))
-            ground_profiles[key] = replace(p, window_width=w, spacing=w+.55,
-                sill=min(.26, pitch*.12),
-                window_height=max(.08, min(2.75, pitch-min(.26,pitch*.12)-.12)),
-                door_width=door, margin=.35)
+            # PCG2 LUT uses one set of bay centers per facade. Keep width,
+            # spacing and margin unchanged; only the vertical aperture and
+            # explicit ground door differ. Reserve a solid belt above it.
+            door = min(2.8, max(.15, length - 2*p.margin - .05))
+            ground_profiles[key] = replace(p, sill=min(.26, pitch*.12),
+                window_height=max(.08, min(2.75, pitch-min(.26,pitch*.12)-.32)),
+                door_width=door)
         else:
             ground_profiles[key] = p
 
@@ -120,8 +121,8 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
                          party_edges=party, slot_policy=rooms, facade_profiles=local)
     ground = plan_facades(footprint, pitch, 1, profile, entrance_edge=front,
                           party_edges=party, slot_policy=public_base, facade_profiles=ground_profiles)
-    # Preserve stable canonical opening IDs. Shared verifier/compiler must review
-    # floor-specific ground apertures before enabling this dispatch.
+    # Preserve stable canonical opening IDs and PCG2 shared bay centers.
+    # Ground apertures vary vertically; the ground door is an explicit exception.
     facades = tuple(replace(a, openings=b.openings + tuple(o for o in a.openings if o.floor))
                     for a, b in zip(upper.facades, ground.facades))
     overrides = {f"{footprint.building_id}:facade:{r}:{i}": p for (r, i), p in local.items()}
@@ -208,7 +209,8 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         windows = [o for o in fc.openings if o.floor and o.role == "window"]
         # Horizontal division between public base and upper room volume.
         z = pitch-.16
-        add(fc,"belt",.12,fc.length-.12,z,z+.12,0,.14)
+        if not any(o.z < z+.12 and o.z+o.height > z for o in fc.openings):
+            add(fc,"belt",.12,fc.length-.12,z,z+.12,0,.14)
         # Crown below the observed/inferred envelope (never add height).
         if roof == "flat":
             add(fc,"crown",.10,fc.length-.10,eave-.21,eave-.04,0,.22)
@@ -263,6 +265,8 @@ def setback_candidate(spec):
         spec.get("geo",{}).get("observations_osm",{}).get("building:part")):
         return None
     base = Polygon(spec["footprint"]["exterior"])
+    if not base.is_valid or base.area <= 0:
+        return None
     upper = base.buffer(-1.35,join_style=2)
     if (upper.geom_type != "Polygon" or upper.is_empty or not upper.is_valid or
         upper.interiors or not base.covers(upper) or upper.area/base.area < .60):
