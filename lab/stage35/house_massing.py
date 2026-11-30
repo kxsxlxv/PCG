@@ -191,8 +191,8 @@ def attic_glazing(f,layout,shell,roof,eave,top,spec,profiles):
     return replace(layout,facades=tuple(faces),floor_levels=layout.floor_levels+(top,)),rows
 
 def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
-    """A shed dormer is a replacement roof patch, not a box on a roof.
-    The rear joins the existing plane, the front has a real semantic window,
+    """A gabled dormer is a replacement roof patch, not a box on a roof.
+    Two valleys join the existing plane, the front has a real semantic window,
     and the roof union and maximum height remain unchanged.
     """
     from pcg.architecture import Facade, Opening, Profile
@@ -218,7 +218,7 @@ def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
         k=a[2]-gx*a[0]-gy*a[1]
         key=tuple(round(x,6) for x in (gx,gy,k))
         groups.setdefault(key,[]).append((face,Polygon([a[:2],b[:2],c[:2]])))
-    # Fit the largest compatible roof plane. A 0.72 x 0.64 m aperture
+    # Fit the largest compatible roof plane. A 0.96 x 0.64 m aperture
     # requires at least 0.91 m visible vertical front and a safe roof margin.
     choice=None
     for (gx,gy,k),rows in sorted(groups.items(),key=lambda x:-sum(p.area for _,p in x[1])):
@@ -230,25 +230,29 @@ def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
         us=[project(p,(tx,ty)) for p in verts];vs=[project(p,(nx,ny)) for p in verts]
         def xy(u,v):return (u*tx+v*nx,u*ty+v*ny)
         def height(p):return gx*p[0]+gy*p[1]+k
-        for width in (1.60,1.35):
-            for depth in (2.35,2.0,1.75):
+        # A cross-gable intersects the host roof along two real valleys.
+        # Its eaves and ridge are horizontal in this local upslope frame.
+        for width in (1.95,1.65):
+            for side_height,rise in ((1.02,.43),(.92,.36)):
+                side_depth=side_height/g;ridge_depth=(side_height+rise)/g
                 for v0 in (min(vs)+.42,min(vs)+.65,min(vs)+.90):
                     for shift in (0.,-.85,.85,-1.7,1.7):
                         u=(min(us)+max(us))*.5+shift
-                        corners=[xy(u-width*.5,v0),xy(u+width*.5,v0),xy(u+width*.5,v0+depth),xy(u-width*.5,v0+depth)]
+                        corners=[xy(u-width*.5,v0),xy(u+width*.5,v0),
+                                 xy(u+width*.5,v0+side_depth),xy(u,v0+ridge_depth),
+                                 xy(u-width*.5,v0+side_depth)]
                         patch=Polygon(corners)
                         if not region.covers(patch):continue
-                        low=height(corners[0]);back=height(corners[2])
-                        front_top=back-.09*depth
-                        if front_top-low<.94 or back>top-.04 or low<eave+.08:continue
-                        choice=(rows,corners,patch,height,low,back,front_top,width,depth)
+                        low=height(corners[0]);peak=height(corners[3]);side=low+side_height
+                        if peak>top-.04 or low<eave+.08:continue
+                        choice=(rows,corners,patch,height,low,side,peak,width,side_depth)
                         break
                     if choice:break
                 if choice:break
             if choice:break
         if choice:break
     if choice is None:return shell,layout,profiles,None
-    rows,corners,patch,height,low,back,front_top,width,depth=choice
+    rows,corners,patch,height,low,side,peak,width,depth=choice
     ids={tuple(round(v,9) for v in p):i for i,p in enumerate(shell.vertices)}
     vertices=list(shell.vertices);surfaces=[]
     def vertex(p):
@@ -270,12 +274,17 @@ def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
             if not tri.exterior.is_ccw:coords.reverse()
             add(face.id+":cut:"+str(len(surfaces)),"roof",[(x,y,height((x,y))) for x,y in coords])
     pref=f.building_id+":dormer"
-    a,b,c,d=corners
-    A=(*a,low);B=(*b,low);C=(*c,back);D=(*d,back)
-    E=(*a,front_top);F=(*b,front_top)
-    add(pref+":roof:0","roof",[E,F,C])
-    add(pref+":roof:1","roof",[E,C,D])
-    add(pref+":wall:0:0","wall",[A,B,F,E])
+    a,b,c,p,d=corners
+    A=(*a,low);B=(*b,low);C=(*c,side);D=(*d,side)
+    E=(*a,side);F=(*b,side)
+    G=((a[0]+b[0])*.5,(a[1]+b[1])*.5,peak);P=(*p,peak)
+    # Two planar roof slopes, not a shallow cap. The roof patch exactly
+    # replaces the five-sided projection of the main slope.
+    add(pref+":roof:0","roof",[E,G,P])
+    add(pref+":roof:1","roof",[E,P,D])
+    add(pref+":roof:2","roof",[G,F,C])
+    add(pref+":roof:3","roof",[G,C,P])
+    add(pref+":wall:0:0","wall",[A,B,F,G,E])
     add(pref+":wall:0:1","wall",[B,C,F])
     add(pref+":wall:0:2","wall",[D,A,E])
     levels=layout.floor_levels
@@ -286,10 +295,10 @@ def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
     for i,(p,q) in enumerate(((a,b),(b,c),(d,a))):
         length=math.dist(p,q);normal=((q[1]-p[1])/length,-(q[0]-p[0])/length)
         fid=pref+":facade:0:"+str(i)
-        ops=(Opening(fid+":window","window",floor,(width-.72)*.5,low+.14,.72,.64,.12),) if i==0 else ()
+        ops=(Opening(fid+":window","window",floor,(width-.96)*.5,low+.14,.96,.64,.12),) if i==0 else ()
         faces.append(Facade(fid,p,q,length,normal,False,False,ops))
-        new_profiles[fid]=Profile("dormer",.72,.64,.14,max(length+.2,1.1),.18,1.,2.,.12)
-    return replace(shell,vertices=tuple(vertices),surfaces=tuple(surfaces)),replace(layout,facades=layout.facades+tuple(faces),floor_levels=levels),new_profiles,dict(source="inferred_roof_space",front=faces[0].id,window=faces[0].openings[0].id,area_m2=patch.area,front_height_m=front_top-low,roof_top_m=back,corners=corners)
+        new_profiles[fid]=Profile("dormer",.96,.64,.14,max(length+.2,1.1),.18,1.,2.,.12)
+    return replace(shell,vertices=tuple(vertices),surfaces=tuple(surfaces)),replace(layout,facades=layout.facades+tuple(faces),floor_levels=levels),new_profiles,dict(source="inferred_roof_space",front=faces[0].id,window=faces[0].openings[0].id,area_m2=patch.area,style="cross_gable",front_height_m=side-low,roof_top_m=peak,corners=corners)
 
 # Authored appearance priors, not satellite measurements. The existing RGB
 # LUT is shared. Keep provenance explicit and respect observed OSM colour.
