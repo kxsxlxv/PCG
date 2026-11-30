@@ -32,9 +32,24 @@ class HouseMassingTests(unittest.TestCase):
     def test_observed_roof_color_precedence_and_stability(self):
         spec=dict(building_id="fixture",seed=3701,roof="gable",geo={"observations_osm":{"roof:colour":"#457891"}})
         self.assertEqual(appearance(spec)["source"],"OSM")
+        self.assertEqual(appearance(spec)["srgb"],[69/255,120/255,145/255])
         spec["geo"]["observations_osm"]={}
         self.assertEqual(appearance(spec),appearance(spec))
         self.assertEqual(appearance(spec)["source"],"regional_design_prior")
+
+    def test_inferred_blue_and_green_roof_pigments_are_not_near_black(self):
+        spec=dict(building_id="fixture",seed=0,roof="gable",geo={"observations_osm":{}})
+        found=set()
+        for seed in range(256):
+            spec["seed"]=seed
+            result=appearance(spec)
+            if result["palette"] not in {"blue","green"}:continue
+            found.add(result["palette"])
+            rgb=result["srgb"]
+            self.assertGreater(min(rgb),.40)
+            self.assertGreater(sum(rgb)/3,.45)
+            self.assertEqual(result["source"],"regional_design_prior")
+        self.assertEqual(found,{"blue","green"})
 
     def test_dormer_replaces_roof_patch_and_preserves_projection(self):
         f=Footprint("fixture",[(0,0),(12,0),(12,8),(0,8)])
