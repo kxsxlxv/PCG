@@ -78,6 +78,16 @@ class OfficePlan(unittest.TestCase):
         p=compile_plan(spec)
         self.assertTrue(any(m["kind"]=="canopy" for m in p["modules"]))
         self.assertTrue(any(m["kind"]=="canopy" for m in p["lite_modules"]))
+    def test_opaque_contract_and_macro_axes(self):
+        spec=self.spec("office_stone_grid",observed=False)
+        spec["footprint"]["exterior"]=[(0,0),(44,0),(44,22),(0,22)]
+        spec["party_edges"]=[(0,0)]
+        p=compile_plan(spec)
+        q=compile_plan(spec)
+        self.assertEqual(p["office_opaque_material_digest"],q["office_opaque_material_digest"])
+        self.assertTrue(any(m["kind"]=="piers" and m["d1"]>=.55 for m in p["modules"]))
+        self.assertTrue(any(m["kind"]=="piers" and m["d1"]>=.55 for m in p["lite_modules"]))
+        self.assertEqual(p["facades"],p["far_facades"])
     def test_short_footprint_with_hole(self):
         spec=self.spec()
         spec["footprint"]["holes"]=[[(6,6),(6,9),(9,9),(9,6)]]

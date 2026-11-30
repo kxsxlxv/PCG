@@ -17,6 +17,8 @@ from pcg import massing
 from pcg.footprint import Footprint
 from pcg.archetypes import stable
 from pcg.archetype_lanes.offices import grammar as g
+from pcg.archetype_lanes.offices.opaque_intent import build_intent
+from pcg.material_grammar import digest as material_digest
 from stage35 import adler_cases
 from stage35.adler_plan import export_adler
 from stage35.plan_export import skeleton_roof_shell
@@ -108,7 +110,8 @@ def compile_plan(spec):
     a=g.BY_ID[spec["archetype"]]
     # Appearance metadata remains an offline research sidecar, not native ABI.
     layout,_,_=g.plan(f,a,spec["floors"],spec["eave_m"],spec.get("party_edges",()),spec["seed"])
-    plan.update(planned_triangles=counts,
+    opaque=build_intent(spec,layout)
+    plan.update(office_opaque_material_intent=opaque,office_opaque_material_digest=material_digest(opaque),planned_triangles=counts,
                 office_appearance_intent=g.appearance_intent(f,a,spec["seed"],spec["geo"].get("construction_year")),
                 office_night_intent=g.night_intent(f,layout,spec["seed"]),
                 highest_inferred_detail_z=max([spec["top_m"],*[m["Z"] for m in plan["modules"]]]))
@@ -150,11 +153,14 @@ def run(extract,out,seed,limit,expected_sha):
         except (ValueError,TypeError,GEOSException) as exc:
             exclusions.append(dict(id=bid,reason=str(exc)));continue
         groups[spec["archetype"]].append(spec)
+    # Retain ALL resolved real GIS cases for independent occupied-shell CPU audit.
+    audit_specs=sorted((s for rows in groups.values() for s in rows),key=lambda s:s["building_id"])
     # Favor varied footprints and observed tags without forcing archetypes.
     for key,rows in groups.items():
         rows.sort(key=lambda s:(not s["observed_height"],s["geo"]["floor_source"]!="OSM",
                                 stable(s["building_id"],seed,"office-fixture")))
     out.mkdir(parents=True)
+    write_json(out/"all-resolved-cases.json",audit_specs)
     accepted=[];cases=[];attempted=Counter()
     while len(accepted)<limit and any(groups.values()):
         for subtype in sorted(groups):

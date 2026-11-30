@@ -132,6 +132,12 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
         # ventilation apertures; never invent balconies or openings on party walls.
         if a.id in {"glass_grid","modern_ribbon"} and floors>=14 and floor==floors//2:
             return "window" if bay%4==0 else "blank"
+        # Large elevations need solid service/structural axes. These are
+        # actual suppressed bays, not painted windows.
+        if r==0 and count>=8 and a.id in {"office_stone_grid","glass_grid","office_glass_pavilion"}:
+            stride=7 if a.id=="office_stone_grid" else 9
+            if (bay+1)%stride==0 and 0<bay<count-1:
+                return "blank"
         if r>0 and floor==0 and count>=3 and bay%3==0:
             return "blank"
         return "window"
@@ -209,10 +215,12 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             # If no safe canopy fits the known apertures/height, omit it.
 
         highest=max((o.z+o.height for o in fc.openings),default=0.)
-        cap=.54 if a.finish in {"masonry","stone"} else .36
+        cap=.62 if a.finish in {"masonry","stone"} else .44
         crown_z=max(eave-cap,highest+.045)
         add("crown",.08,fc.length-.08,crown_z,eave-.015,.28 if a.finish in {"masonry","stone"} else .20)
-        if "piers" in a.modules:
+        if "piers" in a.modules or a.id in {"glass_grid","office_glass_pavilion"}:
+            # Solid service cores / structural axes are deep macro relief;
+            # ordinary curtain wall gaps do not get fake concrete mullions.
             # Find intervals clear of ALL openings, including ground-floor
             # windows and entrance. Full-height structural rhythm rather
             # than hanging strips beside a single upper-floor window.
@@ -226,6 +234,8 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             # Keep at most ten distributed pier positions per facade.
             # Sample by index including both end bays rather than filling
             # one end of a long elevation when budget is exhausted.
+            if a.finish=="metal":
+                gaps=[(lo,hi) for lo,hi in gaps if hi-lo>=.9]
             count=min(10,len(gaps))
             indices=([0] if count==1 else
                      [round(i*(len(gaps)-1)/(count-1)) for i in range(count)] if count else [])
@@ -233,13 +243,18 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             major_indices=({indices[len(indices)//2]} if major_count==1 else
                            {indices[round(i*(count-1)/(major_count-1))] for i in range(major_count)}
                            if major_count else set())
+            # Keep intentionally solid wide axes in the signature.
+            wide=[j for j,(lo,hi) in enumerate(gaps) if hi-lo>=1.15]
+            indices=sorted(set(wide[:4]+indices))[:14]
+            major_indices.update(wide[:4])
             for j in indices:
                 lo,hi=gaps[j]
                 major=j in major_indices
-                width=min(hi-lo-.015,.48 if major else .25)
+                macro=hi-lo>=1.15 and a.id in {"office_stone_grid","glass_grid","office_glass_pavilion"}
+                width=min(hi-lo-.015,1.35 if macro else .48 if major else .25)
                 center=(lo+hi)*.5
                 add("piers",center-width*.5,center+width*.5,.035,crown_z-.035,
-                    .34 if major else .19,secondary=not major)
+                    .58 if macro else .34 if major else .19,secondary=not major)
         def band(z,Z,depth,runs=None):
             # Piers and portal are primary structural elements. Fit bands
             # around them rather than allowing a band to suppress all piers.
@@ -266,6 +281,9 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             base_top=min(.36,min((o.z for o in fc.openings if o.role=="window"),default=.36)-.04)
             runs=[(.08,fc.length-.08)] if door is None else [(.08,door.u-.045),(door.u+door.width+.045,fc.length-.08)]
             band(.035,base_top,.16,runs)
+        # First-floor datum on existing opaque spandrel only.
+        if a.id in {"glass_grid","office_glass_pavilion","office_stone_grid"} and floors>=2:
+            band(pitch-.14,pitch+.035,.30 if a.finish=="metal" else .25)
         if "belt" in a.modules or a.id=="civic_block":
             stride=max(1,math.ceil(floors/16))
             for i in range(stride,floors,stride):
@@ -318,13 +336,20 @@ def roof_modules(footprint,archetype,seed,roof,eave,observed_height):
     area=poly.area
     w=min(8.,max(2.6,math.sqrt(area)*.22))
     d=min(5.,max(2.,w*.64))
-    h=1.65 if archetype.id in {"glass_grid","office_stone_grid"} else 1.2
+    h=2.15 if archetype.id in {"glass_grid","office_stone_grid"} else 1.35
+    variant=stable(footprint.building_id,seed,"roof-service")%3
+    if variant==1:w=min(w*1.25,9.);d=max(2.,d*.80)
+    if variant==2:d=min(5.5,d*1.20);w=max(2.6,w*.83)
     candidates=[("core",0.,0.,w,d,h,False)]
     # A coherent service cluster: a lower attached-looking access volume
     # and a row of larger HVAC housings, not tiny random boxes.
-    candidates.append(("core",w*.5+1.05,0.,1.7,min(d,2.4),h*.66,False))
+    candidates.append(("core",w*.5+1.25,0.,2.05,min(d,2.6),h*.67,False))
+    # Plant screen, not an invented occupied storey.
+    if area>=450:
+        candidates.append(("core",0.,-d*.5-1.10,min(7.5,w+1.0),.24,h*.78,False))
     for i in range(min(5,max(2,int(area//220)))):
-        candidates.append(("equipment",(i-2)*2.25,d*.5+1.45,1.65,1.15,.85,True))
+        candidates.append(("equipment",(i-2)*2.35,d*.5+1.55,
+                           1.85 if i%2==0 else 1.45,1.20,.95 if i%2==0 else .70,True))
     out=[]
     placed=[]
     # Complete roof-edge band for unobserved flat-roof heights only.
