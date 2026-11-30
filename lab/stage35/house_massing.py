@@ -36,6 +36,43 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
     u=Footprint(f.building_id+":upper",list(upper.exterior.coords)[:-1])
     pitch=eave/floors;lower_count=floors-1;z=pitch*lower_count
     low,front,lo_profiles=adler.plan(f,archetype,lower_count,z,party,seed)
+    # Retain the full GIS footprint as a continuous foundation/podium. On
+    # eligible modern villas recess a non-public ground wall beneath the
+    # occupied upper volume, rather than merely extending its roof eaves.
+    # This is an inferred design, not an observed ground-floor wall trace.
+    podium=low
+    lower=f
+    recess=None
+    if archetype.id=="cantilever_villa" and not party:
+        candidates=[]
+        for i,(p,q) in enumerate(zip(f.exterior,f.exterior[1:]+f.exterior[:1])):
+            if (0,i)==front:continue
+            length=math.dist(p,q)
+            if length<3.6:continue
+            tx,ty=(q[0]-p[0])/length,(q[1]-p[1])/length
+            nx,ny=-ty,tx
+            def pos(u,v):return (p[0]+u*tx+v*nx,p[1]+u*ty+v*ny)
+            for dep in (2.05,1.8,1.55):
+                half=Polygon([pos(-reach,dep),pos(reach,dep),pos(reach,reach),pos(-reach,reach)])
+                cut=poly.intersection(half)
+                if cut.geom_type!="Polygon" or cut.interiors or cut.area<poly.area*.68 or cut.minimum_clearance<.07:continue
+                over=upper.difference(cut)
+                if over.area<2.1 or over.area>upper.area*.25:continue
+                # Preserve the front entrance facade and a usable lower core.
+                if cut.boundary.intersection(LineString([a,b])).length<L*.72:continue
+                candidates.append((over.area,-dep,-i,cut,dep,over.area))
+        if candidates:
+            _,_,_,cut,dep,over_area=max(candidates,key=lambda row:row[:3])
+            lower=Footprint(f.building_id+":lower",list(cut.exterior.coords)[:-1])
+            lf=max(range(len(lower.exterior)),key=lambda i: (
+                (lower.exterior[(i+1)%len(lower.exterior)][0]-lower.exterior[i][0])*t[0]+
+                (lower.exterior[(i+1)%len(lower.exterior)][1]-lower.exterior[i][1])*t[1]))
+            low,front,lo_profiles=house_design.plan(lower,archetype,lower_count,z,(),seed,(0,lf))
+            low=replace(low,facades=tuple(replace(fc,openings=tuple(
+                replace(o,z=max(.23,o.z),height=min(o.height,z-max(.23,o.z)-.10)) if o.floor==0 and o.role=="door" else o
+                for o in fc.openings)) for fc in low.facades))
+            recess=dict(lower_ring=lower.exterior,lower_area_m2=cut.area,
+                occupied_cantilever_area_m2=over_area,recess_depth_m=dep,podium_height_m=.18)
     # Upper public facade faces the terrace; choose actual parallel normal.
     up_front=max(range(len(u.exterior)),key=lambda i: (
         (u.exterior[(i+1)%len(u.exterior)][0]-u.exterior[i][0])*t[0]+
@@ -60,7 +97,8 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         upper_faces.append(replace(face,openings=tuple(openings)))
     if not terrace_access:return None
     high=replace(high,facades=tuple(upper_faces),floor_levels=tuple(z+x for x in high.floor_levels))
-    layout=replace(low,facades=low.facades+high.facades,
+    podium_faces=tuple(replace(fc,openings=()) for fc in podium.facades) if recess else ()
+    layout=replace(low,facades=podium_faces+low.facades+high.facades,
                    floor_levels=tuple(pitch*i for i in range(floors+1)))
     vertices=[];ids={};surfaces=[]
     def vertex(pt):
@@ -72,7 +110,7 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
     def caps(p,h,role,prefix):
         for i,tri in enumerate(constrained_delaunay_triangles(p).geoms):
             xy=list(tri.exterior.coords)[:-1]
-            if tri.exterior.is_ccw!=(role=="roof"):xy.reverse()
+            if tri.exterior.is_ccw!=(role in {"roof","ground_pad"}):xy.reverse()
             add(prefix+":"+str(i),role,[(x,y,h) for x,y in xy])
     def walls(fp,z0,z1):
         for ri,ring in enumerate((fp.exterior,*fp.holes)):
@@ -80,17 +118,24 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
                 add(fp.building_id+f":wall:{ri}:{j}","wall",[(a[0],a[1],z0),(b[0],b[1],z0),(b[0],b[1],z1),(a[0],a[1],z1)])
     terrace=poly.difference(upper)
     caps(poly,0.,"base",f.building_id+":base")
-    walls(f,0.,z)
+    if recess:
+        walls(f,0.,.18)
+        walls(lower,.18,z)
+        caps(poly.difference(lower.polygon()),.18,"ground_pad",f.building_id+":ground_pad")
+        # A visible soffit beneath the projected storey and perimeter terrace.
+        # It is downward facing and is not included in the GIS roof union.
+        caps(poly.difference(lower.polygon()),z,"soffit",f.building_id+":soffit")
+    else:walls(f,0.,z)
     caps(terrace,z,"roof",f.building_id+":terrace")
     walls(u,z,eave)
     caps(upper,eave,"roof",u.building_id+":roof")
     shell=Shell(f.building_id,tuple(vertices),tuple(surfaces),())
     # Lower-storey porch and trim; remove earlier fake upper galleries.
-    modules=[m for m in adler.attachments(f,low,front,archetype,seed,"flat",z,True,obstacles)
+    modules=[m for m in adler.attachments(lower,low,front,archetype,seed,"flat",z,True,obstacles)
              if m["kind"] not in {"gallery","landing","parapet","stair_guard","stair"}]
     # Safety rail on the real roof perimeter. Geometry uses the common cutout
     # mask and never adds unique PBR maps. All edges share one assembly.
-    for face in low.facades:
+    for face in (podium.facades if recess else low.facades):
         if face.courtyard:continue
         modules.append(dict(id=face.id+":terrace_guard",kind="terrace_guard",facade=face.id,
             u=0.,U=face.length,z=z,Z=z+.98,d0=-.045,d1=0.,
@@ -104,7 +149,7 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         modules.extend(aprons)
     else:omitted=[]
     return shell,layout,front,{**lo_profiles,**hi_profiles},modules,omitted,dict(
-        source="inferred_setback_prior",upper_ring=u.exterior,upper_area_m2=upper.area,
+        source="inferred_cantilever_prior" if recess else "inferred_setback_prior",cantilever=recess,upper_ring=u.exterior,upper_area_m2=upper.area,
         ground_area_m2=poly.area,terrace_area_m2=terrace.area,terrace_z=z,
         terrace_access=terrace_access,lower_floors=lower_count)
 
