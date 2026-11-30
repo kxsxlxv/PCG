@@ -57,7 +57,7 @@ def classify(tags):
         return "office"
     return None
 
-def select(building_id, seed, floors, roof=None, *, year=None, override=None):
+def select(building_id, seed, floors, roof=None, *, year=None, override=None, region="generic"):
     if type(floors) is not int or not 1 <= floors <= 200:
         raise ValueError("invalid floors")
     candidates = [a for a in OFFICES if a.levels[0]<=floors<=a.levels[1]
@@ -71,11 +71,21 @@ def select(building_id, seed, floors, roof=None, *, year=None, override=None):
         return next((a for a in candidates if a.id==override),None)
     if not candidates:
         return None
-    ticket = stable(building_id,seed,"A04-office-v1") % sum(a.weight for a in candidates)
-    for a in candidates:
-        if ticket<a.weight:
+    # Regional priors change odds, never override observed constraints.
+    regional={
+        "baltic":{"masonry_office":1.5,"civic_block":1.3},
+        "central_europe":{"masonry_office":1.5,"office_stone_grid":1.25},
+        "nordic":{"modern_ribbon":1.3,"office_stone_grid":1.25},
+        "mediterranean":{"office_stone_grid":1.3,"office_glass_pavilion":1.2},
+        "caucasus":{"modern_ribbon":1.35,"glass_grid":1.15},
+    }.get(region,{})
+    weights=[max(1,round(a.weight*regional.get(a.id,1.)*
+                 (1.35 if floors>=16 and a.id=="glass_grid" else 1.))) for a in candidates]
+    ticket = stable(building_id,seed,"A04-office-v2") % sum(weights)
+    for a,weight in zip(candidates,weights):
+        if ticket<weight:
             return a
-        ticket-=a.weight
+        ticket-=weight
 
 def _profile(a,pitch):
     sill=min(a.sill,pitch*.26)
@@ -164,15 +174,26 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
         if fc.id==front_id and door:
             add("canopy",max(.08,door.u-.35),min(fc.length-.08,door.u+door.width+.35),
                 door.z+door.height+.06,min(pitch-.04,door.z+door.height+.24),1.05)
-        # Crown sits below the original eave; opaque upper band is not an extra floor.
-        add("crown",.08,fc.length-.08,eave-.075,eave-.015,.13)
+        # A crown is a readable architectural band, not a few centimetres of
+        # decorative trim. Respect the topmost opening and original eave.
+        highest=max((o.z+o.height for o in fc.openings),default=0.)
+        crown_z=max(eave-.48,highest+.04)
+        add("crown",.08,fc.length-.08,crown_z,eave-.015,.16)
         if "belt" in a.modules:
-            for i in range(1,floors):
-                add("belt",.08,fc.length-.08,i*pitch-.07,i*pitch+.065,.12,secondary=(i%3!=0))
+            stride=max(1,math.ceil(floors/16))
+            for i in range(stride,floors,stride):
+                add("belt",.08,fc.length-.08,i*pitch-.11,i*pitch+.06,.16,
+                    secondary=(i//stride%3!=0))
         if "piers" in a.modules:
             columns=sorted({round(o.u,6) for o in fc.openings if o.role=="window" and o.floor>0})
-            for u in columns[::2]:
-                add("piers",max(.05,u-.20),u-.045,pitch+.05,eave-.12,.18,secondary=True)
+            stride=max(1,math.ceil(len(columns)/16))
+            for j,u in enumerate(columns[::stride]):
+                width=.30 if a.id=="office_stone_grid" else .23
+                add("piers",max(.05,u-width-.045),u-.045,pitch+.05,crown_z-.035,.20,
+                    secondary=(j%2!=0))
+        if fc.id==front_id and door and a.id in {"office_stone_grid","office_glass_pavilion","civic_block"}:
+            for u,U in ((door.u-.28,door.u-.045),(door.u+door.width+.045,door.u+door.width+.28)):
+                add("frame",u,U,.04,min(door.z+door.height,pitch-.10),.25)
     return result
 
 def appearance_intent(footprint,archetype,seed,year=None):
@@ -183,3 +204,57 @@ def appearance_intent(footprint,archetype,seed,year=None):
     return dict(finish=a.finish,glass_palette=palette,opaque_spandrel=True,
                 macro_weathering="age_dependent" if year is not None else "unknown_age",
                 night_model="correlated_tenant_floor_zones",source="inferred_office_prior")
+
+def roof_modules(footprint,archetype,seed,roof,eave,observed_height):
+    """Inferred flat-roof service clusters; not allowed above observed height."""
+    if roof!="flat" or observed_height:
+        return []
+    poly=footprint.polygon()
+    inner=poly.buffer(-.45)
+    if inner.is_empty:
+        return []
+    a,b=max(zip(footprint.exterior,footprint.exterior[1:]+footprint.exterior[:1]),key=lambda row:math.dist(*row))
+    length=math.dist(a,b)
+    tx,ty=(b[0]-a[0])/length,(b[1]-a[1])/length
+    p=inner.representative_point()
+    area=poly.area
+    w=min(8.,max(2.6,math.sqrt(area)*.22))
+    d=min(5.,max(2.,w*.64))
+    h=1.65 if archetype.id in {"glass_grid","office_stone_grid"} else 1.2
+    candidates=[("core",0.,0.,w,d,h,False)]
+    for i in range(min(4,max(1,int(area//250)))):
+        candidates.append(("equipment",(i-1.5)*2.1,d*.5+1.3,1.35,.90,.70,True))
+    out=[]
+    placed=[]
+    for kind,u,v,w,d,h,secondary in candidates:
+        x=p.x+u*tx-v*ty;y=p.y+u*ty+v*tx
+        corners=[(x+tx*du-ty*dv,y+ty*du+tx*dv) for du,dv in
+                 ((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))]
+        q=Polygon(corners)
+        if not inner.covers(q) or any(q.distance(prev)<.20 for prev in placed):
+            continue
+        placed.append(q)
+        out.append(dict(id=f"{footprint.building_id}:office:roof:{kind}:{len(out)}",kind=kind,corners=corners,
+                        z=eave-.015,Z=eave+h,secondary=secondary,material="concrete"))
+    return out
+
+def night_intent(footprint,layout,seed):
+    """Deterministic tenant-zone occupancy intent, independent of LOD.
+
+    Not a claim of native emissive rendering. Group adjacent office bays and
+    correlate whole floors so illumination is not apartment-like random noise.
+    """
+    bid=footprint.building_id
+    out=[]
+    for f in layout.facades:
+        for o in f.openings:
+            if o.role!="window":continue
+            bay=int(o.id.rsplit(":",1)[1])
+            group_size=3+stable(bid,seed,f.id,o.floor,"tenant-width")%4
+            group=bay//group_size
+            floor_active=stable(bid,seed,o.floor,"tenant-floor")%100<48
+            zone_active=stable(bid,seed,f.id,o.floor,group,"tenant-zone")%100 < (86 if floor_active else 13)
+            light=zone_active and stable(bid,seed,o.id,"tenant-exception")%100>=8
+            kelvin=3500+500*(stable(bid,seed,f.id,o.floor,group,"tenant-cct")%4)
+            out.append(dict(opening=o.id,zone=f"{f.id}:{o.floor}:{group}",lit=light,kelvin=kelvin))
+    return out
