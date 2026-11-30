@@ -142,3 +142,25 @@ class HouseArchitectureTests(unittest.TestCase):
             self.assertGreaterEqual(len(windows),2)
             self.assertTrue(any(o.u+o.width<door.u for o in windows))
             self.assertTrue(any(o.u>door.u+door.width for o in windows))
+
+    def test_regional_vocabulary_is_stable_and_varies_same_archetype(self):
+        f=Footprint("regional",[(0,0),(14,0),(14,10),(0,10)])
+        a=adler.BY_ID["plastered_hip"]
+        layouts=set();styles=set();rhythms=set()
+        for seed in range(32):
+            identity=house_design.regional_identity(f.building_id,a,seed)
+            self.assertEqual(identity,house_design.regional_identity(f.building_id,a,seed))
+            styles.add(identity["style"]);rhythms.add(identity["rhythm"])
+            l,_,p=adler.plan(f,a,2,5.8,(),seed)
+            layouts.add(tuple((o.floor,round(o.width,3),round(o.height,3)) for fc in l.facades for o in fc.openings))
+            for fc in l.facades:
+                for o in fc.openings:
+                    self.assertGreaterEqual(o.u,0)
+                    self.assertLessEqual(o.u+o.width,fc.length+1e-6)
+                    self.assertLessEqual(o.z+o.height,l.floor_levels[o.floor+1]+1e-6)
+                for i,o in enumerate(fc.openings):
+                    for q in fc.openings[i+1:]:
+                        self.assertFalse(o.u<q.u+q.width-1e-6 and q.u<o.u+o.width-1e-6 and o.z<q.z+q.height-1e-6 and q.z<o.z+o.height-1e-6)
+        self.assertGreaterEqual(len(styles),4)
+        self.assertEqual(len(rhythms),4)
+        self.assertGreaterEqual(len(layouts),8)

@@ -120,6 +120,15 @@ def verify(folder,case,previous=None):
         assert abs(wing.area-step["wing"]["area_m2"])<1e-6
         assert Polygon(step["upper_ring"]).buffer(1e-6).covers(wing)
         assert polygon.buffer(1e-6).covers(wing)
+    annex=plan.get("annex_mass")
+    if annex:
+        upper=Polygon(annex["upper_ring"]);wing=Polygon(annex["wing_ring"])
+        assert wing.area>=10 and abs(wing.area-annex["area_m2"])<1e-5
+        assert unary_union([upper,wing]).symmetric_difference(polygon).area<1e-5
+        assert upper.intersection(wing).area<1e-5
+        actual=unary_union([Polygon([p[:2] for p in tri]) for part in shell if ":roof:annex:" in part["module"] for tri in part["triangles"]])
+        assert actual.symmetric_difference(wing).area/max(1.,wing.area)<1e-5
+        assert any(o["floor"]==1 for fc in faces if ":upper:facade:" in fc["id"] for o in fc["openings"])
     panoramic=[o for fc in faces for o in fc["openings"] if o["role"]=="window" and o["width"]>=2.4 and o["height"]>=2.2]
     hashes={tier:digest(folder/f"{tier}.pcgm") for tier in ("Near","Lite")}
     if previous and (previous/folder.name/"Near.pcgm").exists():
@@ -131,7 +140,7 @@ def verify(folder,case,previous=None):
                 surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
                 holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
                 concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
-                footprint_error=footprint_error,max_wall_error=max_wall_error,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
+                footprint_error=footprint_error,max_wall_error=max_wall_error,regional_identity=plan.get("regional_identity"),annex_mass=annex,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
 
 
 def main():

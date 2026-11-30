@@ -58,6 +58,8 @@ def export_native(builder, plan, output, tier):
         "roof_appearance":plan.get("roof_appearance"),
         "step_mass":plan.get("step_mass"),
         "house_composition":plan.get("house_composition"),
+        "regional_identity":plan.get("regional_identity"),
+        "annex_mass":plan.get("annex_mass"),
         "building_condition":{"construction_year":year} if year else None,
     }
     filename="semantic-input.json" if near else "semantic-input-Lite.json"

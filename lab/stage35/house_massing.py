@@ -185,6 +185,92 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         ground_area_m2=poly.area,terrace_area_m2=terrace.area,terrace_z=z,
         terrace_access=terrace_access,lower_floors=lower_count)
 
+def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
+    """An inhabited single-storey side wing and a higher hipped main volume.
+    The ground footprint is unchanged; the two roof projections partition it.
+    Only convex, detached two-storey houses with a feasible shallow roof fit.
+    No unobserved protrusions outside the supplied GIS outline.
+    """
+    from stage35.adler_plan import triangulate_roof,house_roof_trim
+    from shapely import constrained_delaunay_triangles
+    poly=f.polygon()
+    if archetype.id not in {"plastered_hip","deep_eave_house"} or floors!=2 or party or f.holes:
+        return None
+    if poly.area<58 or poly.convex_hull.area-poly.area>1e-6 or top-eave<1.25:return None
+    low,front,lo_profiles=adler.plan(f,archetype,1,eave/2,(),seed)
+    z=eave/2;rise=.32
+    reach=max(30.,poly.length*2)
+    candidates=[]
+    for i,(a,b) in enumerate(zip(f.exterior,f.exterior[1:]+f.exterior[:1])):
+        if (0,i)==front:continue
+        L=math.dist(a,b)
+        if L<5.0:continue
+        t=((b[0]-a[0])/L,(b[1]-a[1])/L);n=(-t[1],t[0])
+        def pos(u,d):return (a[0]+u*t[0]+d*n[0],a[1]+u*t[1]+d*n[1])
+        for dep in (2.5,2.1,1.7):
+            clip=Polygon([pos(-reach,dep),pos(reach,dep),pos(reach,reach),pos(-reach,reach)])
+            core=poly.intersection(clip).simplify(1e-8,preserve_topology=True)
+            if core.geom_type!="Polygon" or core.interiors or core.minimum_clearance<.10:continue
+            wing=poly.difference(core)
+            if wing.geom_type!="Polygon" or wing.area<10 or not .13<=wing.area/poly.area<=.34:continue
+            # A high side wall needs the same observed crest and a valid hip.
+            upper=Footprint(f.building_id+":upper",list(core.exterior.coords)[:-1])
+            try:mass=massing.build_massing(upper,z,"hip",top-eave)
+            except ValueError:continue
+            if mass.actual_roof!="hip":continue
+            def height(p):return z-rise*(1-min(1.,max(0.,((p[0]-a[0])*n[0]+(p[1]-a[1])*n[1])/dep)))
+            if any(o.z+o.height>min(height(fc.point(o.u,0)),height(fc.point(o.u+o.width,0)))-.06
+                   for fc in low.facades for o in fc.openings):continue
+            if any(wing.intersection(g).area>1e-6 for g in obstacles):continue
+            candidates.append((stable(f.building_id,seed,"annex",i,dep),upper,mass.shell,wing,a,n,dep))
+    if not candidates:return None
+    _,upper,us,wing,a,n,dep=min(candidates,key=lambda row:row[0])
+    def distance(p):return (p[0]-a[0])*n[0]+(p[1]-a[1])*n[1]
+    def height(p):return z-rise*(1-min(1.,max(0.,distance(p)/dep)))
+    high,_,hi_profiles=adler.plan(upper,archetype,1,z,(),seed)
+    high=replace(high,facades=tuple(replace(fc,openings=tuple(
+        replace(o,floor=1,z=o.z+z) for o in fc.openings if o.role=="window")) for fc in high.facades),
+        floor_levels=(z,eave))
+    layout=replace(low,facades=low.facades+high.facades,floor_levels=(0.,z,eave))
+    vertices=[];ids={};surfaces=[]
+    def vertex(p):
+        key=tuple(round(x,8) for x in p)
+        if key not in ids:ids[key]=len(vertices);vertices.append(tuple(p))
+        return ids[key]
+    def add(sid,role,pts):
+        surfaces.append(Surface(sid,role,tuple(vertex(p) for p in pts)))
+    base=massing.build_massing(f,z).shell
+    for face in base.surfaces:
+        if face.role=="base":
+            add(face.id,"base",[base.vertices[i] for i in face.vertices])
+    for fc in low.facades:
+        p,q=fc.start,fc.end
+        d0,d1=distance(p),distance(q)
+        cuts=[]
+        if (d0-dep)*(d1-dep)<-1e-10:
+            k=(dep-d0)/(d1-d0)
+            cuts=[tuple(x+k*(y-x) for x,y in zip(p,q))]
+        pts=[(*p,0.),(*q,0.),(*q,height(q)),*[(*v,z) for v in cuts],(*p,height(p))]
+        add(fc.id.replace(":facade:",":wall:"),"wall",pts)
+    us=triangulate_roof(us)
+    for face in us.surfaces:
+        if face.role!="base":
+            add(face.id,face.role,[(x,y,h+z) for x,y,h in (us.vertices[i] for i in face.vertices)])
+    for i,tri in enumerate(constrained_delaunay_triangles(wing).geoms):
+        xy=list(tri.exterior.coords)[:-1]
+        if not tri.exterior.is_ccw:xy.reverse()
+        add(f.building_id+":roof:annex:"+str(i),"roof",[(x,y,height((x,y))) for x,y in xy])
+    shell=Shell(f.building_id,tuple(vertices),tuple(surfaces),())
+    # Lower entrance, plinth and trim; upper eave follows actual main roof.
+    modules=adler.attachments(f,low,front,archetype,seed,"flat",z,True,obstacles)
+    shifted=replace(us,vertices=tuple((x,y,h+z) for x,y,h in us.vertices))
+    aprons,omitted=house_design.roof_aprons(upper,high,shifted,archetype,"hip",obstacles)
+    modules+=aprons+house_roof_trim(upper,shifted,aprons,"hip",top)
+    return shell,layout,front,{**lo_profiles,**hi_profiles},modules,omitted,dict(
+        source="inferred_occupied_single_storey_wing",upper_ring=upper.exterior,
+        wing_ring=list(wing.exterior.coords)[:-1],area_m2=wing.area,depth_m=dep,
+        roof_rise_m=rise,lower_top_m=z)
+
 def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
     """A full facade-connected transverse roof, not a dormer or extra box.
 
@@ -237,7 +323,7 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
             v,z=max(samples,key=lambda x:x[0]);g=(z-eave)/v
             for c in sorted(centers,key=lambda x:abs(x-L*.5)):
                 c=round(c,8)
-                for w in (5.0,4.2,3.6):
+                for w in ((4.2,5.0,3.6) if stable(f.building_id,spec["seed"],"gable-span")%2 else (5.0,4.2,3.6)):
                     lo=round(c-w/2,8);hi=round(c+w/2,8)
                     if lo<.65 or hi>L-.65:continue
                     peak=top-.09

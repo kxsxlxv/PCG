@@ -44,8 +44,25 @@ def garage_interval(face):
     width=min(3.10,b-a)
     return (a+(b-a-width)*.5,a+(b-a+width)*.5) if width>=2.15 else None
 
+# A coherent per-building vocabulary: window proportions, grouped room
+# apertures, finish palette and degree of renewal. Weights are design priors,
+# not measured Adler frequencies. Geometry remains constrained by GIS.
+def regional_identity(building_id, archetype, seed):
+    aid=archetype.id
+    if aid in MODERN:
+        pool=("modern_mineral","modern_mineral","modern_timber","modern_plaster")
+    elif aid=="brick_veranda":
+        pool=("warm_masonry","warm_masonry","warm_masonry","rendered_base")
+    else:
+        pool=("lime_render","lime_render","stone_base","warm_masonry","rendered_base","renewed_render")
+    style=pool[stable(building_id,seed,"regional-vocabulary")%len(pool)]
+    rhythm=("regular","paired_rooms","living_room_accent","compact_service")[stable(building_id,seed,"regional-rhythm")%4]
+    return dict(style=style,rhythm=rhythm,source="regional_design_prior")
+
 def plan(footprint,archetype,floors,eave,party,seed,front):
     pitch=eave/floors
+    identity=regional_identity(footprint.building_id.split(":upper")[0].split(":lower")[0],archetype,seed)
+    rhythm=identity["rhythm"]
     stairs=stair_edge(footprint,front,party,pitch) if archetype.id=="exterior_stair_house" else None
     def profile_for(key,length):
         w,h,sill,spacing,margin=FRONT[archetype.id]
@@ -53,6 +70,13 @@ def plan(footprint,archetype,floors,eave,party,seed,front):
         if not is_front and archetype.id not in MODERN:
             w*=.84 if archetype.id!="private_guesthouse" else .95
             h*=.93;spacing*=1.08
+        if archetype.id not in MODERN and archetype.id not in GALLERIES and archetype.id!="block_garage_house":
+            if rhythm=="paired_rooms":
+                w*=.88;spacing*=.90;h*=1.04
+            elif rhythm=="living_room_accent":
+                w*=1.12;spacing*=1.12;h*=1.10
+            elif rhythm=="compact_service" and not is_front:
+                w*=.91;spacing*=1.15
         # Broad modern glazing on the public face and full-height room
         # glazing on villa sides. Preserve bay pitch and structural piers.
         if archetype.id in MODERN:
@@ -107,6 +131,17 @@ def plan(footprint,archetype,floors,eave,party,seed,front):
                 # Bathroom/service window, aligned in the same vertical stack.
                 w=min(w,max(.48,w*.52));h=min(h,.72)
                 z=min((o.floor+1)*pitch-h-.10,o.floor*pitch+1.30)
+            elif key==front and archetype.id not in MODERN and archetype.id not in GALLERIES and archetype.id!="block_garage_house":
+                # Keep the canonical center (GPU bay ABI); group neighboring
+                # room stacks through aperture proportions, not arbitrary jitter.
+                bay=round(u0/profiles[key].spacing)
+                if rhythm=="paired_rooms" and bay%3==2:
+                    w*=.72;h*=.84;z+=.10
+                elif rhythm=="living_room_accent" and bay%3==0:
+                    w=min(w*1.17,profiles[key].spacing-.26,2*min(u0,fc.length-u0)-.14)
+                    old_top=z+h;z=max(o.floor*pitch+.43,z-.22);h=old_top-z
+                elif rhythm=="compact_service" and bay%3==1:
+                    w*=.80
             elif archetype.id in MODERN and o.floor>0 and ticket<48:
                 w=min(w*1.12,profiles[key].spacing-.22,2*min(u0,fc.length-u0)-.12)
             elif archetype.id in {"villa_loggia","private_guesthouse"} and o.floor==0 and ticket<50:

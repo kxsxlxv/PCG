@@ -416,13 +416,24 @@ def export_adler(spec, skeleton_roof_shell):
     step_mass=None
     dormer=None
     composition=None
+    annex=None
+    identity=None
+    if archetype.use=="house":
+        from pcg.house_design import regional_identity
+        identity=regional_identity(f.building_id,archetype,spec["seed"])
+        if actual=="hip" and not spec["geo"]["observations_osm"].get("building:part"):
+            from stage35.house_massing import annex_house
+            result=annex_house(f,archetype,floors,eave,top,party,spec["seed"],obstacles)
+            if result is not None:
+                shell,layout,front,overrides,artifacts,roof_edge_omitted,annex=result
+                algorithm="inferred_occupied_annex"
     if archetype.use=="house" and actual=="flat" and not spec["geo"]["observations_osm"].get("building:part"):
         from stage35.house_massing import stepped
         step=stepped(f,archetype,floors,eave,party,spec["seed"],obstacles)
         if step is not None:
             shell,layout,front,overrides,artifacts,roof_edge_omitted,step_mass=step
             algorithm="inferred_setback_shell"
-    if step_mass is None:
+    if step_mass is None and annex is None:
         artifacts = adler.attachments(f,layout,front,archetype,spec["seed"],actual,eave,
                                   spec["observed_height"],obstacles)
         roof_edge_omitted=[]
@@ -467,7 +478,7 @@ def export_adler(spec, skeleton_roof_shell):
             if not any(m["kind"]=="terrace_guard" for m in tier_modules):
                 raise ValueError("setback terrace lost mandatory perimeter guard")
     return {
-        **spec, "step_mass":step_mass,"dormer":dormer,"house_composition":composition,"roof_appearance":roof_appearance,"rule": archetype.id, "variant": 0, "roof_requested": roof,
+        **spec, "regional_identity":identity,"annex_mass":annex,"step_mass":step_mass,"dormer":dormer,"house_composition":composition,"roof_appearance":roof_appearance,"rule": archetype.id, "variant": 0, "roof_requested": roof,
         "roof_actual": actual, "roof_algorithm": algorithm, "fallback_reason": fallback,
         "shell": {"vertices": shell.vertices,
                   "surfaces": [{"id":s.id,"role":s.role,"verts":s.vertices} for s in shell.surfaces]},
