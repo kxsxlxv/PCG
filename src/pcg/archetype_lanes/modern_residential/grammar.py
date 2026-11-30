@@ -258,7 +258,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         # Reserve their volumes before placing piers and decks; the common
         # shell remains unchanged, so this is relief, not occupied massing.
         frame_bands=[]
-        frame_assembly=f"a01-00-frame-{facade_rank[fc.id]:03d}"
+        frame_assembly=f"a01-{'00' if fc.id==front_id else '16'}-frame-{facade_rank[fc.id]:03d}"
         if archetype.id=="stacked_frame" and fc.length>=6. and not fc.courtyard:
             for k in sorted({nf//3,2*nf//3}):
                 if 1<k<nf-1:
@@ -273,6 +273,11 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 if idx % (2 if archetype.id=="landmark_fins" else s.group):
                     continue
                 if signature_count >= signature_limit:
+                    break
+                # The primary frame must leave room for residential decks.
+                # Preserve at most three full-height piers on its face; use
+                # remaining signature members on secondary elevations.
+                if archetype.id=="stacked_frame" and fc.id==front_id and signature_count>=3:
                     break
                 a,b=max(.05,u-.32),u-.095
                 if any(min(b,o.u+o.width)>max(a,o.u) and o.floor>0 for o in windows):
@@ -309,6 +314,11 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 add(fc,"crown",.05,fc.length-.05,eave-.12,eave-.025,.12,
                     secondary=False,assembly="a01-10-crown")
     # Deck candidates follow only after structural/trim clearances are reserved.
+    # Reserve one long, contiguous principal balcony run for column-based
+    # profiles, after the indispensable signature and entry, ahead of trim.
+    # Estimate the exact shared allocator cost of earlier opaque boxes.
+    primary_cost=sum(12 for m in modules if m.get("assembly","").startswith(("a01-00","a01-01")))
+    column_chunk=max(1,min(nf-1,(600-shell_cost-primary_cost-36)//18))
     for fc in faces:
         if fc.party or fc.length < 2.1:
             continue
@@ -365,9 +375,19 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                     elif s.balcony in ("columns","corner","rare"):
                         # Complete vertical stacks where feasible, not randomly
                         # sampled pairs scattered up the facade.
-                        assembly = f"a01-20-stack-{facade_rank[fc.id]:03d}:{col:04d}:{(floor-1)//4:03d}"
+                        if fc.id==front_id and s.balcony=="columns":
+                            assembly=f"a01-02-column-{col:04d}:{(floor-1)//column_chunk:03d}"
+                        else:
+                            assembly = f"a01-20-stack-{facade_rank[fc.id]:03d}:{col:04d}:{(floor-1)//4:03d}"
                     else:
-                        assembly = f"a01-20-deck-{rank:06d}:{fc.id}:{col}:{band}"
+                        if archetype.id=="stacked_frame" and fc.id==front_id:
+                            # Keep front paired balcony groups before the other
+                            # frames, after the roof and primary facade relief.
+                            # Order from the central height band outwards.
+                            center_rank=abs(2*band-(nf-2)//2)
+                            assembly=f"a01-11-deck-{center_rank:03d}:{col:04d}:{band:03d}"
+                        else:
+                            assembly = f"a01-20-deck-{rank:06d}:{fc.id}:{col}:{band}"
                     add(fc, "gallery" if s.balcony=="ribbon" else "stagger",
                         u,U,levels[floor]+.01,levels[floor]+.17,s.depth,
                         "balcony_slab", .95, secondary=False, assembly=assembly,

@@ -98,6 +98,21 @@ class IntegrationTest(unittest.TestCase):
         self.assertTrue(all(m["Z"]+m.get("guard",0)<=36.+1e-8 for m in observed["modules"]))
         self.assertFalse(any(m["kind"] in ("parapet","core","equipment") for m in observed["modules"]))
 
+    def test_stacked_frame_preserves_principal_balcony_pairs(self):
+        spec=dict(fixture("stacked_frame"),archetype_lane="modern-residential",
+                  footprint=dict(exterior=[(0,0),(60,0),(60,24),(0,24)],holes=[]),
+                  party_edges=[],floors=18,eave_m=54.,top_m=54.,observed_height=False)
+        plan=export_adler(spec,unexpected)
+        front=next(f["id"] for f in plan["facades"] if any(o["role"]=="door" for o in f["openings"]))
+        for key in ("modules","lite_modules"):
+            modules=plan[key]
+            self.assertTrue(any(m["kind"]=="stack" and m["facade"]==front for m in modules))
+            groups={}
+            for m in modules:
+                if m.get("guard") and m["facade"]==front:
+                    groups.setdefault(m["assembly"],[]).append(m)
+            self.assertTrue(any(len(v)>=2 for v in groups.values()),key)
+
     def test_reject_invalid_routes(self):
         base=dict(fixture("industrial_grid"),archetype_lane="modern-residential")
         for spec in (dict(base,geo=dict(construction_year=1980)),
