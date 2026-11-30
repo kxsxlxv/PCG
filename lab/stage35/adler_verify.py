@@ -129,6 +129,19 @@ def verify(folder,case,previous=None):
         actual=unary_union([Polygon([p[:2] for p in tri]) for part in shell if ":roof:annex:" in part["module"] for tri in part["triangles"]])
         assert actual.symmetric_difference(wing).area/max(1.,wing.area)<1e-5
         assert any(o["floor"]==1 for fc in faces if ":upper:facade:" in fc["id"] for o in fc["openings"])
+        glazed=annex.get("glazed_veranda")
+        if glazed:
+            fc=facades[glazed["facade"]]
+            windows=[o for o in fc["openings"] if o["id"] in glazed["openings"]]
+            assert len(windows)>=2 and len(windows)==len(glazed["openings"])
+            assert abs(sum(o["width"]*o["height"] for o in windows)-glazed["aperture_area_m2"])<1e-6
+            assert all(o["floor"]==0 and o["z"]+o["height"]<=annex["lower_top_m"]-annex["roof_rise_m"]-.10 and o["width"]>=1.20 for o in windows)
+            sid=fc["id"].replace(":facade:",":wall:")
+            a,b=fc["start"],fc["end"];tx,ty=(b[0]-a[0])/fc["length"],(b[1]-a[1])/fc["length"]
+            actual=unary_union([Polygon([((p[0]-a[0])*tx+(p[1]-a[1])*ty,p[2]) for p in tri]) for tri in actual_walls[sid]["triangles"]])
+            for o in windows:
+                rect=Polygon([(o["u"],o["z"]),(o["u"]+o["width"],o["z"]),(o["u"]+o["width"],o["z"]+o["height"]),(o["u"],o["z"]+o["height"])])
+                assert actual.buffer(1e-5).covers(rect)
     panoramic=[o for fc in faces for o in fc["openings"] if o["role"]=="window" and o["width"]>=2.4 and o["height"]>=2.2]
     hashes={tier:digest(folder/f"{tier}.pcgm") for tier in ("Near","Lite")}
     if previous and (previous/folder.name/"Near.pcgm").exists():

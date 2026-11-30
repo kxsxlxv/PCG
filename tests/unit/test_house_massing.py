@@ -107,3 +107,18 @@ class HouseMassingTests(unittest.TestCase):
         self.assertEqual(sum(x["kind"]=="downpipe" for x in modules),sum(x["kind"]=="gutter_connector" for x in modules))
         self.assertTrue(any(o.floor==1 for fc in layout.facades for o in fc.openings))
         self.assertIsNone(annex_house(f,a,2,5.8,8.1,((0,0),),3701,[]))
+
+    def test_existing_annex_glazing_conversion_keeps_footprint(self):
+        from stage35.house_massing import annex_house
+        f=Footprint("veranda-fixture",[(0,0),(14,0),(14,10),(0,10)])
+        a=adler.BY_ID["plastered_hip"]
+        result=annex_house(f,a,2,5.8,8.1,(),3701,[],{"phase":"partial_renewal"})
+        self.assertIsNotNone(result)
+        shell,layout,_,_,_,_,m=result
+        g=m["glazed_veranda"]
+        self.assertIsNotNone(g)
+        windows=[o for fc in layout.facades if fc.id==g["facade"] for o in fc.openings if o.id in g["openings"]]
+        self.assertGreaterEqual(len(windows),2)
+        self.assertTrue(all(o.z+o.height<=m["lower_top_m"]-m["roof_rise_m"]-.10 for o in windows))
+        base=[Polygon([shell.vertices[i][:2] for i in s.vertices]) for s in shell.surfaces if s.role=="base"]
+        self.assertAlmostEqual(unary_union(base).symmetric_difference(f.polygon()).area,0.,places=5)

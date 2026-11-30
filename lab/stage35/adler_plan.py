@@ -428,7 +428,7 @@ def export_adler(spec, skeleton_roof_shell):
         compatible_cover=not spec["geo"]["observations_osm"].get("roof:material") or (observed_cover and observed_cover.get("cover") in {"profiled_metal","standing_seam","fiber_cement"})
         if actual=="hip" and compatible_cover and not spec["geo"]["observations_osm"].get("building:part"):
             from stage35.house_massing import annex_house
-            result=annex_house(f,archetype,floors,eave,top,party,spec["seed"],obstacles)
+            result=annex_house(f,archetype,floors,eave,top,party,spec["seed"],obstacles,history)
             if result is not None:
                 shell,layout,front,overrides,artifacts,roof_edge_omitted,annex=result
                 algorithm="inferred_occupied_annex"

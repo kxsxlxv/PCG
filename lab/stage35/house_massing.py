@@ -185,7 +185,7 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         ground_area_m2=poly.area,terrace_area_m2=terrace.area,terrace_z=z,
         terrace_access=terrace_access,lower_floors=lower_count)
 
-def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
+def annex_house(f,archetype,floors,eave,top,party,seed,obstacles,history=None):
     """An inhabited single-storey side wing and a higher hipped main volume.
     The ground footprint is unchanged; the two roof projections partition it.
     Only convex, detached two-storey houses with a feasible shallow roof fit.
@@ -228,6 +228,34 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
     _,upper,us,wing,a,n,dep=min(candidates,key=lambda row:row[0])
     def distance(p):return (p[0]-a[0])*n[0]+(p[1]-a[1])*n[1]
     def height(p):return z-rise*(1-min(1.,max(0.,distance(p)/dep)))
+    # Conversion within the existing occupied wing, with real semantic
+    # apertures. Preserve the canonical bay centers and masonry piers.
+    glazed=None
+    if history and history["phase"] in {"partial_renewal","facade_renewal"}:
+        faces=[]
+        for fc in low.facades:
+            if max(abs(distance(fc.start)),abs(distance(fc.end)))>1e-5:
+                faces.append(fc);continue
+            windows=[o for o in fc.openings if o.role=="window"]
+            if len(windows)<2:
+                faces.append(fc);continue
+            profile=lo_profiles[fc.id];revised=[]
+            for o in fc.openings:
+                if o.role!="window":revised.append(o);continue
+                center=o.u+o.width*.5
+                w=min(2.05,profile.spacing-.32,2*min(center,fc.length-center)-.40)
+                h=min(1.95,z-rise-.42-.14)
+                if w<1.20 or h<1.45 or any(q.role!="window" and center-w*.5<q.u+q.width+.12 and center+w*.5>q.u-.12 for q in fc.openings):
+                    revised.append(o);continue
+                revised.append(replace(o,u=center-w*.5,width=w,z=.42,height=h))
+            selected=[o for o,old in zip(revised,fc.openings) if o.role=="window" and (o.width>old.width+.05 or o.height>old.height+.10)]
+            if len(selected)<2:
+                faces.append(fc);continue
+            faces.append(replace(fc,openings=tuple(revised)))
+            glazed=dict(facade=fc.id,openings=[o.id for o in selected],
+                         aperture_area_m2=sum(o.width*o.height for o in selected),
+                         source="inferred_enclosed_veranda_conversion")
+        if glazed:low=replace(low,facades=tuple(faces))
     high,_,hi_profiles=adler.plan(upper,archetype,1,z,(),seed)
     high=replace(high,facades=tuple(replace(fc,openings=tuple(
         replace(o,floor=1,z=o.z+z) for o in fc.openings if o.role=="window")) for fc in high.facades),
@@ -314,7 +342,7 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
     return shell,layout,front,{**lo_profiles,**hi_profiles},modules,omitted,dict(
         source="inferred_occupied_single_storey_wing",upper_ring=upper.exterior,
         wing_ring=list(wing.exterior.coords)[:-1],area_m2=wing.area,depth_m=dep,
-        roof_rise_m=rise,lower_top_m=z,drain_count=sum(m["kind"]=="downpipe" for m in modules))
+        roof_rise_m=rise,lower_top_m=z,glazed_veranda=glazed,drain_count=sum(m["kind"]=="downpipe" for m in modules))
 
 def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
     """A full facade-connected transverse roof, not a dormer or extra box.
