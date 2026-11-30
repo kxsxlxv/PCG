@@ -421,7 +421,10 @@ def export_adler(spec, skeleton_roof_shell):
     if archetype.use=="house":
         from pcg.house_design import regional_identity
         identity=regional_identity(f.building_id,archetype,spec["seed"])
-        if actual=="hip" and not spec["geo"]["observations_osm"].get("building:part"):
+        from stage35.house_massing import appearance
+        observed_cover=appearance(spec)
+        compatible_cover=not spec["geo"]["observations_osm"].get("roof:material") or (observed_cover and observed_cover.get("cover") in {"profiled_metal","standing_seam","fiber_cement"})
+        if actual=="hip" and compatible_cover and not spec["geo"]["observations_osm"].get("building:part"):
             from stage35.house_massing import annex_house
             result=annex_house(f,archetype,floors,eave,top,party,spec["seed"],obstacles)
             if result is not None:
@@ -473,6 +476,10 @@ def export_adler(spec, skeleton_roof_shell):
 
     from stage35.house_massing import appearance
     roof_appearance=appearance(spec) if archetype.use=="house" else None
+    if annex and roof_appearance and roof_appearance["cover_source"]!="OSM":
+        slope=math.degrees(math.atan2(annex["roof_rise_m"],annex["depth_m"]))
+        if roof_appearance["cover"]=="clay_tile" or (roof_appearance["cover"]=="fiber_cement" and slope<10.):
+            roof_appearance=dict(roof_appearance,cover="profiled_metal",cover_source="inferred_low_slope_compatible_prior")
     if step_mass:
         for tier_modules in (artifacts,lite_modules):
             if not any(m["kind"]=="terrace_guard" for m in tier_modules):

@@ -96,11 +96,14 @@ class HouseMassingTests(unittest.TestCase):
         a=adler.BY_ID["plastered_hip"]
         result=annex_house(f,a,2,5.8,8.1,(),3701,[])
         self.assertIsNotNone(result)
-        shell,layout,_,_,_,_,m=result
+        shell,layout,_,_,modules,_,m=result
         roofs=[Polygon([shell.vertices[i][:2] for i in s.vertices]) for s in shell.surfaces if s.role=="roof"]
         self.assertAlmostEqual(unary_union(roofs).symmetric_difference(f.polygon()).area,0.,places=5)
         self.assertAlmostEqual(sum(q.area for q in roofs),f.polygon().area,places=5)
         self.assertAlmostEqual(max(v[2] for v in shell.vertices),8.1)
         self.assertGreaterEqual(m["area_m2"],10)
+        self.assertTrue(any(x["id"].endswith(":annex_eave") for x in modules))
+        self.assertGreaterEqual(m["drain_count"],1)
+        self.assertEqual(sum(x["kind"]=="downpipe" for x in modules),sum(x["kind"]=="gutter_connector" for x in modules))
         self.assertTrue(any(o.floor==1 for fc in layout.facades for o in fc.openings))
         self.assertIsNone(annex_house(f,a,2,5.8,8.1,((0,0),),3701,[]))

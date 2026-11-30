@@ -307,6 +307,7 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
             P=(p[0]+t[0]*.15,p[1]+t[1]*.15);Q=(q[0]-t[0]*.15,q[1]-t[1]*.15)
             corners=[P,Q,(Q[0]-n[0]*.12,Q[1]-n[1]*.12),(P[0]-n[0]*.12,P[1]-n[1]*.12)]
             if wing.buffer(1e-6).covers(Polygon(corners)):
+                if Polygon(corners).exterior.is_ccw:corners.reverse()
                 rim=[height(v)+.025 for v in corners]
                 modules.append(dict(id=f.building_id+":annex_abutment",kind="flashing",corners=corners,
                     rim=rim,z=min(rim)-.035,Z=min(rim),material="concrete",secondary=False))
