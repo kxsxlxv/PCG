@@ -59,7 +59,7 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
                 over=upper.difference(cut)
                 if over.area<2.1 or over.area>upper.area*.25:continue
                 # Preserve the front entrance facade and a usable lower core.
-                if cut.boundary.intersection(LineString([a,b])).length<L*.72:continue
+                if LineString([a,b]).intersection(cut.buffer(1e-6)).length<L*.72:continue
                 candidates.append((over.area,-dep,-i,cut,dep,over.area))
         if candidates:
             _,_,_,cut,dep,over_area=max(candidates,key=lambda row:row[:3])
