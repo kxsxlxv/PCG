@@ -283,6 +283,43 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
     return rows
 
 
+def connect_house_downpipes(footprint,layout,modules,aprons,obstacles):
+    """Retain a vertical pipe only when there is a real low horizontal
+    gutter above it. Bridge the overhang with an atomic short connector.
+    A gable verge is not a gutter; never hang a disconnected black strip.
+    """
+    faces={fc.id:fc for fc in layout.facades}
+    result=[m for m in modules if m["kind"]!="downpipe"]
+    poly=footprint.polygon()
+    for m in modules:
+        if m["kind"]!="downpipe":continue
+        fc=faces[m["facade"]];u=(m["u"]+m["U"])*.5
+        a=fc.start;t=((fc.end[0]-a[0])/fc.length,(fc.end[1]-a[1])/fc.length)
+        def local(p):
+            x,y=p[0]-a[0],p[1]-a[1]
+            return x*t[0]+y*t[1],x*fc.outward[0]+y*fc.outward[1]
+        for ap in aprons:
+            if ap["facade"]!=fc.id or abs(ap["rim"][2]-ap["rim"][3])>.04:continue
+            i,j=local(ap["corners"][0]),local(ap["corners"][1])
+            if not min(i[0],j[0])+.05<=u<=max(i[0],j[0])-.05:continue
+            c,d=local(ap["corners"][2]),local(ap["corners"][3])
+            if abs(c[0]-d[0])<.1:continue
+            k=(u-d[0])/(c[0]-d[0])
+            if not 0<=k<=1:continue
+            depth=d[1]+(c[1]-d[1])*k
+            height=ap["rim"][3]+(ap["rim"][2]-ap["rim"][3])*k
+            if depth<m["d1"]+.055 or height<m["z"]+.35:continue
+            u0,U=m["u"],m["U"]
+            q=Polygon([fc.point(x,0,-y)[:2] for x,y in ((u0,m["d0"]),(U,m["d0"]),(U,depth-.025),(u0,depth-.025))])
+            if q.intersection(poly).area>1e-6 or any(q.intersection(o).area>1e-6 for o in obstacles):continue
+            group=m["id"]+":drain"
+            result.append(dict(m,Z=height-.135,assembly=group))
+            result.append(dict(m,id=m["id"]+":connector",kind="gutter_connector",
+                               z=height-.19,Z=height-.095,d1=depth-.025,assembly=group))
+            break
+    return result
+
+
 def balcony_access(layout,modules):
     apertures={}
     for module in modules:
@@ -392,6 +429,7 @@ def export_adler(spec, skeleton_roof_shell):
             from pcg.house_design import roof_aprons
             from stage35.house_massing import attic_glazing, roof_dormer
             aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
+            artifacts = connect_house_downpipes(f,layout,artifacts,aprons,obstacles)
             artifacts += aprons
             artifacts += house_roof_trim(f,shell,aprons,actual,top)
             layout,attic_modules=attic_glazing(f,layout,shell,actual,eave,top,spec,overrides)
@@ -399,7 +437,11 @@ def export_adler(spec, skeleton_roof_shell):
             shell,layout,overrides,dormer=roof_dormer(f,layout,shell,actual,eave,top,spec,overrides)
         else:
             artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
-        artifacts += roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
+        accessories=roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
+        if dormer:
+            patch=Polygon(dormer["corners"])
+            accessories=[m for m in accessories if not patch.buffer(.20).intersects(Polygon(m["corners"]))]
+        artifacts += accessories
     budget = adler.NEAR_CAP[archetype.use]
     lite_budget = max(120,budget//3)
     artifacts,omitted = allocate_modules(artifacts,shell,budget)
