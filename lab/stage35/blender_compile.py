@@ -81,7 +81,7 @@ class Builder:
 
         def pt(u, z):
             return s + t * u + o * d + Vector((0, 0, z))
-        self._quad(pt(u0, z0), pt(u1, z0), pt(u1, z1), pt(u0, z1), material)
+        return self._quad(pt(u0, z0), pt(u1, z0), pt(u1, z1), pt(u0, z1), material)
 
     def facade_box(self, fc, u0, u1, z0, z1, d0, d1, material):
         """Box in the facade local basis: u along tangent, d along outward."""
@@ -232,11 +232,18 @@ def build_adler(plan, tier):
             b.roof_apron(module)
         elif kind=="stair_guard":
             b.stair_guard(facades[module["facade"]],module)
+        elif kind=="terrace_guard":
+            fc=facades[module["facade"]]
+            b.mark(module["id"],"cutout_balcony","detail","painted_rail")
+            face=b.facade_quad(fc,module["u"],module["U"],module["z"],module["Z"],module["d0"],"pcg_cutout_balcony")
+            # facade_quad emits one quad; override metric repeat UV.
+            uv=b.bm.loops.layers.uv.active
+            for loop,co in zip(face.loops,((0,0),(fc["length"],0),(fc["length"],1),(0,1))):loop[uv].uv=co
         elif "corners" in module:
             b.mark(module["id"],kind,"detail",family)
             b.roof_box(module)
         else:
-            if kind in {"sill","lintel","gate_jamb","gate_lintel","gate_seam","porch_post"}:family="painted_trim"
+            if kind in {"sill","lintel","gate_jamb","gate_lintel","gate_seam","porch_post","attic_frame","attic_mullion"}:family="painted_trim"
             b.mark(module["id"], "slab" if guard else kind, "detail", family)
             fc = facades[module["facade"]]
             u,end,z,top,d0,d1 = (module[key] for key in ("u","U","z","Z","d0","d1"))

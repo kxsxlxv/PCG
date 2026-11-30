@@ -52,10 +52,23 @@ def verify(folder,case,previous=None):
         assert all_z<=case["top_m"]+2e-5
     doors=[(fc,o) for fc in faces for o in fc["openings"] if o["role"]=="balcony_door"]
     placed={component["id"] for component in report["Near"]["components"]}
+    step=plan.get("step_mass")
     for fc,o in doors:
+        if step and o["id"] in step["terrace_access"]:
+            upper=Polygon(step["upper_ring"])
+            assert abs(o["z"]-step["terrace_z"]-.17)<.02
+            assert polygon.covers(upper) and upper.area<polygon.area*.83
+            assert any(m["kind"]=="terrace_guard" and m["id"] in placed for m in plan["modules"])
+            continue
         assert any(m["id"] in placed and m.get("guard") and m["facade"]==fc["id"]
                    and m["u"]<=o["u"] and m["U"]>=o["u"]+o["width"]
                    and abs(o["z"]-m["Z"])<.04 for m in plan["modules"]),(fc["id"],o["id"])
+    if step:
+        upper=Polygon(step["upper_ring"]); terrace=polygon.difference(upper)
+        for level,expected in ((step["terrace_z"],terrace),(case["top_m"],upper)):
+            actual=unary_union([Polygon([p[:2] for p in tri]) for part in shell if part["role"]=="roof" for tri in part["triangles"] if all(abs(p[2]-level)<2e-5 for p in tri)])
+            assert actual.symmetric_difference(expected).area/max(1.,polygon.area)<1e-5
+        assert step["terrace_access"] and all(any(o["id"]==key for _,o in doors) for key in step["terrace_access"])
     hashes={tier:digest(folder/f"{tier}.pcgm") for tier in ("Near","Lite")}
     if previous and (previous/folder.name/"Near.pcgm").exists():
         assert all(digest(previous/folder.name/f"{tier}.pcgm")==value for tier,value in hashes.items())
@@ -66,7 +79,7 @@ def verify(folder,case,previous=None):
                 surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
                 holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
                 concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
-                footprint_error=footprint_error,sha256=hashes)
+                footprint_error=footprint_error,step_mass=step,roof_appearance=plan.get("roof_appearance"),sha256=hashes)
 
 
 def main():

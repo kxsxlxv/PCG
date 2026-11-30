@@ -238,6 +238,7 @@ def allocate_modules(modules, shell, budget):
     def cost(module):
         kind = module["kind"]
         if kind=="stair_guard":return 4
+        if kind=="terrace_guard":return 2
         return 12*module.get("steps",1)+(6 if module.get("guard") else 0)+(4 if kind=="dormer" else 0)
 
     ordered = sorted(modules,key=lambda row:row["secondary"])
@@ -296,16 +297,26 @@ def export_adler(spec, skeleton_roof_shell):
         raise ValueError(f"Cannot reproduce observed roof {roof}: {fallback}")
     shell = triangulate_roof(shell)
     obstacles = [Polygon(row["exterior"],row.get("holes", ())) for row in spec.get("obstacles", ())]
-    artifacts = adler.attachments(f,layout,front,archetype,spec["seed"],actual,eave,
+    step_mass=None
+    if archetype.use=="house" and actual=="flat" and not spec["geo"]["observations_osm"].get("building:part"):
+        from stage35.house_massing import stepped
+        step=stepped(f,archetype,floors,eave,party,spec["seed"],obstacles)
+        if step is not None:
+            shell,layout,front,overrides,artifacts,roof_edge_omitted,step_mass=step
+            algorithm="inferred_setback_shell"
+    if step_mass is None:
+        artifacts = adler.attachments(f,layout,front,archetype,spec["seed"],actual,eave,
                                   spec["observed_height"],obstacles)
-    roof_edge_omitted=[]
-    if archetype.use=="house":
-        from pcg.house_design import roof_aprons
-        aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
-        artifacts += aprons
-    else:
-        artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
-    artifacts += roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
+        roof_edge_omitted=[]
+        if archetype.use=="house":
+            from pcg.house_design import roof_aprons
+            from stage35.house_massing import attic_glazing
+            aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
+            artifacts += aprons
+            artifacts += attic_glazing(f,layout,shell,actual,eave,top,spec)
+        else:
+            artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
+        artifacts += roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
     budget = adler.NEAR_CAP[archetype.use]
     lite_budget = max(120,budget//3)
     artifacts,omitted = allocate_modules(artifacts,shell,budget)
@@ -320,8 +331,14 @@ def export_adler(spec, skeleton_roof_shell):
         return [dict(asdict(facade),profile=asdict(overrides[facade.id])) if facade.id in overrides
                 else asdict(facade) for facade in facades]
 
+    from stage35.house_massing import appearance
+    roof_appearance=appearance(spec) if archetype.use=="house" else None
+    if step_mass:
+        for tier_modules in (artifacts,lite_modules):
+            if not any(m["kind"]=="terrace_guard" for m in tier_modules):
+                raise ValueError("setback terrace lost mandatory perimeter guard")
     return {
-        **spec, "rule": archetype.id, "variant": 0, "roof_requested": roof,
+        **spec, "step_mass":step_mass,"roof_appearance":roof_appearance,"rule": archetype.id, "variant": 0, "roof_requested": roof,
         "roof_actual": actual, "roof_algorithm": algorithm, "fallback_reason": fallback,
         "shell": {"vertices": shell.vertices,
                   "surfaces": [{"id":s.id,"role":s.role,"verts":s.vertices} for s in shell.surfaces]},

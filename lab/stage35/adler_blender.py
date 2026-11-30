@@ -55,6 +55,8 @@ def export_native(builder, plan, output, tier):
         "architecture":{"facades":plan["facades" if near else "lite_facades"],"profile":plan["profile"],
                         "floor_levels":plan["floor_levels"]},
         "parts":list(parts.values()),
+        "roof_appearance":plan.get("roof_appearance"),
+        "step_mass":plan.get("step_mass"),
         "building_condition":{"construction_year":year} if year else None,
     }
     filename="semantic-input.json" if near else "semantic-input-Lite.json"

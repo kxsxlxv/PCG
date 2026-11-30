@@ -1,0 +1,162 @@
+"""Footprint-preserving residential massing: inhabited setbacks and attic glazing.
+
+A step is a real change in occupied cross section, not a facade ornament.
+The GIS footprint is the ground shell, roof projections partition that footprint,
+and upper floor indices remain in the original global semantic coordinates.
+"""
+from dataclasses import replace
+import math
+from shapely import constrained_delaunay_triangles
+from shapely.geometry import Polygon, Point, LineString
+from pcg import adler, house_design, massing
+from pcg.footprint import Footprint
+from pcg.geometry import Shell, Surface
+from pcg.archetypes import stable
+
+def stepped(f, archetype, floors, eave, party, seed, obstacles):
+    if archetype.id not in {"terrace_house","cantilever_villa"} or floors<2:
+        return None
+    poly=f.polygon()
+    if poly.interiors:
+        return None
+    front=adler._front_edge(f,party,None)
+    if front is None:return None
+    a,b=f.exterior[front[1]],f.exterior[(front[1]+1)%len(f.exterior)]
+    L=math.dist(a,b);t=((b[0]-a[0])/L,(b[1]-a[1])/L);n=(-t[1],t[0])
+    def coord(u,d):return (a[0]+u*t[0]+d*n[0],a[1]+u*t[1]+d*n[1])
+    reach=max(30.,poly.length*2)
+    # A continuous usable perimeter with an enlarged public terrace. Keep
+    # the complete measured ground footprint, never expand the GIS shell.
+    upper=None
+    for inset,depth in ((.95,2.0),(.85,1.65),(.75,1.35)):
+        q=poly.buffer(-inset,join_style=2).intersection(Polygon([coord(-reach,depth),coord(reach,depth),coord(reach,reach),coord(-reach,reach)]))
+        if q.geom_type=="Polygon" and not q.interiors and q.is_valid and q.area>=max(24.,poly.area*.42) and q.area<=poly.area*.82 and q.minimum_clearance>.08:
+            upper=q;break
+    if upper is None:return None
+    u=Footprint(f.building_id+":upper",list(upper.exterior.coords)[:-1])
+    pitch=eave/floors;lower_count=floors-1;z=pitch*lower_count
+    low,front,lo_profiles=adler.plan(f,archetype,lower_count,z,party,seed)
+    # Upper public facade faces the terrace; choose actual parallel normal.
+    up_front=max(range(len(u.exterior)),key=lambda i: (
+        (u.exterior[(i+1)%len(u.exterior)][0]-u.exterior[i][0])*t[0]+
+        (u.exterior[(i+1)%len(u.exterior)][1]-u.exterior[i][1])*t[1]))
+    high,_,hi_profiles=house_design.plan(u,archetype,1,pitch,(),seed,(0,up_front))
+    upper_faces=[]
+    terrace_access=[]
+    for face in high.facades:
+        openings=[replace(o,floor=lower_count,z=o.z+z) for o in face.openings if o.role!="door"]
+        if face.id.endswith(":facade:0:"+str(up_front)) and openings:
+            k=min(range(len(openings)),key=lambda j:abs(openings[j].u+openings[j].width*.5-face.length*.5))
+            o=openings[k]
+            # Threshold and height stay inside the original top floor.
+            openings[k]=replace(o,role="balcony_door",z=z+.17,height=min(2.18,pitch-.25))
+            terrace_access.append(openings[k].id)
+        upper_faces.append(replace(face,openings=tuple(openings)))
+    if not terrace_access:return None
+    high=replace(high,facades=tuple(upper_faces),floor_levels=tuple(z+x for x in high.floor_levels))
+    layout=replace(low,facades=low.facades+high.facades,
+                   floor_levels=tuple(pitch*i for i in range(floors+1)))
+    vertices=[];ids={};surfaces=[]
+    def vertex(pt):
+        key=tuple(round(x,9) for x in pt)
+        if key not in ids:ids[key]=len(vertices);vertices.append(tuple(pt))
+        return ids[key]
+    def add(id,role,pts):
+        surfaces.append(Surface(id,role,tuple(vertex(pt) for pt in pts)))
+    def caps(p,h,role,prefix):
+        for i,tri in enumerate(constrained_delaunay_triangles(p).geoms):
+            xy=list(tri.exterior.coords)[:-1]
+            if tri.exterior.is_ccw!=(role=="roof"):xy.reverse()
+            add(prefix+":"+str(i),role,[(x,y,h) for x,y in xy])
+    def walls(fp,z0,z1):
+        for ri,ring in enumerate((fp.exterior,*fp.holes)):
+            for j,(a,b) in enumerate(zip(ring,ring[1:]+ring[:1])):
+                add(fp.building_id+f":wall:{ri}:{j}","wall",[(a[0],a[1],z0),(b[0],b[1],z0),(b[0],b[1],z1),(a[0],a[1],z1)])
+    terrace=poly.difference(upper)
+    caps(poly,0.,"base",f.building_id+":base")
+    walls(f,0.,z)
+    caps(terrace,z,"roof",f.building_id+":terrace")
+    walls(u,z,eave)
+    caps(upper,eave,"roof",u.building_id+":roof")
+    shell=Shell(f.building_id,tuple(vertices),tuple(surfaces),())
+    # Lower-storey porch and trim; remove earlier fake upper galleries.
+    modules=[m for m in adler.attachments(f,low,front,archetype,seed,"flat",z,True,obstacles)
+             if m["kind"] not in {"gallery","landing","parapet","stair_guard","stair"}]
+    # Safety rail on the real roof perimeter. Geometry uses the common cutout
+    # mask and never adds unique PBR maps. All edges share one assembly.
+    for face in low.facades:
+        if face.courtyard:continue
+        modules.append(dict(id=face.id+":terrace_guard",kind="terrace_guard",facade=face.id,
+            u=0.,U=face.length,z=z,Z=z+.98,d0=-.045,d1=0.,
+            material="pcg_cutout_balcony",secondary=False,assembly=f.building_id+":terrace_guard"))
+    if archetype.id=="cantilever_villa":
+        # The upper roof is genuinely projected above the recessed facade.
+        upper_shell=massing.build_massing(u,pitch,"flat").shell
+        upper_shell=replace(upper_shell,vertices=tuple((x,y,h+z) for x,y,h in upper_shell.vertices))
+        # Roof apron works only with local facade IDs; actual planes are global.
+        aprons,omitted=house_design.roof_aprons(u,high,upper_shell,archetype,"flat",obstacles)
+        modules.extend(aprons)
+    else:omitted=[]
+    return shell,layout,front,{**lo_profiles,**hi_profiles},modules,omitted,dict(
+        source="inferred_setback_prior",upper_ring=u.exterior,upper_area_m2=upper.area,
+        ground_area_m2=poly.area,terrace_area_m2=terrace.area,terrace_z=z,
+        terrace_access=terrace_access,lower_floors=lower_count)
+
+def attic_glazing(f,layout,shell,roof,eave,top,spec):
+    """Framed attic windows on actual gable-end wall, never exceed top.
+
+    An inferred roof volume under 1.65 m is not treated as an inhabited attic.
+    No extra observed storey or height is invented.
+    """
+    if roof not in {"gable","mansard"} or top-eave<1.65:return []
+    rows=[]
+    for face in layout.facades:
+        if face.party or face.courtyard or face.length<2.8:continue
+        sid=face.id.replace(":facade:",":wall:")
+        wall=next((s for s in shell.surfaces if s.id==sid),None)
+        if wall is None:continue
+        # Find a usable interval above the eave on the actual wall polygon.
+        pts=[shell.vertices[i] for i in wall.vertices]
+        tx=(face.end[0]-face.start[0])/face.length;ty=(face.end[1]-face.start[1])/face.length
+        uv=Polygon([((x-face.start[0])*tx+(y-face.start[1])*ty,z) for x,y,z in pts])
+        if not uv.is_valid:continue
+        for width in (1.25,1.0,.78):
+            c=face.length*.5;lo=eave+.24;hi=lo+min(1.25,top-eave-.48)
+            rect=Polygon([(c-width/2,lo),(c+width/2,lo),(c+width/2,hi),(c-width/2,hi)])
+            if not uv.buffer(-.045).covers(rect):continue
+            base=dict(facade=face.id,u=c-width/2,U=c+width/2,z=lo,Z=hi,
+                d0=.002,d1=.045,secondary=False,assembly=face.id+":attic")
+            rows.append(dict(base,id=face.id+":attic_frame",kind="attic_frame",material="concrete"))
+            rows.append(dict(base,id=face.id+":attic_glass",kind="attic_glass",material="glass_proxy",
+                u=base["u"]+.075,U=base["U"]-.075,z=lo+.075,Z=hi-.075,d0=.046,d1=.065))
+            rows.append(dict(base,id=face.id+":attic_mullion",kind="attic_mullion",material="concrete",
+                u=c-.025,U=c+.025,z=lo+.075,Z=hi-.075,d0=.066,d1=.083))
+            break
+    return rows
+
+# Authored appearance priors, not satellite measurements. The existing RGB
+# LUT is shared. Keep provenance explicit and respect observed OSM colour.
+PALETTE=(("terracotta",(166,72,48),35),("brick_red",(133,48,42),18),
+         ("green",(65,105,73),14),("gray",(115,123,128),13),
+         ("brown",(108,81,62),12),("blue",(53,86,129),8))
+NAMED={"red":(155,57,45),"green":(65,105,73),"blue":(53,86,129),
+       "grey":(115,123,128),"gray":(115,123,128),"brown":(108,81,62),
+       "black":(58,62,64),"white":(205,205,196),"silver":(152,158,161)}
+def appearance(spec):
+    tags=spec["geo"]["observations_osm"]
+    value=tags.get("roof:colour",tags.get("roof:color","")).lower().strip()
+    if value in NAMED:rgb=NAMED[value];name=value;source="OSM"
+    elif len(value)==7 and value.startswith("#"):
+        try:rgb=tuple(int(value[i:i+2],16) for i in (1,3,5))
+        except ValueError:return None
+        name=value;source="OSM"
+    elif value:return None # unsupported observation, not an invented substitute
+    elif spec["roof"]=="flat":return None
+    else:
+        ticket=stable(spec["building_id"],spec["seed"],"adler-roof-color")%100
+        for name,rgb,w in PALETTE:
+            if ticket<w:break
+            ticket-=w
+        source="regional_design_prior"
+    return dict(srgb=[x/255 for x in rgb],confidence=1. if source=="OSM" else .91,
+                source=source,palette=name)

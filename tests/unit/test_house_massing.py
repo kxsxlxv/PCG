@@ -1,0 +1,35 @@
+import unittest
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
+from pcg import adler
+from pcg.footprint import Footprint
+from stage35.house_massing import stepped,appearance,attic_glazing
+from stage35.adler_plan import profile_roof,triangulate_roof
+
+class HouseMassingTests(unittest.TestCase):
+    def test_real_setback_roof_partition_and_door(self):
+        for name in ("terrace_house","cantilever_villa"):
+            f=Footprint("fixture",[(0,0),(14,0),(14,8),(10,8),(10,11),(0,11)])
+            s,l,front,profiles,mods,omitted,m=stepped(f,adler.BY_ID[name],3,9.,(),3701,[])
+            roof=[Polygon([s.vertices[i][:2] for i in x.vertices]) for x in s.surfaces if x.role=="roof"]
+            union=unary_union(roof)
+            self.assertAlmostEqual(union.symmetric_difference(f.polygon()).area,0.,places=6)
+            self.assertAlmostEqual(sum(x.area for x in roof),union.area,places=6)
+            self.assertEqual(max(v[2] for v in s.vertices),9.)
+            self.assertLess(m["upper_area_m2"],m["ground_area_m2"]*.82)
+            self.assertTrue(any(o.id in m["terrace_access"] and o.floor==2 and o.role=="balcony_door" for fc in l.facades for o in fc.openings))
+            self.assertEqual(len([x for x in mods if x["kind"]=="terrace_guard"]),len(f.exterior))
+    def test_attic_requires_real_headroom(self):
+        f=Footprint("fixture",[(0,0),(12,0),(12,8),(0,8)])
+        a=adler.BY_ID["gable_cottage"]
+        l,_,_=adler.plan(f,a,1,2.85,(),3701)
+        s=triangulate_roof(profile_roof(f,2.85,2.6,"gable"))
+        rows=attic_glazing(f,l,s,"gable",2.85,5.45,{})
+        self.assertTrue(any(x["kind"]=="attic_glass" for x in rows))
+        self.assertFalse(attic_glazing(f,l,s,"mansard",2.2,3.,{}))
+    def test_observed_roof_color_precedence_and_stability(self):
+        spec=dict(building_id="fixture",seed=3701,roof="gable",geo={"observations_osm":{"roof:colour":"#457891"}})
+        self.assertEqual(appearance(spec)["source"],"OSM")
+        spec["geo"]["observations_osm"]={}
+        self.assertEqual(appearance(spec),appearance(spec))
+        self.assertEqual(appearance(spec)["source"],"regional_design_prior")
