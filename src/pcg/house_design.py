@@ -145,6 +145,13 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                 if z+.08<eave:
                     box("lintel",u,U,z,z+.075,-.01,.07,secondary=True)
         if door:
+            if aid in {"plastered_hip","gable_cottage","brick_veranda","mansard_cottage","deep_eave_house"}:
+                lo,hi=door.u,door.u+door.width
+                z=door.z+door.height
+                if lo>.12 and hi<L-.12 and z+.11<eave:
+                    box("entry_jamb",lo-.10,lo-.015,.08,z+.095,0,.075,secondary=True)
+                    box("entry_jamb",hi+.015,hi+.10,.08,z+.095,0,.075,secondary=True)
+                    box("entry_lintel",lo-.10,hi+.10,z+.015,z+.095,0,.075,secondary=True)
             box("entry_step",max(.03,door.u-.16),min(L-.03,door.u+door.width+.16),
                 .015,.072,-.015,.40,secondary=False)
         # The garage is a reserved ground-floor aperture zone: no windows or
@@ -181,16 +188,49 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                     if wide:
                         box("veranda_floor",u,U,.01,.095,-.015,depth,secondary=False)
                     for row in modules[assembly_start:]:row["assembly"]=fc.id+":porch"
-        # Full-width continuous balconies on the public face; side balconies
-        # only when that wall is long enough and has usable access.
+        # Separate domestic galleries, individual guest rooms and stair-house
+        # balconies. All retain a real semantic access aperture.
         if aid in GALLERIES and fc.id!=stair_id and not fc.courtyard:
-            if is_front or (aid in {"private_guesthouse","villa_loggia"} and L>8.5):
+            if is_front or (aid=="villa_loggia" and L>9.5):
                 for floor in range(1,len(layout.floor_levels)-1):
-                    usable=[o for o in windows if o.floor==floor]
+                    usable=sorted((o for o in windows if o.floor==floor),key=lambda o:o.u)
                     if not usable:continue
-                    a=max(.15,min(o.u for o in usable)-.24)
-                    b=min(L-.15,max(o.u+o.width for o in usable)+.24)
-                    if b-a>1.3:deck(a,b,layout.floor_levels[floor],1.22 if aid!="terrace_house" else 1.50)
+                    if aid=="private_guesthouse":
+                        groups=[(o,) for o in usable]
+                    elif aid=="exterior_stair_house":
+                        groups=[(min(usable,key=lambda o:abs(o.u+o.width*.5-L*.5)),)]
+                    elif aid=="courtyard_house":
+                        groups=[usable[:max(1,(len(usable)+1)//2)]]
+                    else:
+                        groups=[usable]
+                    for j,group in enumerate(groups):
+                        a=max(.12,min(o.u for o in group)-.22)
+                        b=min(L-.12,max(o.u+o.width for o in group)+.22)
+                        if b-a<=1.05:continue
+                        depth={"villa_loggia":1.65,"private_guesthouse":.92,
+                               "courtyard_house":1.38,"exterior_stair_house":1.05,
+                               "terrace_house":1.50}[aid]
+                        z=layout.floor_levels[floor]
+                        row=deck(a,b,z,depth)
+                        if row and aid=="villa_loggia":
+                            assembly=fc.id+f":villa_gallery:{floor}:{j}"
+                            row["assembly"]=assembly
+                            n=max(1,math.ceil((b-a)/3.2))
+                            for k in range(n+1):
+                                c=a+.10+(b-a-.20)*k/n
+                                box("gallery_column",c-.075,c+.075,
+                                    max(.025,z-pitch+.16 if floor>1 else .025),z,
+                                    depth-.18,depth-.03,assembly=assembly)
+        # Masonry corner piers and storey stringcourses: never cover an
+        # aperture or a party wall.
+        if aid in {"plastered_hip","gable_cottage","brick_veranda","mansard_cottage","deep_eave_house"} and is_front:
+            for a,b in ((.035,.25),(L-.25,L-.035)):
+                if not any(o.u<b+.035 and o.u+o.width>a-.035 for o in fc.openings):
+                    box("corner_pier",a,b,.33,eave-.16,0,.065,secondary=False)
+            if aid in {"plastered_hip","brick_veranda","deep_eave_house"}:
+                for z in layout.floor_levels[1:-1]:
+                    if not any(o.z<z+.07 and o.z+o.height>z-.07 for o in fc.openings):
+                        box("stringcourse",.035,L-.035,z-.055,z+.055,0,.08,secondary=False)
         if fc.id==stair_id:
             # Side wall is intentionally window-free at ground level. Choose
             # one actual upper opening for a landing, with a safe run.
