@@ -157,6 +157,38 @@ class HouseArchitectureTests(unittest.TestCase):
             self.assertLess(caps.distance(Point(xy)),1e-6)
 
 
+    def test_mixed_depth_hip_end_follows_actual_apron_mesh(self):
+        from pcg.massing import build_massing
+        from stage35.adler_plan import house_roof_trim,allocate_modules
+        from shapely.geometry import Point
+        f,a,l,_=self.make("plastered_hip",[(0,0),(12,0),(12,8),(0,8)],2,5.7)
+        s=triangulate_roof(build_massing(f,5.7,"hip",2.3).shell)
+        aprons,omitted=house_design.roof_aprons(f,l,s,a,"hip",[],depth_by_facade={l.facades[0].id:.22})
+        self.assertFalse(omitted)
+        caps=[m for m in house_roof_trim(f,s,aprons,"hip",8.) if m["kind"]=="flashing"]
+        segments=[m for m in caps if m.get("segmented_end")]
+        self.assertTrue(segments)
+        self.assertTrue(any(m.get("top_split") for m in aprons))
+        cover=unary_union([f.polygon(),*(Polygon(m["corners"]) for m in aprons)])
+        pieces=[Polygon(m["corners"]) for m in caps]
+        union=unary_union(pieces)
+        self.assertAlmostEqual(sum(p.area for p in pieces),union.area,places=5)
+        self.assertTrue(cover.buffer(1e-6).covers(union))
+        # The paired radial endpoints are the four actual outside corners,
+        # not the bounding-box corners of an assumed symmetric overhang.
+        for m in aprons:
+            for xy in m["corners"][2:]:
+                self.assertLess(union.distance(Point(xy)),3e-5)
+        self.assertTrue(all(max(m["rim"])<=8. for m in caps))
+        near,_=allocate_modules(aprons+caps,s,1500)
+        self.assertEqual(len([m for m in near if m.get("segmented_end")]),len(segments))
+        self.assertTrue(all(m["tris"]==4*len(m["corners"])-4 for m in near if m.get("segmented_end")))
+        # Removing the eave assembly by a tight budget must never retain
+        # detached segments. All dependencies must survive together.
+        lite,_=allocate_modules(aprons+caps,s,100)
+        groups={m.get("assembly") for m in lite}
+        self.assertTrue(all(set(m.get("requires_assemblies",()))<=groups for m in lite))
+
     def test_downpipes_attach_to_actual_horizontal_eaves(self):
         from stage35.adler_plan import connect_house_downpipes
         f,a,l,front=self.make("gable_cottage",[(0,0),(12,0),(12,8),(0,8)],1,2.85)
