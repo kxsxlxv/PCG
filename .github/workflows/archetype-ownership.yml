@@ -1,0 +1,23 @@
+name: Archetype ownership gate
+on:
+  push:
+    branches: ['research/archetypes/*']
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Fetch only lane and integration history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=128 origin "$GITHUB_SHA"
+          git fetch --no-tags --depth=128 origin refs/heads/research/archetypes-integration
+          python3 automation/archetypes/check_ownership.py --repo PCG --slug "${GITHUB_REF_NAME#research/archetypes/}" --base FETCH_HEAD --head "$GITHUB_SHA"
