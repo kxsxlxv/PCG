@@ -204,6 +204,71 @@ def eaves(footprint, layout, archetype, shell, roof, eave, obstacles):
     return modules
 
 
+def house_roof_trim(footprint,shell,aprons,roof,top):
+    """Metric ridge/hip and valley flashings on actual roof facets.
+
+    No coplanar triangulation seams, no roof shape changes, no added height
+    above the observed crest. Each strip lies over one adjacent triangle.
+    Use existing shared concrete/trim channel, not a unique raster material.
+    """
+    if roof=="flat":return []
+    edges={}
+    for face in shell.surfaces:
+        if face.role!="roof" or len(face.vertices)!=3:continue
+        pts=[tuple(shell.vertices[i]) for i in face.vertices]
+        for j in range(3):
+            a,b,c=pts[j],pts[(j+1)%3],pts[(j+2)%3]
+            key=tuple(sorted((tuple(round(x,7) for x in a),tuple(round(x,7) for x in b))))
+            if key[0]!=key[1]:edges.setdefault(key,[]).append(c)
+    rows=[]
+    def strip(kind,corners,rim,thickness,assembly=None):
+        poly=Polygon(corners)
+        if not poly.is_valid or poly.area<.001:return
+        if poly.exterior.is_ccw:corners=corners[::-1];rim=rim[::-1]
+        rows.append(dict(id=f"{footprint.building_id}:{kind}:{len(rows)}",kind=kind,
+            corners=corners,rim=rim,z=min(rim)-thickness,Z=min(rim),
+            material="concrete",secondary=False,assembly=assembly))
+    for (a,b),thirds in sorted(edges.items()):
+        if len(thirds)!=2:continue
+        dx,dy=b[0]-a[0],b[1]-a[1]
+        length=math.hypot(dx,dy)
+        if length<.45:continue
+        gradients=[]
+        for c in thirds:
+            along=((c[0]-a[0])*dx+(c[1]-a[1])*dy)/(length*length)
+            signed=(dx*(c[1]-a[1])-dy*(c[0]-a[0]))/length
+            if abs(signed)<.12:break
+            rise=c[2]-(a[2]+along*(b[2]-a[2]))
+            gradients.append((rise/abs(signed),abs(signed)))
+        if len(gradients)!=2:continue
+        g,h=gradients[0][0],gradients[1][0]
+        if max(g,h)<-.065:width=.13
+        elif min(g,h)>.065:width=.10
+        else:continue # planar seam or a mansard pitch transition
+        def lerp(p,q,t):return tuple(x+(y-x)*t for x,y in zip(p,q))
+        trim=min(.12/length,.18)
+        p,q=lerp(a,b,trim),lerp(b,a,trim)
+        group=f"{footprint.building_id}:flashing:{len(rows)}"
+        for c,(_,altitude) in zip(thirds,gradients):
+            t=min(.20,width/altitude)
+            P,Q=lerp(p,c,t),lerp(q,c,t)
+            pts=[p,q,Q,P]
+            strip("flashing",[v[:2] for v in pts],
+                  [min(top,v[2]+.027) for v in pts],.035,group)
+    # Eave gutters run only along the low horizontal edges of valid aprons.
+    # Their whole footprint remains inside the previously cleared overhang.
+    for row in aprons:
+        if row.get("label")!="main_eave":continue
+        a,b,c,d=row["corners"];h=row["rim"]
+        if abs(h[2]-h[3])>.04 or math.dist(c,d)<.45:continue
+        def toward(p,q):
+            t=min(.30,.12/max(.12,math.dist(p,q)))
+            return tuple(x+t*(y-x) for x,y in zip(p,q))
+        strip("gutter_side",[d,c,toward(c,b),toward(d,a)],
+              [h[3]-.075,h[2]-.075,h[2]-.075,h[3]-.075],.125)
+    return rows
+
+
 def balcony_access(layout,modules):
     apertures={}
     for module in modules:
@@ -313,6 +378,7 @@ def export_adler(spec, skeleton_roof_shell):
             from stage35.house_massing import attic_glazing
             aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
             artifacts += aprons
+            artifacts += house_roof_trim(f,shell,aprons,actual,top)
             layout,attic_modules=attic_glazing(f,layout,shell,actual,eave,top,spec,overrides)
             artifacts += attic_modules
         else:
