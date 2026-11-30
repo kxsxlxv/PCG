@@ -50,9 +50,10 @@ def verify(folder,case,previous=None):
     if case["observed_height"]:
         all_z=max(p[2] for part in recipe["parts"] for triangle in part["triangles"] for p in triangle)
         assert all_z<=case["top_m"]+2e-5
-    doors=[(fc,o) for fc in faces for o in fc["openings"] if o["role"]=="balcony_door"]
-    placed={component["id"] for component in report["Near"]["components"]}
     step=plan.get("step_mass")
+    terrace_ids=set(step["terrace_access"]) if step else set()
+    doors=[(fc,o) for fc in faces for o in fc["openings"] if o["role"]=="balcony_door" or o["id"] in terrace_ids]
+    placed={component["id"] for component in report["Near"]["components"]}
     for fc,o in doors:
         if step and o["id"] in step["terrace_access"]:
             upper=Polygon(step["upper_ring"])

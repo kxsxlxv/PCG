@@ -45,12 +45,18 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
     terrace_access=[]
     for face in high.facades:
         openings=[replace(o,floor=lower_count,z=o.z+z) for o in face.openings if o.role!="door"]
-        if face.id.endswith(":facade:0:"+str(up_front)) and openings:
-            k=min(range(len(openings)),key=lambda j:abs(openings[j].u+openings[j].width*.5-face.length*.5))
-            o=openings[k]
-            # Threshold and height stay inside the original top floor.
-            openings[k]=replace(o,role="balcony_door",z=z+.17,height=min(2.18,pitch-.25))
-            terrace_access.append(openings[k].id)
+        if face.id.endswith(":facade:0:"+str(up_front)):
+            door=next((o for o in face.openings if o.role=="door"),None)
+            if door:
+                # The semantic ABI has a separate exact rectangle for a door,
+                # independent of its floor; don't invent a fake regular bay.
+                o=replace(door,floor=lower_count,z=z+.17,height=min(2.18,pitch-.25))
+                openings.append(o);terrace_access.append(o.id)
+            elif openings:
+                k=min(range(len(openings)),key=lambda j:abs(openings[j].u+openings[j].width*.5-face.length*.5))
+                o=openings[k]
+                openings[k]=replace(o,role="balcony_door",z=z+.17,height=min(2.18,pitch-.25))
+                terrace_access.append(openings[k].id)
         upper_faces.append(replace(face,openings=tuple(openings)))
     if not terrace_access:return None
     high=replace(high,facades=tuple(upper_faces),floor_levels=tuple(z+x for x in high.floor_levels))

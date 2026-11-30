@@ -17,7 +17,7 @@ class HouseMassingTests(unittest.TestCase):
             self.assertAlmostEqual(sum(x.area for x in roof),union.area,places=6)
             self.assertEqual(max(v[2] for v in s.vertices),9.)
             self.assertLess(m["upper_area_m2"],m["ground_area_m2"]*.82)
-            self.assertTrue(any(o.id in m["terrace_access"] and o.floor==2 and o.role=="balcony_door" for fc in l.facades for o in fc.openings))
+            self.assertTrue(any(o.id in m["terrace_access"] and o.floor==2 and o.role in ("door","balcony_door") for fc in l.facades for o in fc.openings))
             self.assertEqual(len([x for x in mods if x["kind"]=="terrace_guard"]),len(f.exterior))
     def test_attic_requires_real_headroom(self):
         f=Footprint("fixture",[(0,0),(12,0),(12,8),(0,8)])
