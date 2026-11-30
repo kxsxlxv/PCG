@@ -117,7 +117,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
         def apron(kind,u,U,inner,outer,depth):
             if not fits(u,U,0,depth):return False
             corners=[fc.point(x,0,-d)[:2] for x,d in ((u,0),(U,0),(U,depth),(u,depth))]
-            modules.append(dict(id=f"{fc.id}:{kind}:{len(modules)}",kind="roof_apron",label=kind,
+            modules.append(dict(id=f"{fc.id}:{kind}:{len(modules)}",kind="roof_apron",label=kind,facade=fc.id,
                 corners=corners,rim=[inner,inner,outer,outer],z=outer-.12,Z=outer,
                 thickness=.12,material="roof",secondary=False))
             return True
@@ -287,7 +287,7 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles):
                     adjacent=[t for t in triangles if t[0].distance(Point(inner))<1e-5]
                     return min(plane(x,outer) for x in adjacent) if adjacent else plane(t,outer)
                 h=[plane(t,a),plane(t,b),outer_z(b,B),outer_z(a,A)]
-                rows.append(dict(id=f"{fc.id}:roof_apron:{j}",kind="roof_apron",label="main_eave",
+                rows.append(dict(id=f"{fc.id}:roof_apron:{j}",kind="roof_apron",label="main_eave",facade=fc.id,
                     corners=corners,rim=h,z=min(h)-.12,Z=min(h),thickness=.12,
                     material="roof",secondary=False,assembly=footprint.building_id+":main_eaves"))
         # Reject overlapping offset strips instead of producing coplanar faces.
