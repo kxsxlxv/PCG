@@ -252,7 +252,11 @@ def build_adler(plan, tier):
                 width = (end-u)/stages
                 for i in range(stages):
                     level=stages-i if module.get("reverse_steps") else i+1
-                    b.facade_box(fc,u+i*width,u+(i+1)*width,z,z+(top-z)*level/stages,d0,d1,material)
+                    tread_top=z+(top-z)*level/stages
+                    # Cantilevered reinforced concrete stair flight: each tread
+                    # has a continuous sloped waist, not a retaining wall to grade.
+                    tread_bottom=max(z,tread_top-.30-(top-z)/stages)
+                    b.facade_box(fc,u+i*width,u+(i+1)*width,tread_bottom,tread_top,d0,d1,material) if plan["use"]=="house" else b.facade_box(fc,u+i*width,u+(i+1)*width,z,tread_top,d0,d1,material)
             else:
                 b.facade_box(fc,u,end,z,top,d0,d1,material)
             if guard:

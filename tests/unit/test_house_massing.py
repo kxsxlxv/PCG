@@ -24,9 +24,11 @@ class HouseMassingTests(unittest.TestCase):
         a=adler.BY_ID["gable_cottage"]
         l,_,_=adler.plan(f,a,1,2.85,(),3701)
         s=triangulate_roof(profile_roof(f,2.85,2.6,"gable"))
-        rows=attic_glazing(f,l,s,"gable",2.85,5.45,{})
-        self.assertTrue(any(x["kind"]=="attic_glass" for x in rows))
-        self.assertFalse(attic_glazing(f,l,s,"mansard",2.2,3.,{}))
+        updated,rows=attic_glazing(f,l,s,"gable",2.85,5.45,{}, {})
+        self.assertTrue(rows)
+        self.assertEqual(updated.floor_levels[-1],5.45)
+        self.assertTrue(any(o.floor==1 and o.role=="window" for fc in updated.facades for o in fc.openings))
+        self.assertFalse(attic_glazing(f,l,s,"mansard",2.2,3.,{}, {})[1])
     def test_observed_roof_color_precedence_and_stability(self):
         spec=dict(building_id="fixture",seed=3701,roof="gable",geo={"observations_osm":{"roof:colour":"#457891"}})
         self.assertEqual(appearance(spec)["source"],"OSM")

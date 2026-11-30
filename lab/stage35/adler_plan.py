@@ -313,7 +313,8 @@ def export_adler(spec, skeleton_roof_shell):
             from stage35.house_massing import attic_glazing
             aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
             artifacts += aprons
-            artifacts += attic_glazing(f,layout,shell,actual,eave,top,spec)
+            layout,attic_modules=attic_glazing(f,layout,shell,actual,eave,top,spec,overrides)
+            artifacts += attic_modules
         else:
             artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
         artifacts += roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])

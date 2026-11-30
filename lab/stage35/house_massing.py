@@ -108,37 +108,42 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         ground_area_m2=poly.area,terrace_area_m2=terrace.area,terrace_z=z,
         terrace_access=terrace_access,lower_floors=lower_count)
 
-def attic_glazing(f,layout,shell,roof,eave,top,spec):
-    """Framed attic windows on actual gable-end wall, never exceed top.
-
-    An inferred roof volume under 1.65 m is not treated as an inhabited attic.
-    No extra observed storey or height is invented.
+def attic_glazing(f,layout,shell,roof,eave,top,spec,profiles):
+    """Actual semantic windows in gable wall, not opaque glass-proxy boxes.
+    Keep the observed main floor count; add a separate roof-space interval
+    only if the existing physical gable has enough room for an aperture.
     """
-    if roof not in {"gable","mansard"} or top-eave<1.65:return []
-    rows=[]
+    if roof not in {"gable","mansard"} or top-eave<1.65:return layout,[]
+    from pcg.architecture import Opening
+    from pcg._grammar_bays import window_offsets
+    rows=[];faces=[]
     for face in layout.facades:
-        if face.party or face.courtyard or face.length<2.8:continue
+        if face.party or face.courtyard or face.length<2.8:
+            faces.append(face);continue
         sid=face.id.replace(":facade:",":wall:")
         wall=next((s for s in shell.surfaces if s.id==sid),None)
-        if wall is None:continue
-        # Find a usable interval above the eave on the actual wall polygon.
+        if wall is None:faces.append(face);continue
         pts=[shell.vertices[i] for i in wall.vertices]
         tx=(face.end[0]-face.start[0])/face.length;ty=(face.end[1]-face.start[1])/face.length
         uv=Polygon([((x-face.start[0])*tx+(y-face.start[1])*ty,z) for x,y,z in pts])
-        if not uv.is_valid:continue
-        for width in (1.25,1.0,.78):
-            c=face.length*.5;lo=eave+.24;hi=lo+min(1.25,top-eave-.48)
+        if not uv.is_valid:faces.append(face);continue
+        profile=profiles.get(face.id,layout.profile)
+        centers=window_offsets(face.length,profile.window_width,profile.spacing,profile.margin)
+        openings=list(face.openings)
+        for k,c in sorted(enumerate(centers),key=lambda q:abs(q[1]-face.length*.5)):
+            width=min(profile.window_width,1.10)
+            lo=eave+.24;hi=lo+min(1.15,top-eave-.48)
             rect=Polygon([(c-width/2,lo),(c+width/2,lo),(c+width/2,hi),(c-width/2,hi)])
             if not uv.buffer(-.045).covers(rect):continue
-            base=dict(facade=face.id,u=c-width/2,U=c+width/2,z=lo,Z=hi,
-                d0=.002,d1=.045,secondary=False,assembly=face.id+":attic")
-            rows.append(dict(base,id=face.id+":attic_frame",kind="attic_frame",material="concrete"))
-            rows.append(dict(base,id=face.id+":attic_glass",kind="attic_glass",material="glass_proxy",
-                u=base["u"]+.075,U=base["U"]-.075,z=lo+.075,Z=hi-.075,d0=.046,d1=.065))
-            rows.append(dict(base,id=face.id+":attic_mullion",kind="attic_mullion",material="concrete",
-                u=c-.025,U=c+.025,z=lo+.075,Z=hi-.075,d0=.066,d1=.083))
+            oid=face.id+":attic_window:"+str(k)
+            openings.append(Opening(oid,"window",len(layout.floor_levels)-1,c-width/2,lo,width,hi-lo,.14))
+            rows.append(dict(id=face.id+":attic_sill",kind="sill",material="concrete",
+                facade=face.id,u=c-width/2-.06,U=c+width/2+.06,z=lo-.07,Z=lo-.012,
+                d0=-.01,d1=.11,secondary=False))
             break
-    return rows
+        faces.append(replace(face,openings=tuple(openings)))
+    if not rows:return layout,[]
+    return replace(layout,facades=tuple(faces),floor_levels=layout.floor_levels+(top,)),rows
 
 # Authored appearance priors, not satellite measurements. The existing RGB
 # LUT is shared. Keep provenance explicit and respect observed OSM colour.
@@ -164,5 +169,24 @@ def appearance(spec):
             if ticket<w:break
             ticket-=w
         source="regional_design_prior"
-    return dict(srgb=[x/255 for x in rgb],confidence=1. if source=="OSM" else .91,
-                source=source,palette=name)
+    # Roof material selection is an independent prior, constrained by any
+    # supported observed roof:material. Coated metal is dielectric, not bare metal.
+    material=tags.get("roof:material","").lower()
+    observed={"tiles":"clay_tile","tile":"clay_tile","metal":"profiled_metal",
+              "metal_sheet":"standing_seam","slate":"fiber_cement","asbestos":"fiber_cement"}
+    if material in observed:cover=observed[material];cover_source="OSM"
+    elif material:cover="clay_tile";cover_source="unsupported_observation"
+    else:
+        ticket=stable(spec["building_id"],spec["seed"],"adler-roof-cover")%100
+        if name in {"blue","green"}:cover="profiled_metal" if ticket<72 else "standing_seam"
+        elif name=="gray":cover="fiber_cement" if ticket<66 else "standing_seam"
+        elif ticket<51:cover="clay_tile"
+        elif ticket<87:cover="profiled_metal"
+        else:cover="standing_seam"
+        cover_source="regional_design_prior"
+    # Reduce saturation of inferred palettes; observed colors remain untouched.
+    if source!="OSM":
+        mean=sum(rgb)/3
+        rgb=tuple(.82*x+.18*mean for x in rgb)
+    return dict(srgb=[x/255 for x in rgb],confidence=1. if source=="OSM" else .84,
+                source=source,palette=name,cover=cover,cover_source=cover_source)
