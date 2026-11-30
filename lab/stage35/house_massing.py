@@ -266,9 +266,15 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
                     for face in shell.surfaces:
                         if face.id in removed:continue
                         if face.id==wall_id:
-                            add(face.id,"wall",[world(0,0,0),world(L,0,0),
-                                world(L,0,eave),world(hi,0,eave),world(c,0,peak),
-                                world(lo,0,eave),world(0,0,eave)])
+                            # Do not feed BMesh one concave wall n-gon with
+                            # collinear eave corners. A tessellator may bridge
+                            # across the reflex corner into the roof space.
+                            # The exact upper triangle keeps the original
+                            # wall identity for attic_glazing, both surfaces
+                            # resolve to the same facade semantic record.
+                            add(face.id+":body","wall",[world(0,0,0),world(L,0,0),
+                                world(L,0,eave),world(0,0,eave)])
+                            add(face.id,"wall",[world(lo,0,eave),world(hi,0,eave),world(c,0,peak)])
                         else:surfaces.append(face)
                     for tri in constrained_delaunay_triangles(remainder).geoms:
                         if tri.area<1e-7:continue

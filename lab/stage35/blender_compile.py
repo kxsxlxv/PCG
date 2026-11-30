@@ -142,8 +142,9 @@ class Builder:
                 co = lp.vert.co
                 lp[uv].uv = (co[axes[0]], co[axes[1]])
                 if facades is not None and s["role"] == "wall":
-                    suffix = s["id"].split(":wall:")[1]
-                    key = s["id"].split(":wall:")[0] + ":facade:" + (suffix if ":" in suffix else "0:"+suffix)
+                    prefix,suffix = s["id"].rsplit(":wall:",1)
+                    if suffix.endswith(":body"):suffix=suffix[:-5]
+                    key = prefix + ":facade:" + (suffix if ":" in suffix else "0:"+suffix)
                     outward = facades[key]["outward"]
                     lp[uv].uv = (-outward[1]*co.x + outward[0]*co.y, co.z)
         if flip:

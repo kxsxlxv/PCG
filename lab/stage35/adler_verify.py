@@ -43,6 +43,26 @@ def verify(folder,case,previous=None):
         overlap=(sum(piece.area for piece in pieces)-combined.area)/area
         assert max(deviation,overlap)<1e-5,(case["building_id"],role,"footprint coverage",deviation,overlap)
         footprint_error[role]=[deviation,overlap]
+    # Exact wall coverage in the metric U/Z plane, including concave
+    # gables. Roof/base XY coverage alone cannot catch a tessellator that
+    # bridges a reflex wall corner and paints a triangle on the roof.
+    actual_walls={part["module"]:part for part in shell if part["role"]=="wall"}
+    facades={fc["id"]:fc for fc in faces}
+    max_wall_error=0.
+    for face in plan["shell"]["surfaces"]:
+        if face["role"]!="wall":continue
+        sid=face["id"];prefix,suffix=sid.rsplit(":wall:",1)
+        if suffix.endswith(":body"):suffix=suffix[:-5]
+        fid=prefix+":facade:"+(suffix if ":" in suffix else "0:"+suffix)
+        fc=facades[fid];a,b=fc["start"],fc["end"]
+        tx,ty=(b[0]-a[0])/fc["length"],(b[1]-a[1])/fc["length"]
+        def project(p):return ((p[0]-a[0])*tx+(p[1]-a[1])*ty,p[2])
+        expected=Polygon([project(plan["shell"]["vertices"][i]) for i in face["verts"]])
+        pieces=[Polygon([project(p) for p in tri]) for tri in actual_walls[sid]["triangles"]]
+        actual=unary_union(pieces)
+        error=max(actual.symmetric_difference(expected).area,sum(q.area for q in pieces)-actual.area)/max(1.,expected.area)
+        max_wall_error=max(max_wall_error,error)
+        assert error<1e-5,(case["building_id"],sid,"wall coverage",error)
     points=[p for part in shell for triangle in part["triangles"] for p in triangle]
     max_z=max(p[2] for p in points)
     if plan["roof_actual"]==plan["roof_requested"]:
@@ -111,7 +131,7 @@ def verify(folder,case,previous=None):
                 surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
                 holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
                 concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
-                footprint_error=footprint_error,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
+                footprint_error=footprint_error,max_wall_error=max_wall_error,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
 
 
 def main():

@@ -77,6 +77,9 @@ class HouseMassingTests(unittest.TestCase):
         self.assertAlmostEqual(unary_union(roofs).symmetric_difference(f.polygon()).area,0.,places=5)
         self.assertAlmostEqual(sum(q.area for q in roofs),f.polygon().area,places=5)
         self.assertAlmostEqual(max(v[2] for v in shell.vertices),8.4)
+        wall_id=m["facade"].replace(":facade:",":wall:")
+        self.assertEqual(len(next(x for x in shell.surfaces if x.id==wall_id).vertices),3)
+        self.assertEqual(len(next(x for x in shell.surfaces if x.id==wall_id+":body").vertices),4)
         l2,_=attic_glazing(f,l,shell,"gable",5.7,8.4,{},p)
         self.assertTrue(any(o.floor==2 for fc in l2.facades if fc.id==m["facade"] for o in fc.openings))
     def test_terrace_wing_is_occupied_and_inside_ground_envelope(self):
