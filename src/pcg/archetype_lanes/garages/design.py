@@ -58,7 +58,8 @@ def select(footprint, tags, seed, floors, year=None, roof=None):
         shell = materials[observed]
     else:
         ticket = stable(footprint.building_id, seed, "a05-shell") % 100
-        shell = "brick" if ticket < 55 else "concrete" if ticket < 85 else "metal"
+        brick_cutoff, concrete_cutoff = (25, 85) if year and year >= 2000 else (65, 85)
+        shell = "brick" if ticket < brick_cutoff else "concrete" if ticket < concrete_cutoff else "metal"
     return Design(subtype, shell, roof, "OSM garage + inferred subtype/finish")
 
 
@@ -69,14 +70,14 @@ def front_edge(footprint, party, subtype, direction=None):
     ring = footprint.exterior
     for i, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
         length = math.dist(a, b)
-        if (0, i) in party or length < 2.55:
+        if (0, i) in party or length < 2.78:
             continue
         align = 0.0
         if direction is not None:
             norm = math.hypot(*direction)
             if norm:
                 align = ((b[1]-a[1])*direction[0]-(b[0]-a[0])*direction[1])/(length*norm)
-        score = (min(length, 4.0)/length if subtype == "garage_single" else length)
+        score = (1/(1+abs(length-3.4)) if subtype == "garage_single" else length)
         score *= 1 + .35*align
         eligible.append((score, -i))
     return (0, -max(eligible)[1]) if eligible else None
@@ -85,7 +86,7 @@ def front_edge(footprint, party, subtype, direction=None):
 def plan(footprint, design, floors, eave, party, seed, direction=None):
     if design.subtype.startswith("parking_"):
         raise ValueError("parking structural compiler not integrated")
-    if not math.isfinite(eave) or eave/floors < 1.8:
+    if type(floors) is not int or floors < 1 or not math.isfinite(eave) or eave/floors < 1.8:
         raise ValueError("insufficient clear height")
     front = front_edge(footprint, party, design.subtype, direction)
     # Canonical wall profiles; no pedestrian door behind vehicle gates.
@@ -110,7 +111,7 @@ def gates(footprint, layout, front, design, seed, year=None):
     step = (fc.length-2*margin)/count
     width = min(2.85, step-.24)
     high = min(2.45, layout.floor_levels[1]-.23)
-    if width < 2.1 or high < 1.55:
+    if width < 2.1 or high < 1.8:
         return ()
     palette = ("grey", "grey", "sage", "brown", "dark_green", "beige", "blue_grey")
     result = []
