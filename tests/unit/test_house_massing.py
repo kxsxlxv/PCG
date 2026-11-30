@@ -3,7 +3,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from pcg import adler
 from pcg.footprint import Footprint
-from stage35.house_massing import stepped,appearance,attic_glazing,roof_dormer
+from stage35.house_massing import stepped,appearance,attic_glazing,roof_dormer,cross_gable
 from stage35.adler_plan import profile_roof,triangulate_roof
 
 class HouseMassingTests(unittest.TestCase):
@@ -65,3 +65,24 @@ class HouseMassingTests(unittest.TestCase):
         self.assertTrue(any(x.role=="soffit" for x in s.surfaces))
         base=[Polygon([s.vertices[i][:2] for i in x.vertices]) for x in s.surfaces if x.role=="base"]
         self.assertAlmostEqual(unary_union(base).symmetric_difference(f.polygon()).area,0.,places=6)
+
+    def test_transverse_gable_reaches_facade_and_keeps_roof_union(self):
+        f=Footprint("fixture",[(0,0),(14,0),(14,9),(0,9)])
+        a=adler.BY_ID["gable_cottage"]
+        l,_,p=adler.plan(f,a,2,5.7,(),3701)
+        s=triangulate_roof(profile_roof(f,5.7,2.7,"gable"))
+        shell,m=cross_gable(f,l,s,"gable",5.7,8.4,dict(archetype=a.id,geo={"observations_osm":{}}),p)
+        self.assertIsNotNone(m)
+        roofs=[Polygon([shell.vertices[i][:2] for i in x.vertices]) for x in shell.surfaces if x.role=="roof"]
+        self.assertAlmostEqual(unary_union(roofs).symmetric_difference(f.polygon()).area,0.,places=5)
+        self.assertAlmostEqual(sum(q.area for q in roofs),f.polygon().area,places=5)
+        self.assertAlmostEqual(max(v[2] for v in shell.vertices),8.4)
+        l2,_=attic_glazing(f,l,shell,"gable",5.7,8.4,{},p)
+        self.assertTrue(any(o.floor==2 for fc in l2.facades if fc.id==m["facade"] for o in fc.openings))
+    def test_terrace_wing_is_occupied_and_inside_ground_envelope(self):
+        f=Footprint("fixture",[(0,0),(14,0),(14,10),(0,10)])
+        s,l,front,p,mods,omitted,m=stepped(f,adler.BY_ID["terrace_house"],3,9.,(),3701,[])
+        self.assertIsNotNone(m["wing"])
+        self.assertGreater(m["wing"]["area_m2"],2.)
+        self.assertTrue(f.polygon().buffer(1e-7).covers(Polygon(m["wing"]["ring"])))
+        self.assertTrue(Polygon(m["upper_ring"]).buffer(1e-7).covers(Polygon(m["wing"]["ring"])))
