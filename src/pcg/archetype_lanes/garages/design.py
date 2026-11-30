@@ -123,15 +123,16 @@ def gates(footprint, layout, front, design, seed, year=None):
     high = min(2.45, layout.floor_levels[1]-.23)
     if width < 2.1 or high < 1.8:
         return ()
-    palette = ("grey", "grey", "sage", "brown", "dark_green", "beige", "blue_grey")
+    palette = ("grey", "grey", "grey", "blue_grey", "blue_grey", "sage", "sage", "beige", "dark_green", "brown")
     result = []
     for i in range(count):
         mid = margin + (i+.5)*step
         key = stable(footprint.building_id, seed, "a05-gate", i)
         finish = "sectional" if year and year >= 2000 and key%4 else "steel_swing"
         wear = "light" if year and year >= 2010 else ("weathered" if key%4 else "repainted")
+        paint_key = stable(footprint.building_id, seed, "a05-gate-paint", i)
         result.append(Gate(fid, mid-width/2, mid+width/2, .055, high,
-                           finish, palette[key%len(palette)], wear))
+                           finish, palette[paint_key%len(palette)], wear))
     return tuple(result)
 
 
