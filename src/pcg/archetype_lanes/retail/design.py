@@ -157,8 +157,8 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         if roof=="flat":
             box("retail_coping",.08,L-.08,eave-.17,eave-.015,.105)
         if key in (N,M,C) and front_wall:
-            z=pitch-.30
-            box("retail_fascia",.13,L-.13,z,z+.22,.12,"guard")
+            z=pitch-.39
+            box("retail_fascia",.13,L-.13,z,z+.19,.12,"guard")
         if key==G and fc.openings:
             # Horizontal opaque spandrel stripes between the actual apertures.
             for f in range(1,len(layout.floor_levels)-1):
