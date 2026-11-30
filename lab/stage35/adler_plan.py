@@ -228,33 +228,46 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         rows.append(dict(id=f"{footprint.building_id}:{kind}:{len(rows)}",kind=kind,
             corners=corners,rim=rim,z=min(rim)-thickness,Z=min(rim),
             material="concrete",secondary=False,assembly=assembly))
-    for (a,b),thirds in sorted(edges.items()):
-        if len(thirds)!=2:continue
+    creases={}
+    def edge_key(a,b):
+        return tuple(sorted((tuple(round(x,7) for x in a),tuple(round(x,7) for x in b))))
+    def edge_height(a,b,c):
         dx,dy=b[0]-a[0],b[1]-a[1]
         length=math.hypot(dx,dy)
-        if length<.45:continue
-        gradients=[]
-        for c in thirds:
-            along=((c[0]-a[0])*dx+(c[1]-a[1])*dy)/(length*length)
-            signed=(dx*(c[1]-a[1])-dy*(c[0]-a[0]))/length
-            if abs(signed)<.12:break
-            rise=c[2]-(a[2]+along*(b[2]-a[2]))
-            gradients.append((rise/abs(signed),abs(signed)))
-        if len(gradients)!=2:continue
-        g,h=gradients[0][0],gradients[1][0]
-        if max(g,h)<-.065:width=.13
-        elif min(g,h)>.065:width=.10
-        else:continue # planar seam or a mansard pitch transition
-        def lerp(p,q,t):return tuple(x+(y-x)*t for x,y in zip(p,q))
-        trim=min(.12/length,.18)
-        p,q=lerp(a,b,trim),lerp(b,a,trim)
+        along=((c[0]-a[0])*dx+(c[1]-a[1])*dy)/(length*length)
+        altitude=abs(dx*(c[1]-a[1])-dy*(c[0]-a[0]))/length
+        return c[2]-(a[2]+along*(b[2]-a[2])),altitude
+    for (a,b),thirds in sorted(edges.items()):
+        if len(thirds)!=2 or math.dist(a[:2],b[:2])<.45:continue
+        samples=[edge_height(a,b,c) for c in thirds]
+        if min(alt for _,alt in samples)<.12:continue
+        g,h=(rise/alt for rise,alt in samples)
+        if max(g,h)<-.065:creases[(a,b)]=.095
+        elif min(g,h)>.065:creases[(a,b)]=.075
+    def fraction(a,b,c):
+        width=creases.get(edge_key(a,b))
+        if width is None:return None
+        _,alt=edge_height(a,b,c)
+        return min(.20,width/max(alt,.001))
+    def blend(a,b,c,u,v):
+        return tuple((1-u-v)*x+u*y+v*z for x,y,z in zip(a,b,c))
+    for (a,b),width in sorted(creases.items()):
+        length=math.dist(a[:2],b[:2])
+        trim=min(.035/length,.12)
         group=f"{footprint.building_id}:flashing:{len(rows)}"
-        for c,(_,altitude) in zip(thirds,gradients):
-            t=min(.20,width/altitude)
-            P,Q=lerp(p,c,t),lerp(q,c,t)
+        for c in edges[(a,b)]:
+            t=fraction(a,b,c)
+            # Miter in each triangular facet using barycentric distances.
+            # Adjacent crease strips meet on the same segment from the
+            # shared corner to their common offset-line intersection.
+            left=fraction(a,c,b);right=fraction(b,c,a)
+            p=blend(a,b,c,0. if left is not None else trim,0.)
+            q=blend(b,a,c,0. if right is not None else trim,0.)
+            P=blend(a,b,c,left if left is not None else trim*(1-t),t)
+            Q=blend(b,a,c,right if right is not None else trim*(1-t),t)
             pts=[p,q,Q,P]
             strip("flashing",[v[:2] for v in pts],
-                  [min(top,v[2]+.027) for v in pts],.035,group)
+                  [min(top,v[2]+.025) for v in pts],.035,group)
     # Eave gutters run only along the low horizontal edges of valid aprons.
     # Their whole footprint remains inside the previously cleared overhang.
     for row in aprons:
