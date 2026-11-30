@@ -245,6 +245,51 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         g,h=(rise/alt for rise,alt in samples)
         if max(g,h)<-.065:creases[(a,b)]=.095
         elif min(g,h)>.065:creases[(a,b)]=.075
+    # A roof apron is part of the finished cover, not the GIS shell.
+    # Index its two radial edges (wall junction -> outer verge/corner).
+    # Only paired radial edges which continue an existing true crease may
+    # extend a flashing. Never extrapolate past an omitted/party eave.
+    radial={}
+    for row in aprons:
+        if row.get("label")!="main_eave":continue
+        p=[(*xy,z) for xy,z in zip(row["corners"],row["rim"])]
+        for i,j,k,l in ((0,3,1,2),(1,2,0,3)):
+            inner,outer,neighbor,outer_neighbor=p[i],p[j],p[k],p[l]
+            key=(tuple(round(x,7) for x in inner),tuple(round(x,7) for x in outer))
+            radial.setdefault(key,[]).append((neighbor,outer_neighbor,p))
+    def signed_side(a,b,p):
+        return (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
+    def continued_end(a,b,width,thirds):
+        # The quad stays in the original roof plane. A non-collinear or
+        # non-planar mixed-depth junction needs segmented flashing and is
+        # deliberately not extrapolated by this straight-strip path.
+        for (inner,outer),pair in sorted(radial.items()):
+            if math.dist(a,inner)>2e-6 or len(pair)!=2:continue
+            if math.dist(inner[:2],outer[:2])<.025:continue
+            L=math.dist(a[:2],b[:2])
+            if abs(signed_side(a,b,outer))/L>2e-5:continue
+            if sum((outer[i]-a[i])*(b[i]-a[i]) for i in range(2))>=0:continue
+            t=sum((outer[i]-a[i])*(b[i]-a[i]) for i in range(2))/(L*L)
+            if abs(outer[2]-(a[2]+t*(b[2]-a[2])))>2e-5:continue
+            results={}
+            for c in thirds:
+                side=signed_side(a,b,c)
+                matches=[x for x in pair if side*signed_side(a,b,x[0])>0]
+                if len(matches)!=1:break
+                neighbor,far,points=matches[0]
+                # Check that the entire apron quad belongs to this slope.
+                dx,dy,dz=(b[i]-a[i] for i in range(3))
+                ex,ey,ez=(c[i]-a[i] for i in range(3))
+                nx,ny,nz=dy*ez-dz*ey,dz*ex-dx*ez,dx*ey-dy*ex
+                if abs(nz)<1e-10:break
+                if any(abs(nx*(p[0]-a[0])+ny*(p[1]-a[1])+nz*(p[2]-a[2]))/abs(nz)>2e-5 for p in points):break
+                span=abs(signed_side(a,b,far))/L
+                if span<.001:break
+                fraction=min(.20,width/span)
+                offset=tuple(x+fraction*(y-x) for x,y in zip(outer,far))
+                results[c]=(outer,offset)
+            if len(results)==2:return results
+        return {}
     def fraction(a,b,c):
         width=creases.get(edge_key(a,b))
         if width is None:return None
@@ -256,7 +301,10 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         length=math.dist(a[:2],b[:2])
         trim=min(.035/length,.12)
         group=f"{footprint.building_id}:flashing:{len(rows)}"
-        for c in edges[(a,b)]:
+        thirds=edges[(a,b)]
+        start=continued_end(a,b,width,thirds)
+        end=continued_end(b,a,width,thirds)
+        for c in thirds:
             t=fraction(a,b,c)
             # Miter in each triangular facet using barycentric distances.
             # Adjacent crease strips meet on the same segment from the
@@ -266,6 +314,8 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
             q=blend(b,a,c,0. if right is not None else trim,0.)
             P=blend(a,b,c,left if left is not None else trim*(1-t),t)
             Q=blend(b,a,c,right if right is not None else trim*(1-t),t)
+            if left is None and c in start:p,P=start[c]
+            if right is None and c in end:q,Q=end[c]
             pts=[p,q,Q,P]
             strip("flashing",[v[:2] for v in pts],
                   [min(top,v[2]+.025) for v in pts],.035,group)
