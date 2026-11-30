@@ -17,7 +17,7 @@ def polygons(g):
     return [g] if g.geom_type=="Polygon" else list(g.geoms)
 
 def candidate(spec):
-    if (spec["archetype"]!="terraced_aparthotel" or spec["roof"]!="flat"
+    if (spec["archetype"] not in ("terraced_aparthotel","resort_room_wing","panoramic_hotel") or spec["roof"]!="flat"
         or spec["floors"]<4 or spec["footprint"]["holes"]):
         return None
     if (spec.get("geo",{}).get("observations_osm") or {}).get("building:part"):
@@ -26,7 +26,7 @@ def candidate(spec):
     base=orient(set_precision(fp.polygon(),GRID),1.)
     party=[LineString([fp.exterior[j],fp.exterior[(j+1)%len(fp.exterior)]])
            for ri,j in spec["party_edges"] if ri==0]
-    for dep in (2.4,2.,1.65,1.35):
+    for dep in (2.4,2.,1.65,1.35,1.1):
         core=base.buffer(-dep,join_style=2)
         protected=unary_union([p.buffer(dep+1.25,cap_style=3,join_style=2)
                                for p in party]).intersection(base) if party else Polygon()
@@ -46,7 +46,8 @@ def mesh(spec):
     result=candidate(spec)
     if result is None:return None
     base,upper,terrace,depth=result
-    z=spec["eave_m"]*(spec["floors"]-2)/spec["floors"];top=spec["top_m"]
+    split=spec["floors"]-2 if spec["archetype"]=="terraced_aparthotel" else 2
+    z=spec["eave_m"]*split/spec["floors"];top=spec["top_m"]
     # Node all ring segments consistently at shared terrace boundary vertices.
     regions=[base,upper,*polygons(terrace)]
     def key(p):return tuple(round(float(x),8) for x in p)
@@ -77,13 +78,29 @@ def mesh(spec):
         for t in constrained_delaunay_triangles(g).geoms:
             xy=list(orient(t,-1. if role=="base" else 1.).exterior.coords)[:-1]
             add(role,[(x,y,h) for x,y in xy])
-    def walls(g,z0,z1):
-        for r in [g.exterior,*g.interiors]:
-            xy=list(r.coords)[:-1]
-            for a,b in zip(xy,xy[1:]+xy[:1]):
+    wall_records=[]
+    fp=Footprint(spec["building_id"],spec["footprint"]["exterior"])
+    observed_edges=[LineString([fp.exterior[j],fp.exterior[(j+1)%len(fp.exterior)]]) for ri,j in spec["party_edges"] if ri==0]
+    def walls(g,z0,z1,section,floor_interval):
+        for ri,r in enumerate([g.exterior,*g.interiors]):
+            xy=[key(p) for p in list(r.coords)[:-1]]
+            start=min(range(len(xy)),key=lambda i:xy[i])
+            xy=xy[start:]+xy[:start]
+            for ei,(a,b) in enumerate(zip(xy,xy[1:]+xy[:1])):
                 p=(*a,z0);q=(*b,z0);R=(*b,z1);s=(*a,z1)
+                first=len(tri)
                 add("wall",(p,q,R));add("wall",(p,R,s))
-    cap(base,0.,"base");walls(base,0.,z);walls(upper,z,top)
+                L=math.dist(a,b);line=LineString([a,b])
+                matches=[i for i,edge in enumerate(observed_edges) if line.intersection(edge.buffer(5e-7,cap_style=2)).length>1e-6]
+                # Conservative closed classification for any original party span.
+                wall_records.append(dict(id=f'{spec["building_id"]}:probe:{section}:wall:{ri}:{ei}',
+                    section=section,ring=ri,start=a,end=b,length=L,
+                    outward=((b[1]-a[1])/L,-(b[0]-a[0])/L),z0=z0,z1=z1,
+                    floors=floor_interval,party=bool(matches),party_source_indices=matches,
+                    triangle_indices=[first,first+1]))
+    cap(base,0.,"base")
+    walls(base,0.,z,"lower",[0,split])
+    walls(upper,z,top,"upper",[split,spec["floors"]])
     for g in terraces:cap(g,z,"terrace")
     cap(upper,top,"roof")
     directed=Counter((a,b) for _,t in tri for a,b in zip(t,t[1:]+t[:1]))
@@ -92,7 +109,19 @@ def mesh(spec):
     src=Polygon(spec["footprint"]["exterior"])
     assert base.symmetric_difference(src).area<1e-5
     assert abs(sum(g.area for g in terraces)+upper.area-base.area)<1e-5
+    # Each original party edge remains fully covered on both occupied bands.
+    for section in ("lower","upper"):
+        lines=[LineString([r["start"],r["end"]]) for r in wall_records if r["section"]==section and r["party"]]
+        covered=unary_union(lines).buffer(5e-7) if lines else Polygon()
+        assert all(edge.difference(covered).length<1e-6 for edge in observed_edges)
+    sections=[dict(id="lower",floors=[0,split],z=[0.,z],polygon=list(base.exterior.coords)[:-1]),
+              dict(id="upper",floors=[split,spec["floors"]],z=[z,top],polygon=list(upper.exterior.coords)[:-1])]
+    roof_regions=[dict(section="lower",role="terrace",z=z,exterior=list(g.exterior.coords)[:-1],
+                       holes=[list(h.coords)[:-1] for h in g.interiors]) for g in terraces]
+    roof_regions.append(dict(section="upper",role="roof",z=top,exterior=list(upper.exterior.coords)[:-1],holes=[]))
     return dict(building_id=spec["building_id"],vertices=v,triangles=tri,depth_m=depth,
+                sections=sections,section_walls=wall_records,roof_regions=roof_regions,
+                massing_kind="upper_setback" if spec["archetype"]=="terraced_aparthotel" else "two_storey_podium",
                 terrace_z=z,top_m=top,base_area=base.area,upper_area=upper.area,
                 terrace_area=sum(g.area for g in terraces),party_edges=len(spec["party_edges"]),
                 terrace_components=len(terraces),source="inferred experimental massing; not active")
