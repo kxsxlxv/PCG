@@ -5,7 +5,14 @@ import math
 from pathlib import Path
 import unittest
 from shapely.geometry import Polygon
-from stage35.plan_export import export_plan
+from stage35.adler_plan import export_adler
+from stage35.plan_export import skeleton_roof_shell
+
+
+def export_plan(spec):
+    # adler_generate.py normally places lab/stage35 on sys.path; use the
+    # identical shared export function directly under PYTHONPATH=src:lab.
+    return export_adler(spec, skeleton_roof_shell)
 from pcg.footprint import Footprint
 from pcg.archetype_lanes.garages import integration, design
 
