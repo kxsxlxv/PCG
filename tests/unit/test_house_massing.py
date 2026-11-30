@@ -44,6 +44,9 @@ class HouseMassingTests(unittest.TestCase):
         spec=dict(archetype=a.id,geo={"observations_osm":{"roof:levels":"1"}})
         shell,layout,profiles,record=roof_dormer(f,l,s,"gable",2.85,5.45,spec,p)
         self.assertIsNotNone(record)
+        self.assertEqual(record["style"],"cross_gable")
+        self.assertEqual(len(record["corners"]),5)
+        self.assertEqual(len([x for x in shell.surfaces if ":dormer:roof:" in x.id]),4)
         roofs=[Polygon([shell.vertices[i][:2] for i in x.vertices]) for x in shell.surfaces if x.role=="roof"]
         self.assertAlmostEqual(unary_union(roofs).symmetric_difference(f.polygon()).area,0.,places=6)
         self.assertAlmostEqual(sum(q.area for q in roofs),f.polygon().area,places=6)
