@@ -244,9 +244,12 @@ def allocate_modules(modules, shell, budget):
     if used+sum(map(cost,ordered))<=budget:
         return [dict(module,tris=cost(module)) for module in ordered],[]
     groups={}
+    assemblies={}
     primary,secondary=[],[]
     for module in ordered:
-        if module["kind"]=="stagger":
+        if module.get("assembly"):
+            assemblies.setdefault(module["assembly"],[]).append(module)
+        elif module["kind"]=="stagger":
             key=(module["facade"],round(module["u"],5),round(module["U"],5))
             groups.setdefault(key,[]).append(module)
         elif module["secondary"]:
@@ -257,7 +260,10 @@ def allocate_modules(modules, shell, budget):
     # avoids crowding every balcony into the lowest levels of the first wall.
     repeats=[groups[key] for key in sorted(groups,key=lambda key:stable(*key,"deck-stack"))]
     included,omitted=[],[]
-    for group in primary+repeats+secondary:
+    # Whole roofs/porches/landings are kept or omitted together. The
+    # roof edge and safe access outrank decorative sill/lintel modules.
+    atomic=[assemblies[key] for key in sorted(assemblies,key=lambda k:("main_eaves" not in k,k))]
+    for group in atomic+primary+repeats+secondary:
         total=sum(map(cost,group))
         if used+total <= budget:
             included.extend(dict(module,tris=cost(module)) for module in group)

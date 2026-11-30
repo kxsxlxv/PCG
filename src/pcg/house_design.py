@@ -171,6 +171,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             if upper-low>.08:
                 outer=max(low,upper-.25)
                 # If door is tall, use a shallow fall, never obstruct access.
+                assembly_start=len(modules)
                 if apron("veranda_cover" if wide else "porch_cover",u,U,upper,outer,depth):
                     if aid!="cantilever_villa":
                         n=max(1,math.ceil((U-u)/2.8))
@@ -179,6 +180,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                             box("porch_post",c-.055,c+.055,.025,outer-.12,depth-.15,depth-.035)
                     if wide:
                         box("veranda_floor",u,U,.01,.095,-.015,depth,secondary=False)
+                    for row in modules[assembly_start:]:row["assembly"]=fc.id+":porch"
         # Full-width continuous balconies on the public face; side balconies
         # only when that wall is long enough and has usable access.
         if aid in GALLERIES and fc.id!=stair_id and not fc.courtyard:
@@ -203,6 +205,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                         target.append((run_end-run_start,o.id,reverse,run_start,run_end,a,b))
             if target:
                 _,_,reverse,u,U,a,b=max(target)
+                assembly_start=len(modules)
                 if deck(a,b,pitch,1.10,"landing"):
                     box("stair",u,U,.02,pitch+.16,-.012,1.10,steps=n,reverse_steps=reverse)
                     # Two continuous sloped handrail cards and their end posts.
@@ -212,6 +215,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                     modules.append(dict(id=f"{fc.id}:stair_guard",kind="stair_guard",facade=fc.id,
                         u=u,U=U,z=z0,Z=z1,d0=0.,d1=1.10,guard=.95,material="pcg_cutout_balcony",
                         secondary=False))
+                    for row in modules[assembly_start:]:row["assembly"]=fc.id+":stair"
         # Flat-roof modern homes receive an articulated horizontal edge
         # and a separate entrance; no extra height above an observed top.
         if roof=="flat" and aid=="terrace_house" and not observed_height:
@@ -285,7 +289,7 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles):
                 h=[plane(t,a),plane(t,b),outer_z(b,B),outer_z(a,A)]
                 rows.append(dict(id=f"{fc.id}:roof_apron:{j}",kind="roof_apron",label="main_eave",
                     corners=corners,rim=h,z=min(h)-.12,Z=min(h),thickness=.12,
-                    material="roof",secondary=False))
+                    material="roof",secondary=False,assembly=footprint.building_id+":main_eaves"))
         # Reject overlapping offset strips instead of producing coplanar faces.
         for j,a in enumerate(rows):
             pa=Polygon(a["corners"])
