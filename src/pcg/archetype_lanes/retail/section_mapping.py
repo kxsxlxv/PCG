@@ -12,6 +12,24 @@ from shapely.geometry import Polygon
 from pcg.footprint import Footprint
 from .occupied_podium import prototype,rounded
 
+def roof_polygons(shape):
+    """Canonical metric exterior and hole rings for an exposed roof partition."""
+    from shapely.geometry.polygon import orient
+    if shape.is_empty or not shape.is_valid or shape.geom_type not in ("Polygon","MultiPolygon"):
+        raise ValueError("Invalid exposed roof partition")
+    def ring(coords):
+        pts=[tuple(map(float,p)) for p in list(coords)[:-1]]
+        i=min(range(len(pts)),key=pts.__getitem__)
+        return pts[i:]+pts[:i]
+    parts=[shape] if shape.geom_type=="Polygon" else list(shape.geoms)
+    result=[]
+    for part in parts:
+        part=orient(part,sign=1.)
+        result.append(dict(exterior=ring(part.exterior.coords),
+                           holes=sorted(ring(h.coords) for h in part.interiors)))
+    return sorted(result,key=lambda p:(p["exterior"],p["holes"]))
+
+
 def section_mapping(case):
     model=prototype(case)
     if model is None:return None
@@ -102,8 +120,11 @@ def section_mapping(case):
                 if o["role"]=="door" and (section!=lower or o["floor"]!=0):raise ValueError("Elevated door")
                 if any(q.intersection(x).area>1e-8 for x in apertures):raise ValueError("Overlapping section apertures")
                 apertures.append(q)
-    return dict(schema="a03.occupied-section-research.v1",building_id=bid,
-                sections=sections,roof_faces=[dict(section=lower["id"],role="exposed_podium_roof",z=lower["Z"],
-                    area_m2=base.difference(inner).area,accessible=False),
-                    dict(section=upper["id"],role="upper_roof",z=upper["Z"],area_m2=inner.area,accessible=False)],
+    exposed=base.difference(inner)
+    return dict(schema="a03.occupied-section-research.v2",building_id=bid,
+                sections=sections,roof_faces=[dict(id=lower["id"]+":roof:exposed",section=lower["id"],
+                    role="exposed_podium_roof",z=lower["Z"],polygons=roof_polygons(exposed),
+                    area_m2=exposed.area,accessible=False),
+                    dict(id=upper["id"]+":roof:top",section=upper["id"],role="upper_roof",
+                    z=upper["Z"],polygons=roof_polygons(inner),area_m2=inner.area,accessible=False)],
                 source=model["source"],native_activation=False,triangles=model["audit"]["triangles"])
