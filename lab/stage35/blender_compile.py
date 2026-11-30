@@ -24,7 +24,7 @@ import bpy
 from mathutils import Vector
 
 MATERIAL_KEYS = ("wall", "roof", "concrete", "balcony_slab", "guard", "glass_proxy", "pcg_cutout_balcony")
-ROLE_MAT = {"base": "concrete", "wall": "wall", "roof": "roof"}
+ROLE_MAT = {"base": "concrete", "wall": "wall", "roof": "roof", "ground_pad": "concrete", "soffit": "concrete"}
 BUDGET = 1800
 
 
