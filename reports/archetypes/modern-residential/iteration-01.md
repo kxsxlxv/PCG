@@ -17,7 +17,22 @@ User provided ten photo/visualization references: regular industrial slab with c
 | horizontal_terraces | way:761519259 | continuous balcony runs and horizontal emphasis; true terrace setbacks need separate massing hook |
 | landmark_fins | way:270205134 | strong vertical fins on solid piers, restrained nonrandom accents |
 
-Visually inspected Stage37 perspectives industrial_grid-01 and glass_corner_tower-01: large blind surfaces on former (may be valid adjacent party walls exposed in spaced gallery; inspect actual flags before claiming defect), office-like uniform glass grid / weak residential expression on latter. Nine perspective files retrieved but same-name mounts overwrote previous images; remaining visual review NOT complete. No new native screenshots yet. Stage37 rejected by owner; its old data is comparison evidence only.
+Visually inspected one native Stage37 perspective per profile (10/10). Private montage retained outside public Git. Stage37 rejected by owner; old images are comparison evidence only, not current output.
+
+| Profile | Baseline visual findings |
+|---|---|
+| industrial_grid | Aged greenish finish; oversized blank surfaces; verify party flags before altering openings. |
+| sectional_entrances | Generic yellow slab, weak vertical section and entry articulation. |
+| staggered_balconies | Small dark box-like guards, weak relationship between balcony rhythm and facade. |
+| brick_deep_bays | Generic grey grid, masonry and deep reveals visually unconvincing. |
+| perimeter_urban | Irregular outline retained, but homogeneous tan old-stock appearance. |
+| stacked_frame | Rectangular box with weak multi-storey grouping. |
+| transitional_loggia | Strong blue horizontal bands instead of a convincing vertical glazed-stack identity. |
+| glass_corner_tower | Office-like uniform glazing, little corner hierarchy. |
+| horizontal_terraces | Curved/segmented outline, discontinuous short balcony runs, weak horizontal composition. |
+| landmark_fins | Uniform pale waffle-like grid; no convincing larger-scale grouping or crown. |
+
+These are appearance diagnoses, not verified GIS attributes. No new native screenshots yet.
 
 ## Implementation boundary
 Owned grammar module reuses canonical Profile/ArchitecturePlan and bay fitter, keeps exact floor levels, footprint digest, party walls and one centered opening per cell. Distinct physical aperture dimensions, section stair rhythm, short-facet fit, coherent candidate finish rectangles, two-floor external balcony patterns, horizontal runs, obstacle-aware guard envelopes and AC candidates. Open rail alpha-cutout uses existing module schema. No faux enclosed glazing. Roof trim below top, true parapet/roof core and stepped massing not implemented in this slice. Selection is an opt-in prior; it abstains for known pre-1990 and incompatible roof. Existing dispatcher is unchanged, so old stock is unaffected and the new grammar is NOT active in normal export.
@@ -26,3 +41,9 @@ Shared hooks requested in coordinator issue #1: dispatch only for modern apartme
  
 ## Verification
 Unit tests supplied for ten profiles, bounds, deterministic plans, grid alignment, guards, obstacle intersection, concavity/courtyard and era/scope. Exact integration tests and triangle budgets NOT RUN at authoring. Full repo test and ownership CI to be recorded separately; no native request, no change to shared code, no production scene. Real acceptance must stratify 24–40 unique IDs after 6–12 targeted cases and use common oracle and native screenshot protocol. A01 status DESIGN, not CPU_PASS or visual acceptance.
+
+## Initial CI and static review
+- Prototype commit `b2ea827d6b47570d01cc92b231f9de0ec223a01c`: ownership PASS [46508007486](https://github.com/kxsxlxv/PCG/actions/runs/46508007486). Draft PR [#25](https://github.com/kxsxlxv/PCG/pull/25).
+- Visual Lab [46508503665](https://github.com/kxsxlxv/PCG/actions/runs/46508503665): FAIL. 100 discovered tests, 97 pass, three pre-existing test modules fail importing `stage35` with `PYTHONPATH=src`. Lane tests not discovered. Shared CI correction requested in native coordinator issue #1, comment 7291314352. No shared workflow edits by A01.
+- Static follow-up: align paired pattern with its two-floor assembly grouping, reject opaque attachment/opening overlap, keep crown below observed top and clear of windows. Added regression assertions. Not yet executed.
+- Native capture helper writes into project data; use reviewed isolated native harness only. No execution request until coordinator approval. No CPU_PASS, native PASS or visual acceptance claimed.

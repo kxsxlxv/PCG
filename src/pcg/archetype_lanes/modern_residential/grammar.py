@@ -210,6 +210,11 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         if not (.045 <= u < U <= fc.length - .045 and U-u >= .08 and Z-z >= .025
                 and z >= 0 and Z+guard <= eave + 1e-8 and depth > 0):
             return False
+        # Opaque attachment bodies must not mask canonical openings. Guard
+        # envelopes are intentionally in front of their accessible windows.
+        if any(min(U,o.u+o.width) > max(u,o.u)+1e-7 and
+               min(Z,o.z+o.height) > max(z,o.z)+1e-7 for o in fc.openings):
+            return False
         shape = Polygon([fc.point(x, 0, -d)[:2] for x, d in
                          ((u,0),(U,0),(U,depth),(u,depth))])
         if shape.intersection(poly).area > 1e-6 or any(shape.intersection(g).area > 1e-6 for g in obstacles):
@@ -251,7 +256,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                         choose = (
                             s.balcony == "rare" and fc.id == front_id and (bay+phase)%7 == 0 or
                             s.balcony == "columns" and (bay+phase)%s.group == 1 or
-                            s.balcony == "paired" and (bay+phase+(floor//2)*2)%s.group == 1 or
+                            s.balcony == "paired" and (bay+phase+((floor-1)//2)*2)%s.group == 1 or
                             s.balcony == "corner" and fc.id == front_id and idx in (0,len(ops)-1)
                         )
                         if choose:
@@ -303,6 +308,6 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         # Roof trim stays below the observed/inferred top. A real parapet
         # needs coordinated shell height accounting, not an added storey.
         if roof=="flat":
-            add(fc,"crown",.05,fc.length-.05,eave-.24,eave-.06,.12,
+            add(fc,"crown",.05,fc.length-.05,eave-.12,eave-.025,.12,
                 secondary=False)
     return modules

@@ -45,6 +45,9 @@ class TestModernResidential(unittest.TestCase):
                     self.assertLessEqual(m["Z"]+m.get("guard",0),36.+1e-8)
                     fc=next(f for f in x.facades if f.id==m["facade"])
                     self.assertFalse(fc.party)
+                    for o in fc.openings:
+                        self.assertFalse(min(m["U"],o.u+o.width)>max(m["u"],o.u)+1e-7 and
+                                         min(m["Z"],o.z+o.height)>max(m["z"],o.z)+1e-7)
                     shape=Polygon([fc.point(u,0,-d)[:2] for u,d in
                                    ((m["u"],0),(m["U"],0),(m["U"],m["d1"]),(m["u"],m["d1"]))])
                     self.assertLess(shape.intersection(self.f.polygon()).area,1e-6)
@@ -79,6 +82,20 @@ class TestModernResidential(unittest.TestCase):
             self.assertLess(shape.intersection(obstacle).area,1e-6)
         self.assertEqual(x.footprint_digest,f.digest())
         self.assertTrue(any(fc.courtyard for fc in x.facades))
+
+    def test_paired_balcony_pattern(self):
+        a=BY_ID["staggered_balconies"]
+        x,front,_=plan(self.f,a,12,36.,set(),42)
+        modules=attachments(self.f,x,front,a,42,"flat",36.,True)
+        by_facade={}
+        for m in modules:
+            if m.get("guard"):
+                floor=round(m["z"]/3.)
+                by_facade.setdefault(m["facade"],{}).setdefault(floor,set()).add(round(m["u"],5))
+        self.assertTrue(by_facade)
+        for bands in by_facade.values():
+            for i in range(1,11,2):
+                self.assertEqual(bands.get(i,set()),bands.get(i+1,set()))
 
     def test_era_and_scope(self):
         self.assertIsNone(select(self.f,1,9,1980,"flat"))
