@@ -86,6 +86,21 @@ def verify(folder,case,previous=None):
         assert abs(upper.difference(lower).area-c["occupied_cantilever_area_m2"])<1e-6
         assert c["occupied_cantilever_area_m2"]>=2.1
         assert any(part["role"]=="soffit" for part in shell)
+    composition=plan.get("house_composition")
+    if composition:
+        patch=Polygon(composition["corners"])
+        actual=unary_union([Polygon([p[:2] for p in tri]) for part in shell
+                            if part["role"]=="roof" and ":roof:cross_gable:" in part["module"]
+                            for tri in part["triangles"]])
+        assert actual.symmetric_difference(patch).area/max(1.,patch.area)<1e-5
+        assert patch.area>=5 and composition["crest_m"]<case["top_m"]
+        assert any(o["z"]>=case["eave_m"] for fc in faces if fc["id"]==composition["facade"] for o in fc["openings"])
+    if step and step.get("wing"):
+        wing=Polygon(step["wing"]["ring"])
+        assert abs(wing.area-step["wing"]["area_m2"])<1e-6
+        assert Polygon(step["upper_ring"]).buffer(1e-6).covers(wing)
+        assert polygon.buffer(1e-6).covers(wing)
+    panoramic=[o for fc in faces for o in fc["openings"] if o["role"]=="window" and o["width"]>=2.4 and o["height"]>=2.2]
     hashes={tier:digest(folder/f"{tier}.pcgm") for tier in ("Near","Lite")}
     if previous and (previous/folder.name/"Near.pcgm").exists():
         assert all(digest(previous/folder.name/f"{tier}.pcgm")==value for tier,value in hashes.items())
@@ -96,7 +111,7 @@ def verify(folder,case,previous=None):
                 surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
                 holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
                 concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
-                footprint_error=footprint_error,step_mass=step,dormer=dormer,roof_appearance=plan.get("roof_appearance"),sha256=hashes)
+                footprint_error=footprint_error,step_mass=step,dormer=dormer,house_composition=composition,panoramic_windows=len(panoramic),roof_appearance=plan.get("roof_appearance"),sha256=hashes)
 
 
 def main():
