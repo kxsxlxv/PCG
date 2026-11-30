@@ -144,20 +144,21 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 return
             occupied.append((shape,z,Z))
             modules.append(dict(id=f"{fc.id}:retail:{kind}:{len(modules)}",
-                kind=kind,facade=fc.id,u=u,U=U,z=z,Z=Z,d0=0.,d1=d,
+                kind=kind,facade=fc.id,u=u,U=U,z=z,Z=Z,d0=-.015,d1=d,
                 material=material,secondary=secondary))
         if door and front_wall:
             # Cantilever canopy, no fabricated supports extending into the street.
-            z=door.z+door.height+.09
+            u,U=max(.08,door.u-.55),min(L-.08,door.u+door.width+.55)
+            z=max(o.z+o.height for o in fc.openings if o.floor==0 and
+                  u<o.u+o.width+.025 and U>o.u-.025)+.055
             depth={N:.9,M:1.55,G:1.8,C:1.35}[key]
-            box("retail_canopy",max(.08,door.u-.55),min(L-.08,door.u+door.width+.55),
-                z,min(z+.21,eave-.02),depth)
+            box("retail_canopy",u,U,z,min(z+.15,pitch-.20,eave-.02),depth)
         # Below the cap, preserving even observed building height.
         if roof=="flat":
             box("retail_coping",.08,L-.08,eave-.17,eave-.015,.105)
         if key in (N,M,C) and front_wall:
-            z=pitch-.42
-            box("retail_fascia",.13,L-.13,z,z+.26,.12,"guard")
+            z=pitch-.30
+            box("retail_fascia",.13,L-.13,z,z+.22,.12,"guard")
         if key==G and fc.openings:
             # Horizontal opaque spandrel stripes between the actual apertures.
             for f in range(1,len(layout.floor_levels)-1):
@@ -185,11 +186,11 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         corners=[(x+tx*u-ty*v,y+ty*u+tx*v) for u,v in
                  ((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))]
         q=Polygon(corners)
-        if not poly.buffer(-.35).covers(q) or not free(q,eave,eave+h,False):
+        if not poly.buffer(-.35).covers(q) or not free(q,eave-.025,eave+h,False):
             return
-        occupied.append((q,eave,eave+h))
+        occupied.append((q,eave-.025,eave+h))
         modules.append(dict(id=f"{footprint.building_id}:retail:{kind}:{len(modules)}",
-            kind=kind,corners=corners,z=eave,Z=eave+h,material=mat,secondary=secondary))
+            kind=kind,corners=corners,z=eave-.025,Z=eave+h,material=mat,secondary=secondary))
     if key in (C,M,G) and area>=180:
         n=min(3,max(1,int(area/450)))
         w=min(8.,max(2.8,L*.16))
