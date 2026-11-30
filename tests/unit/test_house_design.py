@@ -114,3 +114,19 @@ class HouseArchitectureTests(unittest.TestCase):
         strips=[Polygon(m["corners"]) for m in house_roof_trim(f,s,aprons,"hip",8.) if m["kind"]=="flashing"]
         self.assertGreaterEqual(len(strips),8)
         self.assertAlmostEqual(sum(p.area for p in strips),unary_union(strips).area,places=5)
+
+    def test_downpipes_attach_to_actual_horizontal_eaves(self):
+        from stage35.adler_plan import connect_house_downpipes
+        f,a,l,front=self.make("gable_cottage",[(0,0),(12,0),(12,8),(0,8)],1,2.85)
+        s=triangulate_roof(profile_roof(f,2.85,2.2,"gable"))
+        aprons,_=house_design.roof_aprons(f,l,s,a,"gable",[])
+        modules=adler.attachments(f,l,front,a,3701,"gable",2.85,False)
+        rows=connect_house_downpipes(f,l,modules,aprons,[])
+        pipes=[m for m in rows if m["kind"]=="downpipe"]
+        self.assertEqual(len(pipes),2)
+        for p in pipes:
+            c=next(x for x in rows if x["kind"]=="gutter_connector" and x["assembly"]==p["assembly"])
+            self.assertEqual(c["facade"],p["facade"])
+            self.assertTrue(c["z"]<p["Z"]<c["Z"])
+            self.assertGreater(c["d1"],p["d1"])
+            self.assertTrue(any(x["facade"]==p["facade"] and abs(x["rim"][2]-x["rim"][3])<.04 for x in aprons))
