@@ -111,7 +111,10 @@ class Builder:
                 centroid = Vector((0, 0, 0))
         flip = []
         for s in shell["surfaces"]:
-            mat = ROLE_MAT.get(s["role"], "wall")
+            # Occupied setback terrace remains a roof shell for GIS union
+            # verification, but receives the shared paving material class.
+            terrace=facades is not None and s["role"]=="roof" and ":terrace:" in s["id"]
+            mat = "concrete" if terrace else ROLE_MAT.get(s["role"], "wall")
             vs = [vids[i] for i in s["verts"]]
             if len(vs) < 3:
                 continue
@@ -119,7 +122,7 @@ class Builder:
             f.smooth = False
             f.material_index = self.mat[mat]
             if facades is not None:
-                self.mark(s["id"], s["role"], "shell", mat)
+                self.mark(s["id"], s["role"], "shell", "terrace_paving" if terrace else mat)
                 f[self.layout] = self.semantic_id
             a, b, c = vs[0].co, vs[1].co, vs[2].co
             n = (b - a).cross(c - a)
