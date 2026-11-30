@@ -214,8 +214,9 @@ def annex_house(f,archetype,floors,eave,top,party,seed,obstacles):
             wing=poly.difference(core)
             if wing.geom_type!="Polygon" or wing.area<10 or not .13<=wing.area/poly.area<=.34:continue
             # A high side wall needs the same observed crest and a valid hip.
-            upper=Footprint(f.building_id+":upper",list(core.exterior.coords)[:-1])
-            try:mass=massing.build_massing(upper,z,"hip",top-eave)
+            try:
+                upper=Footprint(f.building_id+":upper",list(core.exterior.coords)[:-1])
+                mass=massing.build_massing(upper,z,"hip",top-eave)
             except ValueError:continue
             if mass.actual_roof!="hip":continue
             def height(p):return z-rise*(1-min(1.,max(0.,((p[0]-a[0])*n[0]+(p[1]-a[1])*n[1])/dep)))
@@ -323,7 +324,7 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
             v,z=max(samples,key=lambda x:x[0]);g=(z-eave)/v
             for c in sorted(centers,key=lambda x:abs(x-L*.5)):
                 c=round(c,8)
-                for w in ((4.2,5.0,3.6) if stable(f.building_id,spec["seed"],"gable-span")%2 else (5.0,4.2,3.6)):
+                for w in ((4.2,5.0,3.6) if stable(f.building_id,spec.get("seed",0),"gable-span")%2 else (5.0,4.2,3.6)):
                     lo=round(c-w/2,8);hi=round(c+w/2,8)
                     if lo<.65 or hi>L-.65:continue
                     peak=top-.09
