@@ -210,17 +210,20 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                         depth={"villa_loggia":1.65,"private_guesthouse":.92,
                                "courtyard_house":1.38,"exterior_stair_house":1.05,
                                "terrace_house":1.50}[aid]
+                        # Side galleries read as shallow cantilevered balconies,
+                        # not a continuous cage of posts around the entire villa.
+                        if aid=="villa_loggia" and not is_front:depth=.92
                         z=layout.floor_levels[floor]
                         row=deck(a,b,z,depth)
-                        if row and aid=="villa_loggia":
+                        if row and aid=="villa_loggia" and is_front:
                             assembly=fc.id+f":villa_gallery:{floor}:{j}"
                             row["assembly"]=assembly
-                            n=max(1,math.ceil((b-a)/3.2))
+                            n=max(1,math.ceil((b-a)/3.8))
                             for k in range(n+1):
                                 c=a+.10+(b-a-.20)*k/n
-                                box("gallery_column",c-.075,c+.075,
+                                box("gallery_column",c-.115,c+.115,
                                     max(.025,z-pitch+.16 if floor>1 else .025),z,
-                                    depth-.18,depth-.03,assembly=assembly)
+                                    depth-.28,depth-.05,assembly=assembly)
         # Masonry corner piers and storey stringcourses: never cover an
         # aperture or a party wall.
         if aid in {"plastered_hip","gable_cottage","brick_veranda","mansard_cottage","deep_eave_house"} and is_front:
