@@ -178,10 +178,15 @@ def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="cover
     if entry:
         i=entry["edge"][1];a,b=footprint.exterior[i],footprint.exterior[(i+1)%len(footprint.exterior)]
         L=math.dist(a,b);t=((b[0]-a[0])/L,(b[1]-a[1])/L)
-        q=LineString([(a[0]+u*t[0],a[1]+u*t[1]) for u in (entry["u"],entry["U"])]).buffer(.60,cap_style=2).intersection(p)
+        # Subtract the un-clipped clearance prism from the already clipped
+        # guards. Clipping it first can leave an oblique boundary sliver
+        # connected across the whole entrance (GEOS floating intersections).
+        q=LineString([(a[0]+u*t[0],a[1]+u*t[1]) for u in (entry["u"],entry["U"])]).buffer(.60,cap_style=2)
         if q.intersection(unary_union([wall,col])).area>1e-7:
             raise ValueError("inferred parking access obstructed by structural support")
         ground_guard=guard.difference(q);ground_post=post.difference(q)
+        if ground_guard.intersection(q.buffer(-1e-8)).area>1e-8 or ground_post.intersection(q.buffer(-1e-8)).area>1e-8:
+            raise ValueError("ground access guard clearance not achieved")
     slab=.26
     out=[Solid("deck",p,0.,slab)]
     def add(role,shape,low,high):
