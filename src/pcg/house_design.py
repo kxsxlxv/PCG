@@ -53,6 +53,15 @@ def plan(footprint,archetype,floors,eave,party,seed,front):
         if not is_front and archetype.id not in MODERN:
             w*=.84 if archetype.id!="private_guesthouse" else .95
             h*=.93;spacing*=1.08
+        # Broad modern glazing on the public face and full-height room
+        # glazing on villa sides. Preserve bay pitch and structural piers.
+        if archetype.id in MODERN:
+            if is_front:
+                w=3.10 if archetype.id=="cantilever_villa" else 2.45
+                spacing=w+.38
+                sill=.18;h=min(2.62,pitch-.32);margin=.36
+            elif archetype.id=="cantilever_villa":
+                sill=.22;h=min(2.45,pitch-.36)
         # Narrow facade still gets a real usable aperture instead of blank wall.
         margin=min(margin,max(.20,(length-.52)*.25))
         w=min(w,max(.48,length-2*margin))
