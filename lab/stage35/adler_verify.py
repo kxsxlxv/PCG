@@ -74,6 +74,16 @@ def verify(folder,case,previous=None):
     assert report["Lite"]["triangles"]<=min(plan["lite_budget"],report["Near"]["triangles"])
     if plan["use"]=="house":
         assert report["Near"]["triangles"]<=1500
+    far=read(folder/"semantic-input-Far.json")["plan"]
+    assert 0<report["Far"]["triangles"]<=min(300,report["Lite"]["triangles"])
+    assert report["Far"]["components"]==[]
+    assert all(p["kind"]=="shell" for p in far["parts"])
+    # Primary shell is identical, including the actual roof profile and
+    # concave/stepped volumes. Compare exact canonical triangle sets.
+    def shell_faces(recipe):
+        return sorted((p["module"],p["role"],tuple(sorted(tuple(sorted(tuple(v) for v in tri)) for tri in p["triangles"]))) for p in recipe["parts"] if p["kind"]=="shell")
+    assert shell_faces(far)==shell_faces(recipe)
+    assert sum(len(p["triangles"]) for p in far["parts"])==report["Far"]["triangles"]
     shell=[part for part in recipe["parts"] if part["kind"]=="shell"]
     xy=plan["footprint"]
     polygon=Polygon(xy["exterior"],xy["holes"])
@@ -196,13 +206,13 @@ def verify(folder,case,previous=None):
                 rect=Polygon([(o["u"],o["z"]),(o["u"]+o["width"],o["z"]),(o["u"]+o["width"],o["z"]+o["height"]),(o["u"],o["z"]+o["height"])])
                 assert actual.buffer(1e-5).covers(rect)
     panoramic=[o for fc in faces for o in fc["openings"] if o["role"]=="window" and o["width"]>=2.4 and o["height"]>=2.2]
-    hashes={tier:digest(folder/f"{tier}.pcgm") for tier in ("Near","Lite")}
+    hashes={tier:digest(folder/f"{tier}.pcgm") for tier in ("Near","Lite","Far")}
     if previous and (previous/folder.name/"Near.pcgm").exists():
         assert all(digest(previous/folder.name/f"{tier}.pcgm")==value for tier,value in hashes.items())
     return dict(case=folder.name,id=case["building_id"],use=plan["use"],archetype=plan["archetype"],
                 source=plan["geo"]["selection"],roof_requested=plan["roof_requested"],
                 roof_actual=plan["roof_actual"],roof_fallback=plan["fallback_reason"],
-                near=report["Near"]["triangles"],lite=report["Lite"]["triangles"],
+                near=report["Near"]["triangles"],lite=report["Lite"]["triangles"],far=report["Far"]["triangles"],far_surfaces=report["Far"]["surfaces"],
                 surfaces=report["Near"]["surfaces"],components=dict(Counter(c["type"] for c in report["Near"]["components"])),
                 holes=len(xy["holes"]),party_facades=sum(f["party"] for f in faces),
                 concave=polygon.area<.97*polygon.convex_hull.area,balcony_doors=len(doors),
