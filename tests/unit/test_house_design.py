@@ -130,3 +130,15 @@ class HouseArchitectureTests(unittest.TestCase):
             self.assertTrue(c["z"]<p["Z"]<c["Z"])
             self.assertGreater(c["d1"],p["d1"])
             self.assertTrue(any(x["facade"]==p["facade"] and abs(x["rim"][2]-x["rim"][3])<.04 for x in aprons))
+
+    def test_modern_short_front_keeps_living_room_glazing_beside_door(self):
+        for name in ("cantilever_villa","terrace_house"):
+            f=Footprint("fixture",[(0,0),(7.4,0),(7.4,6),(0,6)])
+            a=adler.BY_ID[name]
+            l,front,_=adler.plan(f,a,2,7.,(),3701)
+            fc=next(x for x in l.facades if x.id.endswith(":facade:"+str(front[0])+":"+str(front[1])))
+            door=next(o for o in fc.openings if o.role=="door")
+            windows=[o for o in fc.openings if o.floor==0 and o.role=="window"]
+            self.assertGreaterEqual(len(windows),2)
+            self.assertTrue(any(o.u+o.width<door.u for o in windows))
+            self.assertTrue(any(o.u>door.u+door.width for o in windows))
