@@ -436,7 +436,10 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles,depth_by_facade=
                     if edge.distance(point)<1e-6:
                         u=edge.project(point)
                         if 1e-5<u<fc.length-1e-5:cuts.append(u)
-            cuts=sorted({round(x,7) for x in cuts})
+            # Keep original facade endpoints bit-identical across adjacent
+            # eaves. Rounding the length can move the terminal interpolation
+            # by ~1e-7 m, enough to split a topological miter key.
+            cuts=[0.,*sorted({round(x,7) for x in cuts[2:]}),fc.length]
             # A skew verge cannot simply extrude a ridge crossing along
             # its wall normal: that moves it off the intersection of the
             # two real roof planes and creates a kink in the outer crest.
@@ -461,7 +464,8 @@ def roof_aprons(footprint,layout,shell,archetype,roof,obstacles,depth_by_facade=
             offsets={u:crease_offset(u) for u in cuts[1:-1]}
             for j,(u,U) in enumerate(zip(cuts,cuts[1:])):
                 if U-u<1e-5:continue
-                a,b=tuple(edge.interpolate(u).coords[0]),tuple(edge.interpolate(U).coords[0])
+                a=p if j==0 else tuple(edge.interpolate(u).coords[0])
+                b=q if j==len(cuts)-2 else tuple(edge.interpolate(U).coords[0])
                 m=Point(edge.interpolate((u+U)/2))
                 ts=[t for t in triangles if t[0].distance(m)<1e-5]
                 if not ts:bad.add(i);continue
