@@ -202,17 +202,6 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
         cap=.54 if a.finish in {"masonry","stone"} else .36
         crown_z=max(eave-cap,highest+.045)
         add("crown",.08,fc.length-.08,crown_z,eave-.015,.28 if a.finish in {"masonry","stone"} else .20)
-        if a.finish in {"masonry","stone"}:
-            # Base band is divided at the entrance. No crossing a doorway.
-            base_top=min(.36,min((o.z for o in fc.openings if o.role=="window"),default=.36)-.04)
-            runs=[(.08,fc.length-.08)] if door is None else [(.08,door.u-.045),(door.u+door.width+.045,fc.length-.08)]
-            for u,U in runs:
-                add("belt",u,U,.035,base_top,.16)
-        if "belt" in a.modules or a.id=="civic_block":
-            stride=max(1,math.ceil(floors/16))
-            for i in range(stride,floors,stride):
-                add("belt",.08,fc.length-.08,i*pitch-.15,i*pitch+.065,
-                    .22 if a.id=="modern_ribbon" else .13,secondary=False)
         if "piers" in a.modules:
             # Find intervals clear of ALL openings, including ground-floor
             # windows and entrance. Full-height structural rhythm rather
@@ -233,6 +222,30 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                 center=(lo+hi)*.5
                 add("piers",center-width*.5,center+width*.5,.035,crown_z-.035,
                     .34 if major else .19,secondary=not major)
+        def band(z,Z,depth,runs=None):
+            # Piers and portal are primary structural elements. Fit bands
+            # around them rather than allowing a band to suppress all piers.
+            spans=[(.08,fc.length-.08)] if runs is None else list(runs)
+            for m in result:
+                if m.get("facade")!=fc.id or m["kind"] not in {"piers","frame","canopy"} or z>=m["Z"]-1e-7 or Z<=m["z"]+1e-7:
+                    continue
+                lo,hi=m["u"]-.016,m["U"]+.016
+                split=[]
+                for u,U in spans:
+                    if hi<=u or lo>=U:split.append((u,U));continue
+                    if lo-u>=.06:split.append((u,lo))
+                    if U-hi>=.06:split.append((hi,U))
+                spans=split
+            for u,U in spans:
+                add("belt",u,U,z,Z,depth,secondary=False)
+        if a.finish in {"masonry","stone"}:
+            base_top=min(.36,min((o.z for o in fc.openings if o.role=="window"),default=.36)-.04)
+            runs=[(.08,fc.length-.08)] if door is None else [(.08,door.u-.045),(door.u+door.width+.045,fc.length-.08)]
+            band(.035,base_top,.16,runs)
+        if "belt" in a.modules or a.id=="civic_block":
+            stride=max(1,math.ceil(floors/16))
+            for i in range(stride,floors,stride):
+                band(i*pitch-.15,i*pitch+.065,.22 if a.id=="modern_ribbon" else .13)
     return result
 
 def appearance_intent(footprint,archetype,seed,year=None):
