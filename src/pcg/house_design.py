@@ -1,0 +1,307 @@
+"""Adler private-house grammar, revision 2.
+
+Keep GIS shell, facade ABI and actual heights. Detail modules express construction
+rather than decorating every edge with the same slab. All dimensions in metres.
+No unique raster resources. The old non-house grammar stays untouched.
+"""
+from dataclasses import replace
+import math
+from shapely.geometry import Polygon, Point, LineString
+from .architecture import Profile, plan_facades
+from .archetypes import stable
+
+# Width, height, sill, pitch, margin; front and service-side profiles.
+# These are design priors, not a reconstruction of a specific photographed address.
+FRONT={
+    "plastered_hip":(1.38,1.48,.78,2.38,.67),
+    "gable_cottage":(1.22,1.42,.78,2.28,.62),
+    "brick_veranda":(1.40,1.40,.77,2.25,.62),
+    "block_garage_house":(1.32,1.35,.84,2.60,.60),
+    "mansard_cottage":(1.22,1.30,.65,2.25,.62),
+    "villa_loggia":(1.72,1.85,.45,2.56,.60),
+    "exterior_stair_house":(1.38,1.52,.68,2.60,.63),
+    "terrace_house":(1.75,1.75,.48,2.55,.60),
+    "cantilever_villa":(2.48,2.32,.22,2.95,.40),
+    "deep_eave_house":(1.34,1.48,.75,2.50,.65),
+    "courtyard_house":(1.38,1.52,.72,2.45,.63),
+    "private_guesthouse":(1.54,1.65,.55,2.38,.54),
+}
+MODERN={"cantilever_villa","terrace_house"}
+GALLERIES={"villa_loggia","private_guesthouse","courtyard_house","exterior_stair_house","terrace_house"}
+
+def stair_edge(footprint,front,party,pitch):
+    ring=footprint.exterior
+    run=math.ceil((pitch+.16)/.20)*.20
+    candidates=[(math.dist(a,b),-i) for i,(a,b) in enumerate(zip(ring,ring[1:]+ring[:1]))
+                if (0,i)!=front and (0,i) not in party and math.dist(a,b)>=run+2.0]
+    return (0,-max(candidates)[1]) if candidates else None
+
+def garage_interval(face):
+    door=next((o for o in face.openings if o.role=="door"),None)
+    ranges=[(.23,face.length-.23)] if door is None else [
+        (.23,door.u-.28),(door.u+door.width+.28,face.length-.23)]
+    a,b=max(ranges,key=lambda ab:ab[1]-ab[0])
+    width=min(3.10,b-a)
+    return (a+(b-a-width)*.5,a+(b-a+width)*.5) if width>=2.15 else None
+
+def plan(footprint,archetype,floors,eave,party,seed,front):
+    pitch=eave/floors
+    stairs=stair_edge(footprint,front,party,pitch) if archetype.id=="exterior_stair_house" else None
+    def profile_for(key,length):
+        w,h,sill,spacing,margin=FRONT[archetype.id]
+        is_front=key==front
+        if not is_front and archetype.id not in MODERN:
+            w*=.84 if archetype.id!="private_guesthouse" else .95
+            h*=.93;spacing*=1.08
+        # Narrow facade still gets a real usable aperture instead of blank wall.
+        margin=min(margin,max(.20,(length-.52)*.25))
+        w=min(w,max(.48,length-2*margin))
+        sill=min(sill,max(.22,pitch-.62))
+        h=min(h,pitch-sill-.075)
+        h=max(.30,h)
+        return Profile(archetype.id,w,h,sill,max(w+.24,spacing),margin,1.02,
+                       min(2.12,pitch-.11),.14)
+    profiles={}
+    for ri,ring in enumerate((footprint.exterior,*footprint.holes)):
+        for ei,(a,b) in enumerate(zip(ring,ring[1:]+ring[:1])):
+            profiles[(ri,ei)]=profile_for((ri,ei),math.dist(a,b))
+    profile=profiles.get(front,next(iter(profiles.values())))
+    def slot(r,e,f,b,c,length):
+        key=(r,e)
+        if key==stairs and f==0:return "blank"
+        if key!=front and c>=4 and archetype.id in {"gable_cottage","plastered_hip","deep_eave_house","block_garage_house"}:
+            # One occasional service/storage bay; do not make an entire blank wall.
+            if b==c-2 and stable(footprint.building_id,seed,r,e,"service")%3==0:return "blank"
+        return "window"
+    layout=plan_facades(footprint,eave,floors,profile,entrance_edge=front,
+                       party_edges=party,slot_policy=slot,facade_profiles=profiles)
+    if archetype.id=="block_garage_house" and front is not None:
+        fid=f"{footprint.building_id}:facade:{front[0]}:{front[1]}"
+        faces=[]
+        for fc in layout.facades:
+            gate=garage_interval(fc) if fc.id==fid else None
+            if gate:
+                a,b=gate
+                fc=replace(fc,openings=tuple(o for o in fc.openings if not
+                    (o.floor==0 and o.role=="window" and o.u<b+.09 and o.u+o.width>a-.09)))
+            faces.append(fc)
+        layout=replace(layout,facades=tuple(faces))
+    overrides={f"{footprint.building_id}:facade:{r}:{e}":p for (r,e),p in profiles.items()}
+    return layout,front,overrides
+
+def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,obstacles):
+    poly=footprint.polygon(); modules=[]
+    pitch=eave/(len(layout.floor_levels)-1)
+    aid=archetype.id
+    front_id=None if front is None else f"{footprint.building_id}:facade:{front[0]}:{front[1]}"
+    party=tuple(tuple(map(int,f.id.rsplit(":",2)[-2:])) for f in layout.facades if f.party)
+    stairs=stair_edge(footprint,front,party,pitch) if aid=="exterior_stair_house" else None
+    stair_id=None if stairs is None else f"{footprint.building_id}:facade:{stairs[0]}:{stairs[1]}"
+
+    for fc in layout.facades:
+        if fc.party or fc.length<.35:continue
+        L=fc.length; is_front=fc.id==front_id
+        windows=[o for o in fc.openings if o.role=="window"]
+        door=next((o for o in fc.openings if o.role=="door"),None)
+        def shape(u,U,d0,d1):
+            return Polygon([fc.point(x,0,-d)[:2] for x,d in ((u,d0),(U,d0),(U,d1),(u,d1))])
+        def fits(u,U,d0,d1):
+            if not (0<=u<U<=L and d1>d0>=0):return False
+            q=shape(u,U,d0,d1)
+            return q.is_valid and q.intersection(poly).area<=1e-6 and not any(q.intersection(g).area>1e-6 for g in obstacles)
+        def box(kind,u,U,z,Z,d0,d1,material="concrete",secondary=False,**extra):
+            if U-u<.035 or Z-z<.018 or not fits(u,U,max(0,d0),d1):return None
+            row=dict(id=f"{fc.id}:{kind}:{len(modules)}",kind=kind,facade=fc.id,u=u,U=U,
+                     z=z,Z=Z,d0=d0,d1=d1,material=material,secondary=secondary,**extra)
+            modules.append(row);return row
+        def apron(kind,u,U,inner,outer,depth):
+            if not fits(u,U,0,depth):return False
+            corners=[fc.point(x,0,-d)[:2] for x,d in ((u,0),(U,0),(U,depth),(u,depth))]
+            modules.append(dict(id=f"{fc.id}:{kind}:{len(modules)}",kind="roof_apron",label=kind,
+                corners=corners,rim=[inner,inner,outer,outer],z=outer-.12,Z=outer,
+                thickness=.12,material="roof",secondary=False))
+            return True
+        def deck(u,U,z,depth,kind="gallery"):
+            if not any(o.floor>0 and abs(layout.floor_levels[o.floor]-z)<.05 and
+                       u+.07<o.u and o.u+o.width<U-.07 for o in windows):return None
+            return box(kind,u,U,z,z+.16,-.015,depth,"balcony_slab",guard=.96,open_guard=True)
+        # A visible masonry/stone plinth, not intersecting the entrance.
+        spans=[(.025,L-.025)] if door is None else [(.025,door.u-.06),(door.u+door.width+.06,L-.025)]
+        if is_front and aid=="block_garage_house":
+            gate=garage_interval(fc)
+            if gate:
+                a,b=gate
+                spans=[(x,y) for u,U in spans for x,y in ((u,min(U,a-.04)),(max(u,b+.04),U)) if y>x]
+        for u,U in spans:
+            box("plinth",u,U,.025,min(.32,pitch*.13),-.01,.055,secondary=False)
+        # Repeated close-range sills and selected lintels are shallow construction
+        # details. The glass, frames, interiors remain in the shared shader.
+        for o in windows:
+            if o.floor>0 and aid in GALLERIES:continue # no sill across a potential balcony door
+            u=max(.03,o.u-.085);U=min(L-.03,o.u+o.width+.085)
+            box("sill",u,U,max(.02,o.z-.085),o.z-.012,-.012,.12,secondary=True)
+            if aid in {"brick_veranda","plastered_hip","gable_cottage","mansard_cottage"}:
+                z=o.z+o.height+.025
+                if z+.08<eave:
+                    box("lintel",u,U,z,z+.075,-.01,.07,secondary=True)
+        if door:
+            box("entry_step",max(.03,door.u-.16),min(L-.03,door.u+door.width+.16),
+                .015,.072,-.015,.40,secondary=False)
+        # The garage is a reserved ground-floor aperture zone: no windows or
+        # house entrance behind it. Use a frame and segmented common panel.
+        if is_front and aid=="block_garage_house":
+            gate=garage_interval(fc)
+            if gate:
+                a,b=gate; high=min(2.29,pitch-.25)
+                if box("garage",a,b,.055,high,-.008,.07,"guard"):
+                    box("gate_jamb",a-.055,a+.035,.035,high+.075,-.01,.11)
+                    box("gate_jamb",b-.035,b+.055,.035,high+.075,-.01,.11)
+                    box("gate_lintel",a-.055,b+.055,high,high+.075,-.01,.11)
+                    for k in range(1,4):
+                        z=.055+(high-.055)*k/4
+                        box("gate_seam",a+.04,b-.04,z-.012,z+.012,.071,.085,secondary=True)
+        # Roofed verandas/porches are actually sloped and supported. Do not
+        # introduce a slab crossing the upper window zone.
+        if is_front and door and aid not in {"plastered_hip","terrace_house"}:
+            wide=aid in {"brick_veranda","courtyard_house","private_guesthouse"}
+            u,U=(.22,L-.22) if wide else (max(.20,door.u-.58),min(L-.20,door.u+door.width+.58))
+            depth=1.42 if wide else 1.12
+            low=door.z+door.height+.13
+            upper=min(pitch-.07,eave-.07)
+            if upper-low>.08:
+                outer=max(low,upper-.25)
+                # If door is tall, use a shallow fall, never obstruct access.
+                if apron("veranda_cover" if wide else "porch_cover",u,U,upper,outer,depth):
+                    if aid!="cantilever_villa":
+                        n=max(1,math.ceil((U-u)/2.8))
+                        for j in range(n+1):
+                            c=u+.08+(U-u-.16)*j/n
+                            box("porch_post",c-.055,c+.055,.025,outer-.12,depth-.15,depth-.035)
+                    if wide:
+                        box("veranda_floor",u,U,.01,.095,-.015,depth,secondary=False)
+        # Full-width continuous balconies on the public face; side balconies
+        # only when that wall is long enough and has usable access.
+        if aid in GALLERIES and fc.id!=stair_id and not fc.courtyard:
+            if is_front or (aid in {"private_guesthouse","villa_loggia"} and L>8.5):
+                for floor in range(1,len(layout.floor_levels)-1):
+                    usable=[o for o in windows if o.floor==floor]
+                    if not usable:continue
+                    a=max(.15,min(o.u for o in usable)-.24)
+                    b=min(L-.15,max(o.u+o.width for o in usable)+.24)
+                    if b-a>1.3:deck(a,b,layout.floor_levels[floor],1.22 if aid!="terrace_house" else 1.50)
+        if fc.id==stair_id:
+            # Side wall is intentionally window-free at ground level. Choose
+            # one actual upper opening for a landing, with a safe run.
+            n=math.ceil((pitch+.16)/.20)
+            target=[]
+            for o in windows:
+                if o.floor!=1:continue
+                a=max(.12,o.u-.18); b=min(L-.12,o.u+o.width+.18)
+                if o.u<=a+.07 or o.u+o.width>=b-.07:continue
+                for reverse,run_start,run_end in ((False,.12,a),(True,b,L-.12)):
+                    if run_end-run_start>=n*.20 and fits(run_start,run_end,0,1.10) and fits(a,b,0,1.10):
+                        target.append((run_end-run_start,o.id,reverse,run_start,run_end,a,b))
+            if target:
+                _,_,reverse,u,U,a,b=max(target)
+                if deck(a,b,pitch,1.10,"landing"):
+                    box("stair",u,U,.02,pitch+.16,-.012,1.10,steps=n,reverse_steps=reverse)
+                    # Two continuous sloped handrail cards and their end posts.
+                    # Shared cutout mask supplies fine bars; no per-picket mesh.
+                    z0=.10 if not reverse else pitch+.16
+                    z1=pitch+.16 if not reverse else .10
+                    modules.append(dict(id=f"{fc.id}:stair_guard",kind="stair_guard",facade=fc.id,
+                        u=u,U=U,z=z0,Z=z1,d0=0.,d1=1.10,guard=.95,material="pcg_cutout_balcony",
+                        secondary=False))
+        # Flat-roof modern homes receive an articulated horizontal edge
+        # and a separate entrance; no extra height above an observed top.
+        if roof=="flat" and aid=="terrace_house" and not observed_height:
+            box("parapet",.03,L-.03,eave-.07,eave+.42,-.01,.09)
+    return modules
+
+def roof_aprons(footprint,layout,shell,archetype,roof,obstacles):
+    """Continue actual roof planes past the wall, with a shared miter at corners.
+
+    Split gable/verge edges where roof facets meet; a hip overhang does not
+    become an unrelated horizontal strip. Thickness belongs to the fascia,
+    not another red tile surface. Party/obstructed edges are explicit omissions.
+    """
+    if roof=="flat" and archetype.id!="cantilever_villa":return [],[]
+    depth=.72 if archetype.id=="deep_eave_house" else .55 if archetype.id=="cantilever_villa" else .43
+    poly=footprint.polygon()
+    faces=[f for f in layout.facades if not f.courtyard]
+    triangles=[]
+    for f in shell.surfaces:
+        if f.role!="roof":continue
+        pts=[shell.vertices[i] for i in f.vertices]
+        region=Polygon([p[:2] for p in pts])
+        a,b,c=pts[:3]
+        ux,uy,uz=(v-u for u,v in zip(a,b));vx,vy,vz=(v-u for u,v in zip(a,c))
+        nx,ny,nz=uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx
+        if abs(nz)>1e-10:triangles.append((region,a,nx/nz,ny/nz,pts))
+    def plane(t,xy):
+        _,a,x,y,_=t
+        return a[2]-x*(xy[0]-a[0])-y*(xy[1]-a[1])
+    def joint(a,b):
+        q=sum(x*y for x,y in zip(a,b))
+        if q<-.68:return a
+        v=tuple((x+y)/(1+q) for x,y in zip(a,b))
+        n=math.hypot(*v)
+        return tuple(x*min(1.,2.3/n) for x in v)
+    def create(active,d):
+        rows=[];bad=set()
+        for i,fc in enumerate(faces):
+            if i not in active:continue
+            n=fc.outward
+            p,q=fc.start,fc.end
+            edge=LineString([p,q])
+            t0=joint(n,faces[i-1].outward) if (i-1)%len(faces) in active else n
+            t1=joint(n,faces[(i+1)%len(faces)].outward) if (i+1)%len(faces) in active else n
+            cuts=[0.,fc.length]
+            for _,_,_,_,pts in triangles:
+                for v in pts:
+                    point=Point(v[:2])
+                    if edge.distance(point)<1e-6:
+                        u=edge.project(point)
+                        if 1e-5<u<fc.length-1e-5:cuts.append(u)
+            cuts=sorted({round(x,7) for x in cuts})
+            for j,(u,U) in enumerate(zip(cuts,cuts[1:])):
+                if U-u<1e-5:continue
+                a,b=tuple(edge.interpolate(u).coords[0]),tuple(edge.interpolate(U).coords[0])
+                m=Point(edge.interpolate((u+U)/2))
+                ts=[t for t in triangles if t[0].distance(m)<1e-5]
+                if not ts:bad.add(i);continue
+                t=ts[0]
+                na=t0 if j==0 else n
+                nb=t1 if j==len(cuts)-2 else n
+                A=tuple(x+d*y for x,y in zip(a,na));B=tuple(x+d*y for x,y in zip(b,nb))
+                corners=[a,b,B,A];area=Polygon(corners)
+                if not area.is_valid or area.area<1e-5 or area.intersection(poly).area>1e-5 or any(area.intersection(o).area>1e-5 for o in obstacles):
+                    bad.add(i);continue
+                # Match shared junction height exactly across both neighboring
+                # roof planes; use the local vertex's lowest extrapolated value.
+                def outer_z(inner,outer):
+                    adjacent=[t for t in triangles if t[0].distance(Point(inner))<1e-5]
+                    return min(plane(x,outer) for x in adjacent) if adjacent else plane(t,outer)
+                h=[plane(t,a),plane(t,b),outer_z(b,B),outer_z(a,A)]
+                rows.append(dict(id=f"{fc.id}:roof_apron:{j}",kind="roof_apron",label="main_eave",
+                    corners=corners,rim=h,z=min(h)-.12,Z=min(h),thickness=.12,
+                    material="roof",secondary=False))
+        # Reject overlapping offset strips instead of producing coplanar faces.
+        for j,a in enumerate(rows):
+            pa=Polygon(a["corners"])
+            for b in rows[j+1:]:
+                if pa.intersection(Polygon(b["corners"])).area>1e-5:
+                    bad.update(i for i,f in enumerate(faces) if a["id"].startswith(f.id+":") or b["id"].startswith(f.id+":"))
+        return rows,bad
+    active={i for i,f in enumerate(faces) if not f.party and f.length>.35}
+    omitted=[f.id+":roof_apron:party_or_short" for i,f in enumerate(faces) if i not in active]
+    # Preserve the largest coherent ring that fits actual nearby buildings.
+    for d in (depth,depth*.72,depth*.46):
+        rows,bad=create(active,d)
+        if not bad:return rows,omitted
+    while active:
+        rows,bad=create(active,depth*.46)
+        if not bad:return rows,omitted
+        omitted.extend(faces[i].id+":roof_apron:obstructed_or_invalid" for i in sorted(bad))
+        active-=bad
+    return [],omitted

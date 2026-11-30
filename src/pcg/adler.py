@@ -127,6 +127,9 @@ def _front_edge(footprint, party, direction):
 
 def plan(footprint, archetype, floors, eave, party, seed, direction=None):
     front = _front_edge(footprint, party, direction)
+    if archetype.use == "house":
+        from . import house_design
+        return house_design.plan(footprint,archetype,floors,eave,party,seed,front)
     style = archetype.facade
     width, height, sill, spacing = WINDOWS[style]
     if style == "panoramic" and archetype.use == "retail":
@@ -164,6 +167,9 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
 
 def attachments(footprint, layout, front, archetype, seed, roof, eave, observed_height, obstacles=()):
     """Return atomic facade/roof modules, with checked horizontal placement."""
+    if archetype.use == "house":
+        from . import house_design
+        return house_design.attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,obstacles)
     poly = footprint.polygon()
     modules = []
     floors = len(layout.floor_levels) - 1

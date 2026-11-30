@@ -207,7 +207,7 @@ def eaves(footprint, layout, archetype, shell, roof, eave, obstacles):
 def balcony_access(layout,modules):
     apertures={}
     for module in modules:
-        if module.get("guard"):
+        if module.get("guard") and module["kind"]!="stair_guard":
             apertures.setdefault(module["facade"],[]).append(module)
     faces=[]
     for facade in layout.facades:
@@ -237,6 +237,7 @@ def allocate_modules(modules, shell, budget):
         raise ValueError(f"Shell alone uses {used} triangles, budget {budget}")
     def cost(module):
         kind = module["kind"]
+        if kind=="stair_guard":return 4
         return 12*module.get("steps",1)+(6 if module.get("guard") else 0)+(4 if kind=="dormer" else 0)
 
     ordered = sorted(modules,key=lambda row:row["secondary"])
@@ -291,12 +292,19 @@ def export_adler(spec, skeleton_roof_shell):
     obstacles = [Polygon(row["exterior"],row.get("holes", ())) for row in spec.get("obstacles", ())]
     artifacts = adler.attachments(f,layout,front,archetype,spec["seed"],actual,eave,
                                   spec["observed_height"],obstacles)
-    artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
+    roof_edge_omitted=[]
+    if archetype.use=="house":
+        from pcg.house_design import roof_aprons
+        aprons,roof_edge_omitted=roof_aprons(f,layout,shell,archetype,actual,obstacles)
+        artifacts += aprons
+    else:
+        artifacts += eaves(f,layout,archetype,shell,actual,eave,obstacles)
     artifacts += roof_accessories(f,shell,archetype,actual,eave,spec["observed_height"])
     budget = adler.NEAR_CAP[archetype.use]
     lite_budget = max(120,budget//3)
     artifacts,omitted = allocate_modules(artifacts,shell,budget)
-    lite_candidates=[dict(module,steps=5) if module.get("steps",0)>5 else module
+    omitted += roof_edge_omitted
+    lite_candidates=[dict(module,steps=5) if module.get("steps",0)>5 and archetype.use!="house" else module
                      for module in artifacts if not module["secondary"]]
     lite_modules,lite_omitted = allocate_modules(lite_candidates,shell,lite_budget)
     lite_omitted += [module["id"] for module in artifacts if module["secondary"]]

@@ -23,7 +23,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-MATERIAL_KEYS = ("wall", "roof", "concrete", "balcony_slab", "guard", "glass_proxy")
+MATERIAL_KEYS = ("wall", "roof", "concrete", "balcony_slab", "guard", "glass_proxy", "pcg_cutout_balcony")
 ROLE_MAT = {"base": "concrete", "wall": "wall", "roof": "roof"}
 BUDGET = 1800
 
@@ -155,6 +155,34 @@ class Builder:
         self.semantic_id = len(self.semantic)
         self.semantic.append((module, role, kind, family))
 
+    def roof_apron(self, module):
+        # The shared roof cover has metric XY UV; trim/soffit never sample roof tiles.
+        p=[Vector((x,y,z)) for (x,y),z in zip(module["corners"],module["rim"])]
+        q=[v-Vector((0,0,module["thickness"])) for v in p]
+        self.mark(module["id"]+":cover","eave_cover","detail","roof")
+        top=self._quad(*p[::-1],"roof")
+        uv=self.bm.loops.layers.uv.active
+        for loop in top.loops:
+            co=loop.vert.co;loop[uv].uv=(co.x,co.y)
+        self.mark(module["id"]+":trim","eave_fascia","detail","painted_trim")
+        self._quad(*q,"concrete")
+        for i in range(4):
+            j=(i+1)%4
+            self._quad(p[i],p[j],q[j],q[i],"concrete")
+
+    def stair_guard(self,fc,module):
+        s,t,o=self._frame(fc)
+        u,U,z,Z,d0,d1=(module[k] for k in ("u","U","z","Z","d0","d1"))
+        h=Vector((0,0,module["guard"]))
+        self.mark(module["id"],"cutout_balcony","detail","painted_rail")
+        uv=self.bm.loops.layers.uv.active
+        for d in (d0,d1):
+            p=s+t*u+o*d+Vector((0,0,z))
+            q=s+t*U+o*d+Vector((0,0,Z))
+            face=self._quad(p,q,q+h,p+h,"pcg_cutout_balcony")
+            for loop,co in zip(face.loops,((0,0),(U-u,0),(U-u,1),(0,1))):
+                loop[uv].uv=co
+
     def roof_box(self, module):
         def ring(heights):
             return [Vector((x,y,z)) for (x,y),z in zip(module["corners"],heights)]
@@ -200,17 +228,24 @@ def build_adler(plan, tier):
         guard = module.get("guard",0)
         cost = module["tris"]
         family = "painted_trim" if kind in ("garage","garage_row","sectional") else module["material"]
-        b.mark(module["id"], "slab" if guard else kind, "detail", family)
-        if "corners" in module:
+        if kind=="roof_apron":
+            b.roof_apron(module)
+        elif kind=="stair_guard":
+            b.stair_guard(facades[module["facade"]],module)
+        elif "corners" in module:
+            b.mark(module["id"],kind,"detail",family)
             b.roof_box(module)
         else:
+            if kind in {"sill","lintel","gate_jamb","gate_lintel","gate_seam","porch_post"}:family="painted_trim"
+            b.mark(module["id"], "slab" if guard else kind, "detail", family)
             fc = facades[module["facade"]]
             u,end,z,top,d0,d1 = (module[key] for key in ("u","U","z","Z","d0","d1"))
             material = module["material"]
             if stages:
                 width = (end-u)/stages
                 for i in range(stages):
-                    b.facade_box(fc,u+i*width,u+(i+1)*width,z,z+(top-z)*(i+1)/stages,d0,d1,material)
+                    level=stages-i if module.get("reverse_steps") else i+1
+                    b.facade_box(fc,u+i*width,u+(i+1)*width,z,z+(top-z)*level/stages,d0,d1,material)
             else:
                 b.facade_box(fc,u,end,z,top,d0,d1,material)
             if guard:
@@ -222,7 +257,9 @@ def build_adler(plan, tier):
                     p = s+t*a+o*da+Vector((0,0,top))
                     q = s+t*c+o*dc+Vector((0,0,top))
                     h = Vector((0,0,guard))
-                    face = b._quad(p,q,q+h,p+h,"guard")
+                    if module.get("open_guard") and (a,da)==(u,d1):
+                        b.mark(module["id"]+":guard","cutout_balcony","detail","painted_rail")
+                    face = b._quad(p,q,q+h,p+h,"pcg_cutout_balcony" if module.get("open_guard") else "guard")
                     span = (q-p).length
                     for loop,coords in zip(face.loops,((0,0),(span,0),(span,1),(0,1))):
                         loop[uv].uv = coords

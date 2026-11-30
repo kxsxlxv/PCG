@@ -45,3 +45,7 @@ blocker warrants an incomplete handoff; report that specifically and mark the
 stage NOT ACCEPTED. Do not promise asynchronous work or substitute a timer for
 actual CI status. Keep private reference textures and derived private renders
 outside the public repository and public CI unless redistribution is verified.
+
+
+## Active project state
+Read `PROJECT_STATUS.md` before working. Update it with exact commits, tests, evidence, blockers and next action before ending each session. Owner rejected Stage37; current scope private houses only.

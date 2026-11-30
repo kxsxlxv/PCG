@@ -1,0 +1,64 @@
+import unittest
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
+from pcg import adler
+from pcg.footprint import Footprint
+from pcg import house_design
+from stage35.adler_plan import profile_roof,triangulate_roof,balcony_access
+
+class HouseArchitectureTests(unittest.TestCase):
+    def make(self,name,ring,floors=2,eave=5.7,party=()):
+        f=Footprint("house-regression",ring)
+        a=adler.BY_ID[name]
+        layout,front,_=adler.plan(f,a,floors,eave,party,3701)
+        return f,a,layout,front
+    def test_gable_overhang_includes_verges_and_ridge_crossings(self):
+        f,a,l,_=self.make("gable_cottage",[(0,0),(12,0),(12,8),(0,8)],1,2.85)
+        s=triangulate_roof(profile_roof(f,2.85,2.2,"gable"))
+        rows,omitted=house_design.roof_aprons(f,l,s,a,"gable",[])
+        self.assertFalse(omitted)
+        self.assertEqual(len(rows),6)
+        polys=[Polygon(m["corners"]) for m in rows]
+        union=unary_union(polys)
+        self.assertAlmostEqual(sum(p.area for p in polys),union.area,places=5)
+        self.assertAlmostEqual(union.intersection(f.polygon()).area,0.,places=6)
+        self.assertGreater(union.area,10.)
+        shared={}
+        for m in rows:
+            self.assertLessEqual(max(m["rim"]),5.05+1e-6)
+            for p,h in zip(m["corners"],m["rim"]):
+                key=tuple(round(x,6) for x in p)
+                if key in shared:self.assertAlmostEqual(shared[key],h,places=5)
+                shared[key]=h
+    def test_flat_villa_continuous_apron_never_exceeds_top(self):
+        f,a,l,_=self.make("cantilever_villa",[(0,0),(10,0),(10,6),(6,6),(6,10),(0,10)])
+        from pcg.massing import build_massing
+        s=triangulate_roof(build_massing(f,5.7).shell)
+        rows,omitted=house_design.roof_aprons(f,l,s,a,"flat",[])
+        self.assertFalse(omitted)
+        self.assertEqual(len(rows),6)
+        self.assertTrue(all(abs(h-5.7)<1e-6 for row in rows for h in row["rim"]))
+        union=unary_union([Polygon(m["corners"]) for m in rows])
+        self.assertAlmostEqual(union.area,sum(Polygon(m["corners"]).area for m in rows),places=6)
+    def test_garage_reserves_own_opening_zone(self):
+        f,a,l,front=self.make("block_garage_house",[(0,0),(12,0),(12,8),(0,8)],1,2.85)
+        modules=adler.attachments(f,l,front,a,3701,"gable",2.85,False)
+        gate=next(m for m in modules if m["kind"]=="garage")
+        fc=next(f for f in l.facades if f.id==gate["facade"])
+        self.assertTrue(all(not(o.u<gate["U"] and o.u+o.width>gate["u"]) for o in fc.openings))
+        self.assertTrue(any(m["kind"]=="gate_seam" for m in modules))
+    def test_stair_is_linked_to_real_upper_door_and_no_ground_windows(self):
+        f,a,l,front=self.make("exterior_stair_house",[(0,0),(14,0),(14,10),(0,10)])
+        modules=adler.attachments(f,l,front,a,3701,"hip",5.7,False)
+        stair=next(m for m in modules if m["kind"]=="stair")
+        fc=next(f for f in l.facades if f.id==stair["facade"])
+        self.assertFalse(any(o.floor==0 for o in fc.openings))
+        revised=balcony_access(l,modules)
+        self.assertTrue(any(o.role=="balcony_door" for f in revised.facades if f.id==fc.id for o in f.openings))
+        self.assertTrue(any(m["kind"]=="stair_guard" for m in modules))
+    def test_house_porches_are_sloped_and_have_supports(self):
+        f,a,l,front=self.make("brick_veranda",[(0,0),(12,0),(12,8),(0,8)],1,2.85)
+        modules=adler.attachments(f,l,front,a,3701,"hip",2.85,False)
+        cover=next(m for m in modules if m.get("label")=="veranda_cover")
+        self.assertGreater(cover["rim"][0],cover["rim"][2])
+        self.assertGreaterEqual(sum(m["kind"]=="porch_post" for m in modules),3)

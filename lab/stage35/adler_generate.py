@@ -13,11 +13,15 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("blender",type=Path)
     parser.add_argument("--only",action="append")
+    parser.add_argument("--use",choices=("house","apartments","hotel","garage","retail"))
     args = parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     rows = json.loads(args.cases.read_text(encoding="utf-8"))
     if args.only:
         rows = [row for row in rows if row["archetype"] in args.only]
+    if args.use:
+        rows=[row for row in rows if row["use"]==args.use]
+    if not rows:raise ValueError("No matching cases")
     counts = {}
     errors = {}
     for row in rows:
