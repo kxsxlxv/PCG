@@ -27,7 +27,7 @@ def main():
         if r is None:report.append(dict(meta,status="excluded",reason=reason));continue
         row=dict(meta,status="research_only",triangles=r["triangles"],
                  terrace_m2=r["terrace_m2"],volume_m3=r["volume_m3"],
-                 floor_levels=r["floor_levels"],sections=[asdict(s) for s in r["sections"]],
+                 floor_levels=r["floor_levels"],sections=[asdict(s) for s in r["sections"]],section_records=r["section_records"],roof_records=r["roof_records"],
                  footprint_digest=r["footprint_digest"],roof_union_error_m2=r["roof_union_error_m2"])
         data=dict(row,shell=asdict(r["shell"]),sections=[asdict(s) for s in r["sections"]],walls=r["walls"])
         (a.output/(spec["building_id"].replace(":","-")+".json")).write_text(json.dumps(data,indent=2),encoding="utf-8")

@@ -77,9 +77,39 @@ def choose_sections(spec):
             sections=[sections[0],_section(u,podium,end),_section(v,end,n)]
     return tuple(sections),None
 
+def validate_sections(spec,sections):
+    """Reject unsupported real geometry independently of section selection."""
+    if not sections:raise ValueError("empty occupied sections")
+    if spec.get("party_edges"):raise ValueError("party continuity unsupported")
+    ground=Footprint(spec["building_id"],spec["footprint"]["exterior"],spec["footprint"].get("holes",())).polygon()
+    n=spec["floors"]
+    if sections[0].start_floor!=0 or sections[-1].end_floor!=n:
+        raise ValueError("global floor interval changed")
+    if not sections[0].polygon().equals(ground):
+        raise ValueError("ground outline or holes changed")
+    prior=None
+    for i,sec in enumerate(sections):
+        p=sec.polygon()
+        if not p.is_valid or p.is_empty or p.area<=0:
+            raise ValueError("invalid section polygon")
+        if not isinstance(sec.start_floor,int) or not isinstance(sec.end_floor,int) or not 0<=sec.start_floor<sec.end_floor<=n:
+            raise ValueError("invalid global floor interval")
+        if prior is not None:
+            if prior.end_floor!=sec.start_floor:
+                raise ValueError("global floor gap or overlap")
+            # No buffered tolerance: height-endpoint correction cannot hide
+            # any actual XY overhang, unsupported courtyard, or ground loss.
+            if not prior.polygon().covers(p):
+                raise ValueError("upper section escapes podium")
+        prior=sec
+
 def build_research(spec):
     sections,reason=choose_sections(spec)
     if sections is None:return None,reason
+    return build_validated_shell(spec,sections)
+
+def build_validated_shell(spec,sections):
+    validate_sections(spec,sections)
     original=sections[0].polygon()
     n=spec["floors"];h=spec["top_m"];bid=spec["building_id"]
     # Pin observed endpoints exactly; intermediate floors use interpolation.
@@ -149,7 +179,34 @@ def build_research(spec):
         raise ValueError("signed volume mismatch")
     if min(v[2] for v in vertices)!=0. or max(v[2] for v in vertices)!=h:
         raise ValueError("height changed")
-    return dict(shell=shell,sections=sections,walls=wall_meta,triangles=len(triangles),
+    # Stable section and parent references for the proposed common export.
+    # No implied OSM building:part identity or walkable terrace access.
+    section_records=[]
+    for i,sec in enumerate(sections):
+        sid=f"{bid}:section:{i}"
+        section_records.append(dict(id=sid,support_id=None if i==0 else f"{bid}:section:{i-1}",
+                            first_floor=sec.start_floor,last_floor_exclusive=sec.end_floor,
+                            z_min=z(sec.start_floor),z_max=z(sec.end_floor),
+                            exterior=sec.exterior,holes=sec.holes,
+                            provenance="original ground polygon" if i==0 else "inferred supported setback"))
+    for w in wall_meta:
+        w["section_id"]=f"{bid}:section:{w['section']}"
+        w["canonical_wall_id"]=w["surface"]
+        w["metric_u_length"]=math.dist(w["start"],w["end"])
+        w["global_z_min"]=z(w["first_floor"])
+        w["global_z_max"]=z(w["last_floor_exclusive"])
+    roof_records=[]
+    for i,sec in enumerate(sections):
+        p=sec.polygon()
+        exposed=p.difference(sections[i+1].polygon()) if i+1<len(sections) else p
+        pieces=tuple(exposed.geoms) if exposed.geom_type=="MultiPolygon" else (exposed,)
+        for j,q in enumerate(pieces):
+            roof_records.append(dict(id=f"{bid}:section:{i}:exposed-roof:{j}",section_id=f"{bid}:section:{i}",
+               z=z(sec.end_floor),exterior=list(q.exterior.coords)[:-1],
+               holes=[list(r.coords)[:-1] for r in q.interiors],area_m2=q.area,
+               access="unverified_not_walkable",provenance="exposed roof partition"))
+    return dict(shell=shell,sections=sections,walls=wall_meta,section_records=section_records,
+                roof_records=roof_records,triangles=len(triangles),
                 volume_m3=volume,expected_volume_m3=expected,
                 roof_union_error_m2=roof_union.symmetric_difference(original).area,
                 terrace_m2=original.area-sections[-1].polygon().area,

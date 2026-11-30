@@ -1,6 +1,7 @@
 """Synthetic research shell tests; never real GIS/native acceptance."""
 import unittest
-from pcg.archetype_lanes.offices.occupied_sections import build_research
+from pcg.archetype_lanes.offices.occupied_sections import build_research, build_validated_shell, choose_sections, Section
+from dataclasses import replace
 
 class OccupiedOfficeResearch(unittest.TestCase):
     def spec(self,ring,holes=(),floors=9):
@@ -38,6 +39,24 @@ class OccupiedOfficeResearch(unittest.TestCase):
         self.assertIsNone(why)
         self.assertEqual(r["floor_levels"][-1],21.6)
         self.assertEqual(max(v[2] for v in r["shell"].vertices),21.6)
+    def test_adversarial_true_overhang_and_floor_gap(self):
+        spec=self.spec([(0,0),(35,0),(35,24),(0,24)],floors=6)
+        spec["eave_m"]=spec["top_m"]=21.6
+        sections,why=choose_sections(spec)
+        self.assertIsNone(why)
+        good,_=build_validated_shell(spec,sections)
+        self.assertEqual(good["floor_levels"][-1],21.6)
+        self.assertEqual(good["section_records"][1]["support_id"],good["section_records"][0]["id"])
+        self.assertAlmostEqual(sum(q["area_m2"] for q in good["roof_records"]),840.,delta=1e-7)
+        self.assertTrue(all(q["access"]=="unverified_not_walkable" for q in good["roof_records"]))
+        for protrusion in (.01,.00001):
+            bad=replace(sections[1],exterior=((-protrusion,2),(30,2),(30,22),(-protrusion,22)))
+            with self.assertRaisesRegex(ValueError,"escapes podium"):
+                build_validated_shell(spec,(sections[0],bad))
+        with self.assertRaisesRegex(ValueError,"gap or overlap"):
+            build_validated_shell(spec,(sections[0],replace(sections[1],start_floor=2)))
+        with self.assertRaisesRegex(ValueError,"ground outline or holes"):
+            build_validated_shell(spec,(replace(sections[0],exterior=((0,0),(34,0),(34,24),(0,24))),sections[1]))
     def test_pitched_and_small_rejected(self):
         p=self.spec([(0,0),(10,0),(10,10),(0,10)])
         self.assertIsNone(build_research(p)[0])
