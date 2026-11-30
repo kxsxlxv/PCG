@@ -78,8 +78,8 @@ def validate(spec,m,a):
     require(all(y>x for x,y in zip(a["floor_levels"],a["floor_levels"][1:])),"nonmonotonic floors")
     v=np.asarray(m["vertices"],float)
     require(v.ndim==2 and v.shape[1]==3 and np.isfinite(v).all(),"invalid vertices")
+    require(all(len(t)==3 and all(type(i) is int and 0<=i<len(v) for i in t) for _,t in m["triangles"]),"invalid indices")
     tri=[v[list(t)].tolist() for _,t in m["triangles"]]
-    require(all(len(t)==3 and min(t)>=0 and max(t)<len(v) for _,t in m["triangles"]),"invalid indices")
     volume=manifold(tri)
     expected=base.area*lo["z"][1]+upper.area*(hi["z"][1]-hi["z"][0])
     require(math.isclose(volume,expected,rel_tol=1e-9,abs_tol=1e-6),"signed volume differs from occupied regions")
@@ -249,7 +249,7 @@ def roundtrip(blob,recipe):
     magic,n=unpack("<4si");require(magic==b"PCG2" and 0<n<=len(MAT),"PCG2 header")
     expected={}
     for part in recipe["plan"]["parts"]:
-        idx=recipe["keys"].index((part["module"],part["role"],-1))
+        idx=[tuple(k) for k in recipe["keys"]].index((part["module"],part["role"],-1))
         expected[idx]=(part,MAT[part["role"]])
     seen=defaultdict(list);mats=set()
     for _ in range(n):
@@ -292,6 +292,11 @@ def export_case(spec,baseline,dest):
         (dest/("semantic-input"+suffix+".json")).write_text(json.dumps(recipe,allow_nan=False),encoding="utf-8")
         report[tier]=dict(meta,**decoded,components=[])
     # Metadata separate from shared production plan; no shared dispatch.
-    (dest/"plan.json").write_text(json.dumps(dict(baseline,occupied_section_experiment=True,occupied_sections=plan["architecture"]["sections"],occupied_terraces=plan["guard_records"]),allow_nan=False),encoding="utf-8")
+    # Do not publish the old extrusion as if it were the occupied shell.
+    metadata={k:baseline[k] for k in ("building_id","use","archetype","footprint","geo","floors","top_m","eave_m","seed","roof_actual","party_edges","obstacles","archetype_lane","profile")}
+    metadata.update(occupied_section_experiment=True,occupied_sections=plan["architecture"]["sections"],
+                    occupied_terraces=plan["guard_records"],facades=plan["architecture"]["facades"],floor_levels=plan["architecture"]["floor_levels"])
+    (dest/"plan.json").write_text(json.dumps(metadata,allow_nan=False),encoding="utf-8")
+    (dest/"occupied-plan.json").write_text(json.dumps(plan,allow_nan=False),encoding="utf-8")
     (dest/"mesh-report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     return report
