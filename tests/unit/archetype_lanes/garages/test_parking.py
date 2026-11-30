@@ -1,8 +1,8 @@
 """Synthetic parking mesh contract checks; not real OSM acceptance."""
 import math
 import unittest
-from shapely.geometry import Polygon
-from pcg.archetype_lanes.garages.parking import mesh, structure
+from shapely.geometry import Polygon, Point
+from pcg.archetype_lanes.garages.parking import mesh, structure, entry_bay
 
 
 class Fixture:
@@ -59,6 +59,25 @@ class ParkingMeshTests(unittest.TestCase):
         self.assertGreater(tiers["Near"],tiers["Lite"])
         self.assertGreater(tiers["Lite"],tiers["Far"])
 
+    def test_ground_access_keeps_upper_guard_and_columns(self):
+        f=Fixture(((0,0),(35,0),(35,21),(0,21)))
+        party=((0,0),)
+        entry=entry_bay(f,party)
+        self.assertNotIn(entry["edge"],party)
+        self.assertGreaterEqual(entry["width"],3.2)
+        i=entry["edge"][1];a,b=f.exterior[i],f.exterior[(i+1)%len(f.exterior)]
+        u=(entry["u"]+entry["U"])*.5/math.dist(a,b)
+        mid=Point(a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1]))
+        for tier in ("Near","Lite"):
+            base=structure(f,(0,3.2,6.4),party,envelope="open",tier=tier)
+            opened=structure(f,(0,3.2,6.4),party,envelope="open",tier=tier,access=True)
+            self.assertEqual([x.xy.wkb for x in base if x.role=="column"],
+                             [x.xy.wkb for x in opened if x.role=="column"])
+            self.assertFalse(any(x.xy.covers(mid) and x.low<.5<x.high for x in opened))
+            self.assertTrue(any(x.xy.distance(mid)<1e-8 and x.low<3.6<x.high for x in opened))
+            self.assertEqual(max(x.high for x in opened),6.4)
+        with self.assertRaises(ValueError):
+            structure(f,(0,3.2,6.4),tuple((0,i) for i in range(4)),envelope="open",access=True)
     def test_fail_closed(self):
         f=Fixture(((0,0),(35,0),(35,21),(0,21)))
         with self.assertRaises(ValueError):

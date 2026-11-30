@@ -79,7 +79,29 @@ def _interior_columns(p):
     return out
 
 
-def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="covered"):
+def entry_bay(footprint, party=()):
+    """Inferred vehicle access bay on an exposed exterior edge, not OSM fact.
+
+    Keep structural columns and a 0.65 m setback from their grid centres.
+    A site-access/road graph is required to validate the actual approach.
+    """
+    eligible=[]
+    ring=footprint.exterior
+    for i,(a,b) in enumerate(zip(ring,ring[1:]+ring[:1])):
+        if (0,i) in party:continue
+        L=math.dist(a,b);n=max(1,math.ceil(L/7.2));pitch=L/n
+        width=min(4.5,pitch-1.30)
+        if width<3.2:continue
+        j=(n-1)//2
+        mid=(j+.5)*pitch
+        eligible.append((width,L,-i,mid-width/2,mid+width/2))
+    if not eligible:
+        raise ValueError("no exposed parking access bay with 3.2 m clearance")
+    width,_,i,u,U=max(eligible)
+    return dict(edge=(0,-i),u=u,U=U,width=width,source="inferred exposed structural bay")
+
+
+def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="covered", access=False):
     """Build slabs, edge/interior columns and barriers within the GIS outline.
     Covered: levels contain deck elevations and observed roof top.
     Open top: final span is explicit barrier height, not a fictional storey.
@@ -107,6 +129,9 @@ def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="cover
     party=set(party)
     if not party <= keys:
         raise ValueError("unknown party edge")
+    if access and (envelope!="open" or levels[1]<2.65):
+        raise ValueError("vehicle opening requires open structure and ground headroom")
+    entry=entry_bay(footprint,party) if access else None
     if tier=="Far":
         return (Solid("far_envelope",p,0.,top),)
     walls=[]; columns=[]; guards=[]; posts=[]
@@ -129,6 +154,14 @@ def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="cover
     col=unary_union([edge_col,*_interior_columns(p)]).difference(wall)
     guard=unary_union(guards).difference(unary_union([wall,col]))
     post=unary_union(posts).intersection(guard)
+    ground_guard,ground_post=guard,post
+    if entry:
+        i=entry["edge"][1];a,b=footprint.exterior[i],footprint.exterior[(i+1)%len(footprint.exterior)]
+        L=math.dist(a,b);t=((b[0]-a[0])/L,(b[1]-a[1])/L)
+        q=LineString([(a[0]+u*t[0],a[1]+u*t[1]) for u in (entry["u"],entry["U"])]).buffer(.60,cap_style=2).intersection(p)
+        if q.intersection(unary_union([wall,col])).area>1e-7:
+            raise ValueError("inferred parking access obstructed by structural support")
+        ground_guard=guard.difference(q);ground_post=post.difference(q)
     slab=.26
     out=[Solid("deck",p,0.,slab)]
     def add(role,shape,low,high):
@@ -147,7 +180,7 @@ def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="cover
         high=b-slab
         add("wall",wall,low,high)
         add("column",col,low,high)
-        barrier(guard,post,low,min(low+.95,high))
+        barrier(ground_guard if floor==0 else guard,ground_post if floor==0 else post,low,min(low+.95,high))
         out.append(Solid("roof" if roof=="covered" and b==top else "deck",p,high,b))
     if roof=="open_top":
         a,b=spans[-1]
