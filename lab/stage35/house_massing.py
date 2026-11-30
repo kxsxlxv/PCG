@@ -145,6 +145,107 @@ def attic_glazing(f,layout,shell,roof,eave,top,spec,profiles):
     if not rows:return layout,[]
     return replace(layout,facades=tuple(faces),floor_levels=layout.floor_levels+(top,)),rows
 
+def roof_dormer(f,layout,shell,roof,eave,top,spec,profiles):
+    """A shed dormer is a replacement roof patch, not a box on a roof.
+    The rear joins the existing plane, the front has a real semantic window,
+    and the roof union and maximum height remain unchanged.
+    """
+    from pcg.architecture import Facade, Opening, Profile
+    from shapely.ops import unary_union
+    if roof not in {"gable","hip","mansard"} or top-eave<1.95:
+        return shell,layout,profiles,None
+    if spec["archetype"] not in {"gable_cottage","mansard_cottage","block_garage_house"}:
+        return shell,layout,profiles,None
+    tags=spec.get("geo",{}).get("observations_osm",{})
+    # Unknown roof occupancy is a prior; explicit zero roof levels rules it out.
+    if str(tags.get("roof:levels",""))=="0":return shell,layout,profiles,None
+    groups={}
+    for face in shell.surfaces:
+        if face.role!="roof" or len(face.vertices)!=3:continue
+        a,b,c=[shell.vertices[i] for i in face.vertices]
+        dx,dy,dz=(b[i]-a[i] for i in range(3))
+        ex,ey,ez=(c[i]-a[i] for i in range(3))
+        det=dx*ey-dy*ex
+        if abs(det)<1e-8:continue
+        gx=(dz*ey-dy*ez)/det;gy=(dx*ez-dz*ex)/det
+        g=math.hypot(gx,gy)
+        if g<.32:continue
+        k=a[2]-gx*a[0]-gy*a[1]
+        key=tuple(round(x,6) for x in (gx,gy,k))
+        groups.setdefault(key,[]).append((face,Polygon([a[:2],b[:2],c[:2]])))
+    # Fit the largest compatible roof plane. A 0.72 x 0.64 m aperture
+    # requires at least 0.91 m visible vertical front and a safe roof margin.
+    choice=None
+    for (gx,gy,k),rows in sorted(groups.items(),key=lambda x:-sum(p.area for _,p in x[1])):
+        region=unary_union([p for _,p in rows]).buffer(-.18)
+        if region.is_empty:continue
+        g=math.hypot(gx,gy);nx,ny=gx/g,gy/g;tx,ty=ny,-nx
+        project=lambda p,d:p[0]*d[0]+p[1]*d[1]
+        verts=[p for _,q in rows for p in list(q.exterior.coords)[:-1]]
+        us=[project(p,(tx,ty)) for p in verts];vs=[project(p,(nx,ny)) for p in verts]
+        def xy(u,v):return (u*tx+v*nx,u*ty+v*ny)
+        def height(p):return gx*p[0]+gy*p[1]+k
+        for width in (1.60,1.35):
+            for depth in (2.35,2.0,1.75):
+                for v0 in (min(vs)+.42,min(vs)+.65,min(vs)+.90):
+                    for shift in (0.,-.85,.85,-1.7,1.7):
+                        u=(min(us)+max(us))*.5+shift
+                        corners=[xy(u-width*.5,v0),xy(u+width*.5,v0),xy(u+width*.5,v0+depth),xy(u-width*.5,v0+depth)]
+                        patch=Polygon(corners)
+                        if not region.covers(patch):continue
+                        low=height(corners[0]);back=height(corners[2])
+                        front_top=back-.09*depth
+                        if front_top-low<.94 or back>top-.04 or low<eave+.08:continue
+                        choice=(rows,corners,patch,height,low,back,front_top,width,depth)
+                        break
+                    if choice:break
+                if choice:break
+            if choice:break
+        if choice:break
+    if choice is None:return shell,layout,profiles,None
+    rows,corners,patch,height,low,back,front_top,width,depth=choice
+    ids={tuple(round(v,9) for v in p):i for i,p in enumerate(shell.vertices)}
+    vertices=list(shell.vertices);surfaces=[]
+    def vertex(p):
+        key=tuple(round(v,9) for v in p)
+        if key not in ids:ids[key]=len(vertices);vertices.append(tuple(p))
+        return ids[key]
+    def add(id,role,pts):
+        surfaces.append(Surface(id,role,tuple(vertex(p) for p in pts)))
+    selected={face.id for face,_ in rows}
+    for face in shell.surfaces:
+        if face.id not in selected:surfaces.append(face);continue
+        pts=[shell.vertices[i] for i in face.vertices]
+        poly=Polygon([p[:2] for p in pts])
+        if poly.intersection(patch).area<1e-9:surfaces.append(face);continue
+        remain=poly.difference(patch)
+        for tri in constrained_delaunay_triangles(remain).geoms:
+            if tri.area<1e-10:continue
+            coords=list(tri.exterior.coords)[:-1]
+            if not tri.exterior.is_ccw:coords.reverse()
+            add(face.id+":cut:"+str(len(surfaces)),"roof",[(x,y,height((x,y))) for x,y in coords])
+    pref=f.building_id+":dormer"
+    a,b,c,d=corners
+    A=(*a,low);B=(*b,low);C=(*c,back);D=(*d,back)
+    E=(*a,front_top);F=(*b,front_top)
+    add(pref+":roof:0","roof",[E,F,C])
+    add(pref+":roof:1","roof",[E,C,D])
+    add(pref+":wall:0:0","wall",[A,B,F,E])
+    add(pref+":wall:0:1","wall",[B,C,F])
+    add(pref+":wall:0:2","wall",[D,A,E])
+    levels=layout.floor_levels
+    if abs(levels[-1]-eave)<1e-6:levels=levels+(top,)
+    floor=len(levels)-2
+    faces=[]
+    new_profiles=dict(profiles)
+    for i,(p,q) in enumerate(((a,b),(b,c),(d,a))):
+        length=math.dist(p,q);normal=((q[1]-p[1])/length,-(q[0]-p[0])/length)
+        fid=pref+":facade:0:"+str(i)
+        ops=(Opening(fid+":window","window",floor,(width-.72)*.5,low+.14,.72,.64,.12),) if i==0 else ()
+        faces.append(Facade(fid,p,q,length,normal,False,False,ops))
+        new_profiles[fid]=Profile("dormer",.72,.64,.14,max(length+.2,1.1),.18,1.,2.,.12)
+    return replace(shell,vertices=tuple(vertices),surfaces=tuple(surfaces)),replace(layout,facades=layout.facades+tuple(faces),floor_levels=levels),new_profiles,dict(source="inferred_roof_space",front=faces[0].id,window=faces[0].openings[0].id,area_m2=patch.area,front_height_m=front_top-low,roof_top_m=back,corners=corners)
+
 # Authored appearance priors, not satellite measurements. The existing RGB
 # LUT is shared. Keep provenance explicit and respect observed OSM colour.
 PALETTE=(("terracotta",(166,72,48),35),("brick_red",(133,48,42),18),
