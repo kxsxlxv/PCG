@@ -259,7 +259,13 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         for i,j,k,l in ((0,3,1,2),(1,2,0,3)):
             inner,outer,neighbor,outer_neighbor=p[i],p[j],p[k],p[l]
             key=(tuple(round(x,7) for x in inner),tuple(round(x,7) for x in outer))
-            radial.setdefault(key,[]).append((neighbor,outer_neighbor,p))
+            radial.setdefault(key,[]).append((neighbor,outer_neighbor,p,row))
+    # A bent hip at a mixed-depth miter is a piecewise planar cover.
+    # Preserve the old, zero-extra-triangle straight path; queue only
+    # unsupported straight extensions for a surface-conforming end patch.
+    pending=[]
+    shell_triangles=[tuple(shell.vertices[i] for i in f.vertices)
+                     for f in shell.surfaces if f.role=="roof" and len(f.vertices)==3]
     def signed_side(a,b,p):
         return (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
     def continued_end(a,b,width,thirds):
@@ -279,7 +285,7 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
                 side=signed_side(a,b,c)
                 matches=[x for x in pair if side*signed_side(a,b,x[0])>0]
                 if len(matches)!=1:break
-                neighbor,far,points=matches[0]
+                neighbor,far,points,_=matches[0]
                 # Check that the entire apron quad belongs to this slope.
                 dx,dy,dz=(b[i]-a[i] for i in range(3))
                 ex,ey,ez=(c[i]-a[i] for i in range(3))
@@ -334,6 +340,9 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         extend=bool(start or end) and all(Polygon([v[:2] for v in pts]).is_valid and
                     cover.buffer(2e-6).covers(Polygon([v[:2] for v in pts]))
                     for _,pts in candidates)
+        for a0,b0,joint_ok,continuation in ((a,b,left_joint,start),(b,a,right_joint,end)):
+            if not joint_ok and not (extend and continuation):
+                pending.append((a0,b0,width,group))
         for base,pts in candidates:
             pts=pts if extend else base
             count=len(rows)
@@ -347,6 +356,89 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
                 rows[-1]["eave_fallback"]=dict(corners=fallback_corners,rim=fallback_rim,
                     z=min(fallback_rim)-.035,Z=min(fallback_rim))
                 rows[-1]["requires_eaves"]=footprint.building_id+":main_eaves"
+    # Fit a short segmented cap to the ACTUAL apron triangles, including
+    # warped miters. Keep both cap halves in a single optional assembly.
+    # Explicitly share the chosen top triangulation with the Blender cook.
+    def apron_split(row):
+        p=[(*xy,z) for xy,z in zip(row["corners"],row["rim"])]
+        area=Polygon(row["corners"]).area
+        for indices in (((0,1,2),(0,2,3)),((0,1,3),(1,2,3))):
+            tri=[tuple(p[i] for i in idx) for idx in indices]
+            regions=[Polygon([v[:2] for v in t]) for t in tri]
+            if min(t.area for t in regions)>1e-7 and abs(sum(t.area for t in regions)-area)<1e-7:
+                return indices,tri
+        return None,None
+    def polygons(geom):
+        if geom.geom_type=="Polygon":
+            if not geom.is_empty:yield geom
+        elif hasattr(geom,"geoms"):
+            for g in geom.geoms:yield from polygons(g)
+    def height_on(tri,xy):
+        a,b,c=tri
+        dx,dy,dz=(b[i]-a[i] for i in range(3))
+        ex,ey,ez=(c[i]-a[i] for i in range(3))
+        det=dx*ey-dy*ex
+        u=((xy[0]-a[0])*ey-(xy[1]-a[1])*ex)/det
+        v=(dx*(xy[1]-a[1])-dy*(xy[0]-a[0]))/det
+        return a[2]+u*dz+v*ez
+    occupied=unary_union([Polygon(m["corners"]) for m in rows if m["kind"]=="flashing"])
+    for a,b,width,base_group in pending:
+        for (inner,outer),pair in sorted(radial.items()):
+            if len(pair)!=2 or math.dist(inner,a)>2e-6:continue
+            ray=tuple(outer[i]-a[i] for i in range(2))
+            axis=tuple(a[i]-b[i] for i in range(2))
+            length=math.hypot(*ray);L=math.hypot(*axis)
+            if length<.025 or sum(x*y for x,y in zip(ray,axis))<.70*length*L:continue
+            # Start inside the existing cap, bridge its small free-end trim,
+            # then follow the real radial seam to the outside edge.
+            anchor=tuple(a[i]-.10*axis[i]/L for i in range(2))
+            tip=tuple(outer[i]+.00001*ray[i]/length for i in range(2))
+            center=LineString([anchor,a[:2],outer[:2]])
+            band=LineString([anchor,a[:2],tip]).buffer(width,cap_style=2,join_style=2)
+            band=band.difference(occupied)
+            splits=[];support=list(shell_triangles)
+            for _,_,_,row in pair:
+                indices,tri=apron_split(row)
+                if indices is None:break
+                splits.append((row,indices))
+                support.extend(tri)
+            if len(splits)!=2:continue
+            pieces=[]
+            for tri in support:
+                region=Polygon([v[:2] for v in tri])
+                if region.area<1e-8 or not region.intersects(band):continue
+                for piece in polygons(region.intersection(band)):
+                    if piece.area<1e-6:continue
+                    corners=list(piece.exterior.coords)[:-1]
+                    if not piece.interiors and len(corners) in (3,4) and piece.convex_hull.area-piece.area<1e-9:
+                        cells=[piece]
+                    else:
+                        cells=constrained_delaunay_triangles(piece).geoms
+                    for cell in cells:
+                        if cell.area<1e-6:continue
+                        xy=list(cell.exterior.coords)[:-1]
+                        if min(math.dist(p,q) for p,q in zip(xy,xy[1:]+xy[:1]))<1e-5:continue
+                        if cell.exterior.is_ccw:xy.reverse()
+                        rim=[min(top,height_on(tri,p)+.025) for p in xy]
+                        pieces.append((xy,rim))
+            if not pieces:continue
+            combined=unary_union([Polygon(xy) for xy,_ in pieces])
+            if sum(Polygon(xy).area for xy,_ in pieces)-combined.area>1e-6:continue
+            if combined.intersection(occupied).area>1e-6:continue
+            if center.difference(unary_union([occupied,combined]).buffer(2e-5)).length>1e-4:continue
+            if not cover.buffer(2e-6).covers(combined):continue
+            # Do not let a microscopic corner consume the whole house
+            # triangle budget; retain the conservative shell-only cap.
+            if sum(4*len(xy)-4 for xy,_ in pieces)>96:continue
+            for row,indices in splits:row["top_split"]=indices
+            group=f"{footprint.building_id}:zz_flashing_end:{len(rows)}"
+            for xy,rim in pieces:
+                rows.append(dict(id=f"{footprint.building_id}:flashing:{len(rows)}",kind="flashing",
+                    corners=xy,rim=rim,z=min(rim)-.035,Z=min(rim),material="concrete",
+                    secondary=False,assembly=group,segmented_end=True,
+                    requires_assemblies=[base_group,pair[0][3]["assembly"],pair[1][3]["assembly"]]))
+            occupied=unary_union([occupied,combined])
+            break
     # Eave gutters run only along the low horizontal edges of valid aprons.
     # Their whole footprint remains inside the previously cleared overhang.
     for row in aprons:
@@ -433,6 +525,7 @@ def allocate_modules(modules, shell, budget):
         kind = module["kind"]
         if kind=="stair_guard":return 4
         if kind=="terrace_guard":return 2
+        if kind=="flashing" and len(module.get("corners",()))==3:return 8
         return 12*module.get("steps",1)+(6 if module.get("guard") else 0)+(4 if kind=="dormer" else 0)
 
     ordered = sorted(modules,key=lambda row:row["secondary"])
@@ -458,11 +551,14 @@ def allocate_modules(modules, shell, budget):
     # Whole roofs/porches/landings are kept or omitted together. The
     # roof edge and safe access outrank decorative sill/lintel modules.
     atomic=[assemblies[key] for key in sorted(assemblies,key=lambda k:("main_eaves" not in k,k))]
+    retained=set()
     for group in atomic+primary+repeats+secondary:
         total=sum(map(cost,group))
-        if used+total <= budget:
+        dependencies={a for m in group for a in m.get("requires_assemblies",())}
+        if dependencies<=retained and used+total <= budget:
             included.extend(dict(module,tris=cost(module)) for module in group)
             used+=total
+            retained.update(m.get("assembly") for m in group)
         else:
             omitted.extend(module["id"] for module in group)
     # A reduced LOD may reject the complete apron assembly. In that case
