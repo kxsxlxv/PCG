@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for lane in modern_residential hotels retail offices garages; do
+          for lane in modern_residential hotels retail offices garages glazing; do
             dir="tests/unit/archetype_lanes/$lane"
             if [[ -d "$dir" ]]; then
               echo "::group::Lane $lane"
