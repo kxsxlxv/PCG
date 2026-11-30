@@ -250,6 +250,16 @@ def build_adler(plan, tier):
     near=tier=="Near"
     facades = {fc["id"]:fc for fc in plan["facades" if near else "lite_facades"]}
     b.shell(plan["shell"], facades=facades)
+    if tier=="Far":
+        # Rebuild from the primary architectural shell, not decimated
+        # detail geometry. Keep GIS outline, roof silhouette and massing.
+        # All detachable elements, including aprons, flashings, balconies,
+        # stairs, antennas and AC units, are omitted.
+        b.finalize()
+        if b.tris>300:
+            raise ValueError(f"Far shell exceeds 300 triangle budget: {b.tris}")
+        b.omitted=[m["id"] for m in plan["modules"]]
+        return b,[]
     budget = plan["budget" if near else "lite_budget"]
     used = sum(len(face.verts)-2 for face in b.bm.faces)
     components = []
