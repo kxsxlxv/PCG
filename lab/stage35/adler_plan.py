@@ -669,6 +669,7 @@ def export_adler(spec, skeleton_roof_shell):
                      for module in artifacts if not module["secondary"]]
     lite_modules,lite_omitted = allocate_modules(lite_candidates,shell,lite_budget)
     lite_omitted += [module["id"] for module in artifacts if module["secondary"]]
+    far_layout = balcony_access(layout,[])
     lite_layout = balcony_access(layout,lite_modules)
     layout = balcony_access(layout,artifacts)
     def facade_records(facades):
@@ -694,6 +695,7 @@ def export_adler(spec, skeleton_roof_shell):
                   "surfaces": [{"id":s.id,"role":s.role,"verts":s.vertices} for s in shell.surfaces]},
         "facades":facade_records(layout.facades),
         "lite_facades":facade_records(lite_layout.facades),
+        "far_facades":facade_records(far_layout.facades),
         "profile": asdict(layout.profile), "floor_levels":layout.floor_levels, "modules":artifacts,
         "lite_modules":lite_modules, "omitted_near":omitted, "omitted_lite":omitted+lite_omitted,
         "projections": [], "entries": [], "roof_cores": [], "balconies": [], "parapet": None,
