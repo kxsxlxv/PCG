@@ -201,12 +201,19 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
             if z < door.z+door.height or U-u < (4.5 if d>3 else 2.5):
                 continue
             n=len(modules)
-            if not add(fc,"porte_cochere" if d>3 else "canopy",u,U,z,z+.18,0,d,assembly=assembly):
+            thickness=min(.28,pitch-z-.025)
+            if thickness<.12 or not add(fc,"porte_cochere" if d>3 else "canopy",u,U,z,z+thickness,0,d,assembly=assembly):
                 continue
-            if d>3 and not all(add(fc,"post",x,x+.18,0,z,d-.30,d-.12,assembly=assembly)
-                               for x in (u+.12,U-.30)):
+            if d>3 and not all(add(fc,"post",x,x+.32,0,z,d-.48,d-.16,assembly=assembly)
+                               for x in (u+.12,U-.44)):
                 rollback(n)
                 continue
+            # Grounded opaque jambs flank the lobby, only on solid wall strips.
+            # Not a window frame/material override; no aperture intersection.
+            for lo,hi in ((door.u-.58,door.u-.06),(door.u+door.width+.06,door.u+door.width+.58)):
+                lo,hi=max(.10,lo),min(fc.length-.10,hi)
+                if hi-lo>=.20 and not any(lo<o.u+o.width+.025 and hi>o.u-.025 and o.z<z and o.z+o.height>0 for o in fc.openings):
+                    add(fc,"entry_pier",lo,hi,0,z,0,.42,assembly=assembly)
             break
 
     for fc in ordered_faces:
@@ -216,9 +223,9 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         role = roles[key]
         windows = [o for o in fc.openings if o.floor and o.role == "window"]
         # Horizontal division between public base and upper room volume.
-        z = pitch-.16
-        if not any(o.z < z+.12 and o.z+o.height > z for o in fc.openings):
-            add(fc,"belt",.12,fc.length-.12,z,z+.12,0,.14,
+        z = pitch-.19
+        if not any(o.z < z+.16 and o.z+o.height > z for o in fc.openings):
+            add(fc,"belt",.12,fc.length-.12,z,z+.16,0,.22,
                 secondary=role!="entry",assembly="a02:10:belt:"+fc.id)
         # Crown below the observed/inferred envelope (never add height).
         if roof == "flat" and observed_height and not any(o.z<eave-.04 and o.z+o.height>eave-.21 for o in fc.openings):
@@ -246,7 +253,16 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 # Atomic facade-wide assembly keeps complete horizontal rhythm
                 # at Lite. Resolve collisions by shallower decks or splitting
                 # the obstructed run, never suppress an entire long facade.
-                assembly = f"a02:02:deck:{rank[fc.id]:04d}:{fc.id}"
+                # Primary elevation keeps its full stack. Remaining elevations
+                # compete by distributed complete floor bands, not whole wings.
+                # Odd/even floor interleaving is deterministic and spreads the
+                # residual Lite budget vertically and across long exposed walls.
+                if role=="entry" or archetype.id=="family_inn":
+                    assembly=f"a02:02:deck:0000:{rank[fc.id]:04d}:{fc.id}"
+                else:
+                    n=len(layout.floor_levels)-2
+                    order=sorted(range(1,n+1),key=lambda j:((j-1)%2,abs(j-(n+1)/2),j))
+                    assembly=f"a02:02:deck:{1+order.index(floor):04d}:{rank[fc.id]:04d}:{fc.id}"
                 def place(group):
                     u = max(.13,min(o.u for o in group)-.18)
                     U = min(fc.length-.13,max(o.u+o.width for o in group)+.18)
