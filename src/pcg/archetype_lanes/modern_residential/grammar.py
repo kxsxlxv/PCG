@@ -206,7 +206,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
     front_id = None if front is None else f"{footprint.building_id}:facade:{front[0]}:{front[1]}"
 
     def add(fc, kind, u, U, z, Z, depth, material="concrete", guard=0.,
-            secondary=False, assembly=None):
+            secondary=False, assembly=None, open_guard=True):
         if not (.045 <= u < U <= fc.length - .045 and U-u >= .08 and Z-z >= .025
                 and z >= 0 and Z+guard <= eave + 1e-8 and depth > 0):
             return False
@@ -227,7 +227,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                  u=u, U=U, z=z, Z=Z, d0=-.015, d1=depth,
                  material=material, secondary=secondary)
         if guard:
-            m.update(guard=guard, open_guard=True)
+            m.update(guard=guard, open_guard=open_guard)
         if assembly:
             m["assembly"] = assembly
         modules.append(m)
@@ -235,6 +235,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
 
     faces = sorted(layout.facades, key=lambda fc: (fc.id != front_id, -fc.length, fc.id))
     signature_count = 0
+    facade_rank = {fc.id: i for i, fc in enumerate(faces)}
     # Signature relief and entry/roof trim are generated before deck geometry.
     # The common allocator sorts whole assemblies by ID. Explicit priorities
     # prevent repeated decks from exhausting the budget before signature ribs.
@@ -283,9 +284,14 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 if not ops:
                     continue
                 groups = []
-                if s.balcony == "ribbon" and fc.length >= 5.2:
-                    # One slab per contiguous run, not a row of floating cubes.
-                    groups = [ops[i:i+4] for i in range(0,len(ops),4)]
+                if s.balcony == "ribbon":
+                    # A gallery spans at least two apertures. Do not scatter
+                    # single-window balconies onto short segmented GIS facets.
+                    if len(ops) >= 2:
+                        groups = [ops[i:i+6] for i in range(0,len(ops),6)]
+                        if len(groups) > 1 and len(groups[-1]) == 1:
+                            groups[-2].extend(groups.pop())
+                        groups = [run for run in groups if len(run) >= 2]
                 else:
                     for idx, o in enumerate(ops):
                         bay = int(o.id.rsplit(":", 1)[1])
@@ -308,10 +314,23 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                     col = int(a.id.rsplit(":",1)[1])
                     band = (floor-1)//2
                     rank = stable(footprint.building_id, seed, fc.id, col, band, "a01-lod") % 1000000
-                    assembly = f"a01-20-deck-{rank:06d}:{fc.id}:{col}:{band}"
+                    if s.balcony == "ribbon":
+                        # Complete aligned three-storey bands on the principal
+                        # facade precede roof-edge trim and other deck groups.
+                        # Reserve a coherent visible run even under Lite budget.
+                        band = (floor-1)//3
+                        priority = "02" if fc.id == front_id and band == (nf-2)//6 else "12"
+                        assembly = f"a01-{priority}-ribbon-{facade_rank[fc.id]:03d}:{col:04d}:{band:03d}"
+                    elif s.balcony in ("columns","corner","rare"):
+                        # Complete vertical stacks where feasible, not randomly
+                        # sampled pairs scattered up the facade.
+                        assembly = f"a01-20-stack-{facade_rank[fc.id]:03d}:{col:04d}:{(floor-1)//4:03d}"
+                    else:
+                        assembly = f"a01-20-deck-{rank:06d}:{fc.id}:{col}:{band}"
                     add(fc, "gallery" if s.balcony=="ribbon" else "stagger",
                         u,U,levels[floor]+.01,levels[floor]+.17,s.depth,
-                        "balcony_slab", .95, secondary=False, assembly=assembly)
+                        "balcony_slab", .95, secondary=False, assembly=assembly,
+                        open_guard=s.balcony != "ribbon")
         # Baskets only where a real sill leaves room; no arbitrary units
         # suspended in front of windows or through balcony guard envelopes.
         if archetype.id in ("industrial_grid","sectional_entrances","staggered_balconies"):

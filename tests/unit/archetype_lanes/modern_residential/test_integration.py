@@ -66,6 +66,22 @@ class IntegrationTest(unittest.TestCase):
                     self.assertTrue(any(m.get("guard") for m in modules))
                 self.assertEqual(len(result["floor_levels"]),13)
 
+    def test_horizontal_ribbon_retains_principal_facade(self):
+        spec=dict(fixture("horizontal_terraces"), archetype_lane="modern-residential",
+                  footprint=dict(exterior=[(0,0),(60,0),(60,24),(0,24)], holes=[]),
+                  party_edges=[])
+        result=export_adler(spec,unexpected)
+        front=next(f["id"] for f in result["facades"] if any(o["role"]=="door" for o in f["openings"]))
+        for key in ("modules","lite_modules"):
+            runs=[m for m in result[key] if m["kind"]=="gallery" and m["facade"]==front]
+            self.assertTrue(runs)
+            self.assertTrue(all(m["U"]-m["u"]>=3. for m in runs))
+            self.assertTrue(all(not m["open_guard"] for m in runs))
+            groups={}
+            for m in runs:
+                groups.setdefault(m["assembly"],[]).append(m)
+            self.assertTrue(any(len(v)>=3 for v in groups.values()))
+
     def test_reject_invalid_routes(self):
         base=dict(fixture("industrial_grid"),archetype_lane="modern-residential")
         for spec in (dict(base,geo=dict(construction_year=1980)),

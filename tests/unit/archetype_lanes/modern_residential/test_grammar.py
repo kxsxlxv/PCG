@@ -52,7 +52,7 @@ class TestModernResidential(unittest.TestCase):
                                    ((m["u"],0),(m["U"],0),(m["U"],m["d1"]),(m["u"],m["d1"]))])
                     self.assertLess(shape.intersection(self.f.polygon()).area,1e-6)
                     if m.get("guard"):
-                        self.assertTrue(m["open_guard"])
+                        self.assertEqual(m["open_guard"],aid!="horizontal_terraces")
                         self.assertTrue(any(o.role=="window" and
                             abs(x.floor_levels[o.floor]+.17-m["Z"])<1e-8 and
                             m["u"]+.07<o.u and o.u+o.width<m["U"]-.07 for o in fc.openings))
