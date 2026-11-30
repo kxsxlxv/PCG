@@ -5,13 +5,16 @@ No Blender or native runtime is invoked by these CPU tests.
 import json
 from pathlib import Path
 import math
+import sys
 import pytest
 from stage35.archetype_dispatch import load_lane
-from stage35.plan_export import export_plan
 from pcg.archetype_lanes.hotels import integration
 from pcg._grammar_bays import window_offsets
 
 ROOT = Path(__file__).resolve().parents[4]
+# Match the real CLI entrypoint, whose script directory is on sys.path.
+sys.path.insert(0, str(ROOT / "lab/stage35"))
+from plan_export import export_plan
 CASES = json.loads((ROOT / "lab/stage35/archetype_lanes/hotels/pilot-osm.json").read_text(encoding="utf-8"))
 
 @pytest.mark.parametrize("spec", CASES, ids=[x["building_id"] for x in CASES])
