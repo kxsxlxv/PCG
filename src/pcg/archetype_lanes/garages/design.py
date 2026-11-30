@@ -48,6 +48,8 @@ def select(footprint, tags, seed, floors, year=None, roof=None):
         raise ValueError("not garage scope")
     subtype = "garage_overbuild" if floors > 1 else (
         "garage_row" if building == "garages" or parking == "garage_boxes" else "garage_single")
+    if subtype == "garage_single" and footprint.polygon().area >= 60:
+        subtype = "garage_large"  # dimensional inference, not an observed row
     # Regional prior only, never overrides an observed roof.
     if roof is None:
         ticket = stable(footprint.building_id, seed, "a05-roof") % 100
@@ -90,10 +92,16 @@ def plan(footprint, design, floors, eave, party, seed, direction=None):
         raise ValueError("insufficient clear height")
     front = front_edge(footprint, party, design.subtype, direction)
     # Canonical wall profiles; no pedestrian door behind vehicle gates.
-    profile = Profile(design.subtype, 1.0, .55, .8, 3.1, .30, 1.0, 1.6, .10)
+    overbuild = design.subtype == "garage_overbuild"
+    profile = Profile(design.subtype, 1.0, .65 if overbuild else .55,
+                      1.35 if overbuild else .8, 3.1, .30, 1.0, 1.6, .10)
+    def slot(r,e,f,b,c,L):
+        # Utility clerestories, never a residential or parking facade.
+        return "window" if overbuild and f>0 and r==0 and b%2==0 else "blank"
     layout = plan_facades(footprint, eave, floors, profile, entrance_edge=front,
-                          party_edges=party, slot_policy=lambda *args: "blank")
-    layout = replace(layout, facades=tuple(replace(fc, openings=()) for fc in layout.facades))
+                          party_edges=party, slot_policy=slot)
+    layout = replace(layout, facades=tuple(replace(fc, openings=tuple(
+        o for o in fc.openings if o.role!="door")) for fc in layout.facades))
     return layout, front, {}
 
 
@@ -106,10 +114,12 @@ def gates(footprint, layout, front, design, seed, year=None):
     if fc.party or fc.courtyard:
         return ()
     margin = .22
-    count = 1 if design.subtype == "garage_single" else max(1, int((fc.length-.15)/3.15))
+    count = (1 if design.subtype == "garage_single" else
+             max(1, int((fc.length-.15)/4.2)) if design.subtype == "garage_large" else
+             max(1, int((fc.length-.15)/3.15)))
     # Do not squeeze vehicle gates into narrow residual spans.
     step = (fc.length-2*margin)/count
-    width = min(2.85, step-.24)
+    width = min(3.35 if design.subtype == "garage_large" else 2.85, step-.24)
     high = min(2.45, layout.floor_levels[1]-.23)
     if width < 2.1 or high < 1.8:
         return ()
