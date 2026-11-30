@@ -33,6 +33,38 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         if q.geom_type=="Polygon" and not q.interiors and q.is_valid and q.area>=max(24.,poly.area*.42) and q.area<=poly.area*.82 and q.minimum_clearance>.08:
             upper=q;break
     if upper is None:return None
+    # A second occupied upper-storey wing projects into the existing
+    # terrace envelope, not outside the GIS footprint. Keep a usable
+    # terrace and a continuous core. Never turn a party wall into a bay.
+    wing=None
+    if archetype.id=="terrace_house" and not party:
+        candidates=[]
+        ring=list(upper.exterior.coords)
+        if not upper.exterior.is_ccw:ring=ring[::-1]
+        for p,q in zip(ring,ring[1:]):
+            length=math.dist(p,q)
+            if length<5.4:continue
+            tx,ty=(q[0]-p[0])/length,(q[1]-p[1])/length
+            if tx*t[0]+ty*t[1]<.90:continue
+            ox,oy=ty,-tx
+            def pos(h,d):return (p[0]+h*tx+d*ox,p[1]+h*ty+d*oy)
+            for w in (3.4,2.8):
+                for dep in (1.25,1.0,.8):
+                    for left in (.60,length-w-.60):
+                        if left<.45 or length-left-w<.45:continue
+                        patch=Polygon([pos(left,-.05),pos(left+w,-.05),pos(left+w,dep),pos(left,dep)])
+                        if not poly.buffer(-.48).covers(patch):continue
+                        # precision-safe merge: overlap instead of edge touch.
+                        combined=upper.union(patch)
+                        if combined.geom_type!="Polygon" or combined.interiors or not combined.is_valid:continue
+                        extra=combined.difference(upper)
+                        if extra.area<2.1 or combined.area>poly.area*.82 or combined.minimum_clearance<.035:continue
+                        candidates.append((extra.area,combined,extra,dep,w))
+        if candidates:
+            _,combined,extra,dep,w=max(candidates,key=lambda row:row[0])
+            upper=combined
+            wing=dict(source="inferred_occupied_upper_wing",area_m2=extra.area,
+                      width_m=w,projection_m=dep,ring=list(extra.exterior.coords)[:-1])
     u=Footprint(f.building_id+":upper",list(upper.exterior.coords)[:-1])
     pitch=eave/floors;lower_count=floors-1;z=pitch*lower_count
     low,front,lo_profiles=adler.plan(f,archetype,lower_count,z,party,seed)
@@ -149,7 +181,7 @@ def stepped(f, archetype, floors, eave, party, seed, obstacles):
         modules.extend(aprons)
     else:omitted=[]
     return shell,layout,front,{**lo_profiles,**hi_profiles},modules,omitted,dict(
-        source="inferred_cantilever_prior" if recess else "inferred_setback_prior",cantilever=recess,upper_ring=u.exterior,upper_area_m2=upper.area,
+        source="inferred_cantilever_prior" if recess else "inferred_setback_prior",cantilever=recess,wing=wing,upper_ring=u.exterior,upper_area_m2=upper.area,
         ground_area_m2=poly.area,terrace_area_m2=terrace.area,terrace_z=z,
         terrace_access=terrace_access,lower_floors=lower_count)
 
@@ -200,6 +232,9 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
         centers=window_offsets(L,profile.window_width,profile.spacing,profile.margin)
         for g,rows in sorted(planes.items()):
             region=set_precision(unary_union([p for _,p in rows]),1e-8)
+            # Recover exact slope from a distant original roof vertex.
+            samples=[(local(shell.vertices[i])[1],shell.vertices[i][2]) for face,_ in rows for i in face.vertices]
+            v,z=max(samples,key=lambda x:x[0]);g=(z-eave)/v
             for c in sorted(centers,key=lambda x:abs(x-L*.5)):
                 c=round(c,8)
                 for w in (5.0,4.2,3.6):
@@ -216,9 +251,12 @@ def cross_gable(f,layout,shell,roof,eave,top,spec,profiles):
                     if abs(remainder.area+patch.area-region.area)>1e-5:continue
                     vertices=list(shell.vertices)
                     ids={tuple(round(x,7) for x in p):i for i,p in enumerate(vertices)}
+                    xyids={tuple(round(x,7) for x in local(p)):i for face,_ in rows for i in face.vertices for p in (shell.vertices[i],)}
                     surfaces=[]
                     def vertex(p):
                         key=tuple(round(x,7) for x in p)
+                        old=xyids.get(tuple(round(x,7) for x in local(p)))
+                        if old is not None and abs(vertices[old][2]-p[2])<1e-5:return old
                         if key not in ids:ids[key]=len(vertices);vertices.append(tuple(p))
                         return ids[key]
                     def add(sid,role,pts):
