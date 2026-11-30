@@ -1,0 +1,658 @@
+[
+  {
+    "building_id": "osm:way:54233532",
+    "seed": 3701,
+    "archetype": "garage_row",
+    "use": "garage",
+    "footprint": {
+      "exterior": [
+        [
+          -4.842557813739404,
+          -5.790728676132858
+        ],
+        [
+          3.493731984985061,
+          -6.688167651183903
+        ],
+        [
+          4.846275166491978,
+          5.788797212764621
+        ],
+        [
+          -3.4980903193354607,
+          6.686145938001573
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 105.27173898715364,
+    "floors": 1,
+    "eave_m": 2.7,
+    "top_m": 2.7,
+    "roof": "flat",
+    "observed_roof": true,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 573649.5254900476,
+      "anchor_northing": 4811450.194311505,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "garage",
+        "building:levels": "1",
+        "roof:shape": "flat"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "OSM",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    },
+    "archetype_lane": "garages"
+  },
+  {
+    "building_id": "osm:way:209219208",
+    "seed": 3701,
+    "archetype": "garage_overbuild",
+    "use": "garage",
+    "footprint": {
+      "exterior": [
+        [
+          -9.12233613897115,
+          -0.12225029151886702
+        ],
+        [
+          2.602443597977981,
+          -8.716825606301427
+        ],
+        [
+          9.12233288725838,
+          0.12225783988833427
+        ],
+        [
+          -2.602440481306985,
+          8.716821851208806
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 159.67188213132962,
+    "floors": 3,
+    "eave_m": 8.100000000000001,
+    "top_m": 10.736007823338259,
+    "roof": "gable",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 578088.9252153088,
+      "anchor_northing": 4808443.115590556,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "addr:city": "Сочи",
+        "addr:housenumber": "23А",
+        "addr:postcode": "354375",
+        "addr:street": "Лесная улица",
+        "building": "garage",
+        "building:levels": "3"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    },
+    "archetype_lane": "garages"
+  },
+  {
+    "building_id": "osm:way:209219207",
+    "seed": 3701,
+    "archetype": "garage_row",
+    "use": "garage",
+    "footprint": {
+      "exterior": [
+        [
+          -7.754503897973336,
+          -5.4145479360595345
+        ],
+        [
+          -3.1807657436002046,
+          -8.882547410205007
+        ],
+        [
+          7.752766718505882,
+          5.4058787021785975
+        ],
+        [
+          3.1789034858811647,
+          8.884976536035538
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 103.35573383903164,
+    "floors": 1,
+    "eave_m": 2.7,
+    "top_m": 2.7,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 578172.7817253707,
+      "anchor_northing": 4808430.779072714,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "addr:city": "Сочи",
+        "addr:housenumber": "28А",
+        "addr:postcode": "354375",
+        "addr:street": "Лесная улица",
+        "building": "garage",
+        "building:levels": "1"
+      },
+      "observations_hoith": {
+        "id": "hoith:2169207",
+        "year": 1997,
+        "floors": 1,
+        "style": null,
+        "address": "Краснодарский край, Сочи, Лесная улица, 28А",
+        "iou": 0.99316
+      },
+      "construction_year": 1997,
+      "year_source": "HOITH",
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    },
+    "archetype_lane": "garages"
+  },
+  {
+    "building_id": "osm:way:1273414886",
+    "seed": 3701,
+    "archetype": "garage_row",
+    "use": "garage",
+    "footprint": {
+      "exterior": [
+        [
+          -4.222598950960673,
+          0.39948085974901915
+        ],
+        [
+          1.6042652142932639,
+          -3.92351702041924
+        ],
+        [
+          4.258190318127163,
+          -0.17334102932363749
+        ],
+        [
+          -1.8321886291960254,
+          3.824639859609306
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 31.871004870508326,
+    "floors": 1,
+    "eave_m": 2.7,
+    "top_m": 2.7,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            -10.119841904379427,
+            4.49956469796598
+          ],
+          [
+            -4.222598950960673,
+            0.39948085974901915
+          ],
+          [
+            -1.8321886291960254,
+            3.824639859609306
+          ],
+          [
+            -7.721214545890689,
+            7.913705168291926
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -7.721214545890689,
+            7.913705168291926
+          ],
+          [
+            -1.8321886291960254,
+            3.824639859609306
+          ],
+          [
+            0.45300666720140725,
+            6.5155690452083945
+          ],
+          [
+            -5.7585146290948614,
+            10.490002011880279
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -1.8321886291960254,
+            3.824639859609306
+          ],
+          [
+            4.258190318127163,
+            -0.17334102932363749
+          ],
+          [
+            6.096059878589585,
+            2.7125805746763945
+          ],
+          [
+            0.45300666720140725,
+            6.5155690452083945
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 574431.9751502477,
+      "anchor_northing": 4809615.142613858,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "garage",
+        "building:levels": "1"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    },
+    "archetype_lane": "garages"
+  },
+  {
+    "building_id": "osm:way:1265660387",
+    "seed": 3701,
+    "archetype": "garage_row",
+    "use": "garage",
+    "footprint": {
+      "exterior": [
+        [
+          -3.8546190618071705,
+          -2.101635572500527
+        ],
+        [
+          -0.33489761175587773,
+          -4.150335205718875
+        ],
+        [
+          3.8146432373905554,
+          1.8829262359067798
+        ],
+        [
+          0.38818510703276843,
+          4.276990659534931
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 30.87510237792016,
+    "floors": 1,
+    "eave_m": 2.7,
+    "top_m": 2.7,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            -4.375872146105394,
+            -10.482270336709917
+          ],
+          [
+            -1.1293291175970808,
+            -12.711746275424957
+          ],
+          [
+            3.145728444913402,
+            -6.321649897843599
+          ],
+          [
+            -0.33489761175587773,
+            -4.150335205718875
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -7.912777856690809,
+            -8.344903912395239
+          ],
+          [
+            -4.375872146105394,
+            -10.482270336709917
+          ],
+          [
+            -0.33489761175587773,
+            -4.150335205718875
+          ],
+          [
+            -3.8546190618071705,
+            -2.101635572500527
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -11.793957298970781,
+            -5.8226430881768465
+          ],
+          [
+            -7.912777856690809,
+            -8.344903912395239
+          ],
+          [
+            -3.8546190618071705,
+            -2.101635572500527
+          ],
+          [
+            -7.841507734614424,
+            0.46386692207306623
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -0.33489761175587773,
+            -4.150335205718875
+          ],
+          [
+            3.145728444913402,
+            -6.321649897843599
+          ],
+          [
+            6.9955652337521315,
+            -0.26953115314245224
+          ],
+          [
+            3.8146432373905554,
+            1.8829262359067798
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -7.841507734614424,
+            0.46386692207306623
+          ],
+          [
+            -3.8546190618071705,
+            -2.101635572500527
+          ],
+          [
+            0.38818510703276843,
+            4.276990659534931
+          ],
+          [
+            -3.592599569237791,
+            7.020273478701711
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 575583.1750844951,
+      "anchor_northing": 4809400.222416336,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "garage"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "profile prior",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "weighted prior"
+    },
+    "archetype_lane": "garages"
+  },
+  {
+    "building_id": "osm:way:1264980640",
+    "seed": 3701,
+    "archetype": "garage_row",
+    "use": "garage",
+    "footprint": {
+      "exterior": [
+        [
+          -3.799578116624616,
+          0.41650928743183613
+        ],
+        [
+          1.7945874085417017,
+          -3.364800278097391
+        ],
+        [
+          3.81022248219233,
+          -0.45469930768013
+        ],
+        [
+          -1.784554814454168,
+          3.3821373963728547
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 24.11233544378107,
+    "floors": 1,
+    "eave_m": 2.7,
+    "top_m": 2.7,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            -5.830911664292216,
+            -2.538191080093384
+          ],
+          [
+            -0.22889717877842486,
+            -6.297201471403241
+          ],
+          [
+            1.7945874085417017,
+            -3.364800278097391
+          ],
+          [
+            -3.799578116624616,
+            0.41650928743183613
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -11.629356411867775,
+            1.41858387645334
+          ],
+          [
+            -5.830911664292216,
+            -2.538191080093384
+          ],
+          [
+            -3.799578116624616,
+            0.41650928743183613
+          ],
+          [
+            -9.638363639940508,
+            4.361730112694204
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -1.784554814454168,
+            3.3821373963728547
+          ],
+          [
+            3.81022248219233,
+            -0.45469930768013
+          ],
+          [
+            5.776194810750894,
+            2.5548180947080255
+          ],
+          [
+            0.01171270152553916,
+            6.367565576918423
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -9.638363639940508,
+            4.361730112694204
+          ],
+          [
+            -3.799578116624616,
+            0.41650928743183613
+          ],
+          [
+            -1.784554814454168,
+            3.3821373963728547
+          ],
+          [
+            -7.655710718012415,
+            7.326999168843031
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -7.655710718012415,
+            7.326999168843031
+          ],
+          [
+            -1.784554814454168,
+            3.3821373963728547
+          ],
+          [
+            0.01171270152553916,
+            6.367565576918423
+          ],
+          [
+            -5.954840520396829,
+            10.155873166397214
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 574439.7875399528,
+      "anchor_northing": 4809727.709330075,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "garages",
+        "building:levels": "1"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "weighted prior"
+    },
+    "archetype_lane": "garages"
+  }
+]

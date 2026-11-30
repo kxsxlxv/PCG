@@ -1,0 +1,73 @@
+"""A05 opt-in Architecture Adapter V1. Only closed low-rise garages.
+
+The case's original archetype ID, roof and resolved dimensions remain unchanged
+for matched baseline captures. A05 subtype is a procedural design, not an OSM
+observation. Open/closed parking decks require a different shell ABI.
+"""
+from pcg.adler import AdlerArchetype, BY_ID
+from . import design
+from shapely.geometry import Polygon
+
+
+def _design(spec, footprint):
+    if spec.get("use") != "garage":
+        raise ValueError("A05 pilot accepts garage use only")
+    if spec["floors"] > 3:
+        raise ValueError("A05 closed garage pilot limited to three resolved levels")
+    geo=spec.get("geo") or {}
+    tags=geo.get("observations_osm") or {}
+    if tags.get("building:part"):
+        raise ValueError("building part requires an explicit parent contract")
+    d=design.select(footprint,tags,spec["seed"],spec["floors"],
+                    geo.get("construction_year"),spec["roof"])
+    if d.subtype.startswith("parking_"):
+        raise ValueError("Parking requires a dedicated shell/material ABI")
+    return d
+
+
+def resolve(spec, footprint):
+    d=_design(spec,footprint)
+    a=BY_ID.get(spec["archetype"])
+    if a is None or a.use!="garage" or not a.levels[0]<=spec["floors"]<=a.levels[1]:
+        raise ValueError("A05 pilot requires the original compatible baseline archetype")
+    return AdlerArchetype(a.id,a.use,a.levels,spec["roof"],a.facade,(),a.weight)
+
+
+def plan(spec, footprint, archetype, party):
+    d=_design(spec,footprint)
+    return design.plan(footprint,d,spec["floors"],spec["eave_m"],party,spec["seed"])
+
+
+def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacles):
+    d=_design(spec,footprint)
+    year=(spec.get("geo") or {}).get("construction_year")
+    gates=design.gates(footprint,layout,front,d,spec["seed"],year)
+    modules=design.attachments(footprint,layout,front,d,spec["seed"],actual_roof,
+                               spec["eave_m"],spec["observed_height"],obstacles,year)
+    # A fully blocked or incomplete arrangement is an explicit excluded case,
+    # not a silently accepted blank garage facade.
+    if not gates or sum(m["kind"]=="garage_row" for m in modules)!=len(gates):
+        raise ValueError("No complete unobstructed A05 gate arrangement")
+    return modules
+
+
+def roof_modules(spec, footprint, layout, archetype, shell, actual_roof, obstacles):
+    """Thin fascia below the resolved top, no generic rooftop clutter.
+    Keep pitched roof shell untouched; do not add unconnected gutters.
+    """
+    if actual_roof!="flat":
+        return []
+    eave=spec["eave_m"]
+    out=[]
+    for fc in layout.facades:
+        if fc.party or fc.courtyard or fc.length<.5:
+            continue
+        u,U=.035,fc.length-.035
+        d0,d1=0.,.06
+        q=Polygon([fc.point(x,0,-y)[:2] for x,y in ((u,d0),(U,d0),(U,d1),(u,d1))])
+        if q.intersection(footprint.polygon()).area>1e-6 or any(q.intersection(o).area>1e-6 for o in obstacles):
+            continue
+        out.append(dict(id=fc.id+":a05:fascia",kind="gate_lintel",facade=fc.id,
+                        u=u,U=U,z=eave-.15,Z=eave,d0=d0,d1=d1,
+                        material="concrete",secondary=True))
+    return out

@@ -158,9 +158,17 @@ def attachments(footprint, layout, front, design, seed, roof, eave,
         u,U,z,Z = gate.u,gate.U,gate.z,gate.Z
         if not box(fc,"garage_row",u,U,z,Z,0.,.045,"guard",False):
             continue
+        # Jambs abut the leaf rather than intersecting it. Opaque painted trim
+        # uses the existing shared ABI; per-leaf colour remains intent.
+        for a,b in ((u-.05,u),(U,U+.05)):
+            box(fc,"gate_jamb",a,b,z,Z,0.,.065,"concrete",True)
         if gate.finish == "steel_swing":
             mid = (u+U)/2
             box(fc,"gate_seam",mid-.012,mid+.012,z+.025,Z-.025,.045,.055,"concrete",True)
+            # Paired latch blocks offset from the seam, no decorative random placement.
+            for x in (mid-.13,mid+.13):
+                h=min(1.05,Z-.15)
+                box(fc,"gate_seam",x-.045,x+.045,h-.025,h+.025,.045,.075,"concrete",True)
         else:
             for i in range(1,4):
                 h = z+(Z-z)*i/4
@@ -171,7 +179,7 @@ def attachments(footprint, layout, front, design, seed, roof, eave,
     if roof in {"flat","shed"} and front is not None:
         fc = faces[f"{footprint.building_id}:facade:{front[0]}:{front[1]}"]
         if eave > .5 and fc.length >= 2.8:
-            box(fc,"downpipe",.07,.145,.12,eave-.04,0.,.11,"concrete",True)
+            box(fc,"downpipe",.07,.145,.12,eave-.16,0.,.11,"concrete",True)
     return out
 
 
