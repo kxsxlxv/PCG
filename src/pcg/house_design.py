@@ -311,12 +311,15 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                                "terrace_house":1.50}[aid]
                         # Side galleries read as shallow cantilevered balconies,
                         # not a continuous cage of posts around the entire villa.
-                        if aid=="villa_loggia" and not is_front:depth=.92
+                        # Split groups are shallow independent cantilevers.
+                        # Deep supported galleries use one uninterrupted deck;
+                        # duplicated posts at neighboring group ends disappear.
+                        if aid=="villa_loggia" and (not is_front or len(groups)>1):depth=.92
                         elif aid=="private_guesthouse" and len(group)>1:depth=1.20
                         elif aid=="courtyard_house" and rhythm=="compact_service":depth=1.08
                         z=layout.floor_levels[floor]
                         row=deck(a,b,z,depth)
-                        if row and aid=="villa_loggia" and is_front:
+                        if row and aid=="villa_loggia" and is_front and len(groups)==1:
                             assembly=fc.id+f":villa_gallery:{floor}:{j}"
                             row["assembly"]=assembly
                             n=max(1,math.ceil((b-a)/3.8))
