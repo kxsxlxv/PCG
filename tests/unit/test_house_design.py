@@ -100,7 +100,19 @@ class HouseArchitectureTests(unittest.TestCase):
         self.assertGreaterEqual(len(ridge),2)
         self.assertTrue(any(m["kind"]=="gutter_side" for m in rows))
         self.assertTrue(all(max(m["rim"])<=5.05 for m in rows))
-        self.assertTrue(all(f.polygon().buffer(1e-6).covers(Polygon(m["corners"])) for m in ridge))
+        finished=unary_union([f.polygon(),*(Polygon(m["corners"]) for m in aprons)])
+        caps=unary_union([Polygon(m["corners"]) for m in ridge])
+        self.assertTrue(finished.buffer(1e-6).covers(caps))
+        # The gable ridge must touch both OUTER verge edges, not just
+        # the two wall ends. Width and GIS top are still unchanged.
+        from shapely.geometry import Point
+        lo,_,hi,_=finished.bounds
+        self.assertLess(caps.distance(Point(lo,4.)),1e-6)
+        self.assertLess(caps.distance(Point(hi,4.)),1e-6)
+        self.assertAlmostEqual(sum(Polygon(m["corners"]).area for m in ridge),caps.area,places=5)
+        no_eaves=[Polygon(m["corners"]) for m in house_roof_trim(f,s,[],"gable",5.05) if m["kind"]=="flashing"]
+        self.assertTrue(all(f.polygon().buffer(1e-6).covers(p) for p in no_eaves))
+        self.assertGreater(unary_union(no_eaves).distance(Point(lo,4.)),.1)
         self.assertTrue(all(Polygon(m["corners"]).is_valid for m in rows))
         self.assertEqual(house_roof_trim(f,s,aprons,"flat",5.05),[])
 
@@ -114,6 +126,14 @@ class HouseArchitectureTests(unittest.TestCase):
         strips=[Polygon(m["corners"]) for m in house_roof_trim(f,s,aprons,"hip",8.) if m["kind"]=="flashing"]
         self.assertGreaterEqual(len(strips),8)
         self.assertAlmostEqual(sum(p.area for p in strips),unary_union(strips).area,places=5)
+        finished=unary_union([f.polygon(),*(Polygon(m["corners"]) for m in aprons)])
+        caps=unary_union(strips)
+        self.assertTrue(finished.buffer(1e-6).covers(caps))
+        from shapely.geometry import Point
+        x0,y0,x1,y1=finished.bounds
+        for xy in ((x0,y0),(x0,y1),(x1,y0),(x1,y1)):
+            self.assertLess(caps.distance(Point(xy)),1e-6)
+
 
     def test_downpipes_attach_to_actual_horizontal_eaves(self):
         from stage35.adler_plan import connect_house_downpipes
