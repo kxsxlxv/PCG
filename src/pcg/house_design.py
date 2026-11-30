@@ -75,6 +75,28 @@ def plan(footprint,archetype,floors,eave,party,seed,front):
         return "window"
     layout=plan_facades(footprint,eave,floors,profile,entrance_edge=front,
                        party_edges=party,slot_policy=slot,facade_profiles=profiles)
+    # Keep bay centres fixed for the shared semantic ABI, but vary actual
+    # aperture proportions according to room/use rather than random XY jitter.
+    revised=[]
+    for fc in layout.facades:
+        key=tuple(map(int,fc.id.rsplit(":",2)[-2:]))
+        ops=[]
+        for o in fc.openings:
+            if o.role!="window":ops.append(o);continue
+            u0=o.u+o.width*.5
+            w,h,z=o.width,o.height,o.z
+            ticket=stable(footprint.building_id,seed,key[0],key[1],round(u0,4),"room-purpose")%100
+            if key!=front and key!=stairs and archetype.id not in MODERN and ticket<24:
+                # Bathroom/service window, aligned in the same vertical stack.
+                w=min(w,max(.48,w*.52));h=min(h,.72)
+                z=min((o.floor+1)*pitch-h-.10,o.floor*pitch+1.30)
+            elif archetype.id in MODERN and o.floor>0 and ticket<48:
+                w=min(w*1.12,profiles[key].spacing-.22,2*min(u0,fc.length-u0)-.12)
+            elif archetype.id in {"villa_loggia","private_guesthouse"} and o.floor==0 and ticket<50:
+                h=min(h,pitch-.90);z=o.floor*pitch+.83
+            ops.append(replace(o,u=u0-w*.5,width=w,height=h,z=z))
+        revised.append(replace(fc,openings=tuple(ops)))
+    layout=replace(layout,facades=tuple(revised))
     if archetype.id=="block_garage_house" and front is not None:
         fid=f"{footprint.building_id}:facade:{front[0]}:{front[1]}"
         faces=[]
@@ -258,7 +280,17 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                     modules.append(dict(id=f"{fc.id}:stair_guard",kind="stair_guard",facade=fc.id,
                         u=u,U=U,z=z0,Z=z1,d0=0.,d1=1.10,guard=.95,material="pcg_cutout_balcony",
                         secondary=False))
+                    # Ground-supported outer landing, not a floating flight.
+                    c=(a+b)*.5
+                    box("stair_column",c-.10,c+.10,.025,pitch-.02,.85,1.05,secondary=False)
                     for row in modules[assembly_start:]:row["assembly"]=fc.id+":stair"
+        # A real downpipe only on unobstructed non-party eave walls, clear
+        # of windows and doors; use the shared coated-metal detail class.
+        if roof!="flat" and fc.length>3.0 and fc.id!=stair_id:
+            for c in (.25,L-.25):
+                if any(o.u-.13<c+.055 and o.u+o.width+.13>c-.055 for o in fc.openings):continue
+                if any(m.get("facade")==fc.id and m.get("kind") in {"gallery","landing","roof_apron","porch_post","veranda_floor"} and m.get("u",L)<c+.10 and m.get("U",0)>c-.10 for m in modules):continue
+                if box("downpipe",c-.045,c+.045,.18,eave-.07,.075,.165,secondary=True):break
         # Flat-roof modern homes receive an articulated horizontal edge
         # and a separate entrance; no extra height above an observed top.
         if roof=="flat" and aid=="terrace_house" and not observed_height:
