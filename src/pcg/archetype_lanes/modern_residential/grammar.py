@@ -1,0 +1,308 @@
+"""A01 architectural grammar, compatible with canonical facade grid.
+
+This module is deliberately NOT dispatched from shared code yet. Geometry
+candidates use the existing Adler module records; finish intents require the
+coordinator's reviewed export/shader adapter. No inferred mass is labelled GIS.
+"""
+from dataclasses import dataclass, replace
+import math
+
+from shapely.geometry import Polygon
+
+from pcg.architecture import Profile, plan_facades
+from pcg.archetypes import stable
+from pcg._grammar_bays import window_offsets
+
+
+@dataclass(frozen=True)
+class Style:
+    width: float
+    height: float
+    sill: float
+    spacing: float
+    recess: float
+    base_floors: int
+    group: int
+    balcony: str
+    depth: float
+    finish: str
+    accent: str
+
+
+PROFILES = {
+    "industrial_grid": Style(1.75, 1.65, .68, 2.95, .18, 3, 5, "rare", .95, "light_ceramic", "warm_clinker"),
+    "sectional_entrances": Style(1.85, 1.72, .62, 3.05, .18, 2, 4, "columns", 1.15, "light_render", "warm_clinker"),
+    "staggered_balconies": Style(1.85, 1.83, .52, 3.05, .18, 2, 4, "paired", 1.20, "light_ceramic", "terracotta"),
+    "brick_deep_bays": Style(1.52, 2.02, .44, 2.65, .28, 1, 3, "columns", 1.00, "warm_clinker", "dark_clinker"),
+    "perimeter_urban": Style(1.80, 1.95, .47, 2.95, .23, 1, 4, "columns", 1.15, "warm_clinker", "light_render"),
+    "stacked_frame": Style(2.15, 2.12, .32, 3.15, .20, 2, 4, "paired", 1.35, "light_render", "dark_clinker"),
+    "transitional_loggia": Style(1.46, 1.64, .72, 2.70, .16, 1, 3, "columns", 1.10, "pastel_render", "warm_clinker"),
+    "glass_corner_tower": Style(2.42, 2.39, .24, 3.10, .15, 2, 4, "corner", 1.05, "light_metal", "dark_metal"),
+    "horizontal_terraces": Style(2.32, 2.27, .32, 3.08, .20, 1, 4, "ribbon", 1.55, "light_render", "warm_metal"),
+    "landmark_fins": Style(2.15, 2.30, .30, 3.12, .20, 2, 3, "columns", 1.25, "light_metal", "dark_metal"),
+}
+
+
+def _style(archetype):
+    if getattr(archetype, "use", None) != "apartments" or archetype.id not in PROFILES:
+        raise ValueError("A01 only accepts modern residential catalog entries")
+    return PROFILES[archetype.id]
+
+
+def select(footprint, seed, floors, year=None, roof=None, region="black_sea"):
+    """Candidate prior only; caller MUST retain existing old-stock routing.
+
+    A known pre-1990 year or unsupported roof abstains. Unknown year is not
+    evidence of modernity. Selection does not mutate the source geometry.
+    """
+    from pcg.adler import ARCHETYPES, compatible_year
+    if year is not None and year < 1990:
+        return None
+    if roof not in (None, "flat"):
+        return None
+    poly = footprint.polygon()
+    lengths = [math.dist(a, b) for a, b in zip(footprint.exterior,
+               footprint.exterior[1:] + footprint.exterior[:1])]
+    longest = max(lengths)
+    slender = longest * longest / poly.area
+    choices = []
+    for a in ARCHETYPES:
+        if a.id not in PROFILES or a.use != "apartments":
+            continue
+        if not a.levels[0] <= floors <= a.levels[1] or not compatible_year(a, year):
+            continue
+        w = a.weight
+        if year is not None and year < 2005:
+            w *= 5 if a.id == "transitional_loggia" else 1
+        if a.id == "sectional_entrances" and longest >= 24:
+            w *= 3
+        if a.id == "perimeter_urban" and footprint.holes:
+            w *= 4
+        if a.id in ("glass_corner_tower", "landmark_fins") and slender > 4:
+            w = max(1, w // 3)
+        if region == "black_sea" and a.id == "horizontal_terraces":
+            w *= 3
+        choices.append((a, w))
+    if not choices:
+        return None
+    ticket = stable(footprint.building_id, seed, "a01-profile-v1") % sum(w for _, w in choices)
+    for a, w in choices:
+        if ticket < w:
+            return a
+        ticket -= w
+    raise AssertionError("weighted selection exhausted")
+
+
+def plan(footprint, archetype, floors, eave, party, seed, direction=None):
+    """Reuse shared floor/bay fitter and keep exact center alignment for LUT."""
+    from pcg.adler import _front_edge
+    s = _style(archetype)
+    if type(floors) is not int or floors < 1 or not math.isfinite(eave) or eave / floors < 2.1:
+        raise ValueError("A01 unsupported floor dimensions")
+    pitch = eave / floors
+    front = _front_edge(footprint, party, direction)
+    height = min(s.height, pitch - s.sill - .16)
+    p = Profile(archetype.id, s.width, height, s.sill, s.spacing, .43,
+                1.35, min(2.25, pitch - .20), s.recess)
+    local = {}
+    for ri, ring in enumerate((footprint.exterior, *footprint.holes)):
+        for ei, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
+            length = math.dist(a, b)
+            # Tiny GIS facets stay geometrically exact. On a viable short
+            # facet fit a single pane, rather than a storey-high blind strip.
+            if 1.35 <= length < p.window_width + 2 * p.margin:
+                w = min(p.window_width, length - .48)
+                local[(ri, ei)] = replace(p, window_width=w, spacing=max(w + .32, length), margin=.23)
+            elif ri > 0:
+                local[(ri, ei)] = replace(p, window_width=min(1.65, p.window_width))
+    layout = plan_facades(footprint, eave, floors, p, entrance_edge=front,
+                          party_edges=party, slot_policy=lambda *args: "window",
+                          facade_profiles=local)
+    overrides = {f"{footprint.building_id}:facade:{r}:{i}": v for (r, i), v in local.items()}
+    phase = stable(footprint.building_id, seed, "a01-axes") % s.group
+    faces = []
+    for fc in layout.facades:
+        openings = []
+        for o in fc.openings:
+            if o.role != "window":
+                openings.append(o)
+                continue
+            bay = int(o.id.rsplit(":", 1)[1])
+            width, h, z = o.width, o.height, o.z
+            communal = archetype.id in ("sectional_entrances", "transitional_loggia") and (bay + phase) % s.group == 0
+            if communal:
+                width *= .57
+                h = min(h, 1.45)
+                z = layout.floor_levels[o.floor] + max(.48, min(.82, pitch - h - .15))
+            elif archetype.id == "glass_corner_tower" and (bay + phase) % s.group == 1:
+                width *= .75
+                # Residential service/solid pier rhythm, not office curtain wall.
+                h *= .85
+            elif archetype.id in ("brick_deep_bays", "perimeter_urban") and (bay + phase) % s.group == 1:
+                width *= .76
+            if o.floor == 0 and not communal:
+                # A continuous base rhythm distinct from typical apartments.
+                h = min(pitch - .43, max(h, 1.92))
+                z = .24
+            if archetype.id == "stacked_frame" and o.floor >= floors - 2:
+                width *= .82
+            openings.append(replace(o, u=o.u + (o.width - width) / 2,
+                                    width=width, height=h, z=z))
+        faces.append(replace(fc, openings=tuple(openings)))
+    return replace(layout, facades=tuple(faces)), front, overrides
+
+
+def finish_intent(footprint, layout, archetype, seed, overrides=None):
+    """Ordered non-overlapping-in-priority finish rectangles; no shader write.
+
+    Coordinates are metric facade U and global local Z. Priority defines
+    overlap; base wins over vertical blocks, which win over body. The same
+    records must be used at all tiers. Material keys are A01 intents, not
+    existing PBR IDs. Explicit party walls receive only a body finish.
+    """
+    s = _style(archetype)
+    levels = layout.floor_levels
+    nf = len(levels) - 1
+    base = min(s.base_floors, max(1, nf // 4))
+    overrides = overrides or {}
+    palette = stable(footprint.building_id, seed, "a01-palette") % 3
+    rows = []
+    for fc in layout.facades:
+        rows.append(dict(facade=fc.id, u=0., U=fc.length, z=0., Z=levels[-1],
+                         finish=s.finish, priority=0, palette=palette))
+        if fc.party:
+            continue
+        fp = overrides.get(fc.id, layout.profile)
+        cc = window_offsets(fc.length, fp.window_width, fp.spacing, fp.margin)
+        if len(cc) >= 4 and archetype.id not in ("horizontal_terraces", "brick_deep_bays"):
+            left = (cc[0] + cc[1]) / 2
+            right = (cc[min(len(cc)-1, s.group-1)] + cc[min(len(cc)-1, s.group-2)]) / 2
+            if right > left:
+                rows.append(dict(facade=fc.id, u=left, U=right, z=levels[base], Z=levels[-1],
+                                 finish=s.accent, priority=1, palette=palette))
+        rows.append(dict(facade=fc.id, u=0., U=fc.length, z=0., Z=levels[base],
+                         finish=s.accent, priority=2, palette=palette))
+        if archetype.id in ("stacked_frame", "transitional_loggia", "landmark_fins") and nf >= 6:
+            rows.append(dict(facade=fc.id, u=0., U=fc.length, z=levels[-2], Z=levels[-1],
+                             finish=s.accent, priority=3, palette=palette))
+    return rows
+
+
+def attachments(footprint, layout, front, archetype, seed, roof, eave,
+                observed_height, obstacles=()):
+    """Geometry candidates in existing Adler module format.
+
+    Real guard cards use the existing alpha-cutout material. No internal
+    loggias, pretend glazing boxes, or invented building parts. Bounds and
+    obstacle checks apply to complete balcony envelope, including guard.
+    """
+    s = _style(archetype)
+    poly = footprint.polygon()
+    modules = []
+    occupied = []
+    levels = layout.floor_levels
+    nf = len(levels) - 1
+    phase = stable(footprint.building_id, seed, "a01-balcony") % s.group
+    front_id = None if front is None else f"{footprint.building_id}:facade:{front[0]}:{front[1]}"
+
+    def add(fc, kind, u, U, z, Z, depth, material="concrete", guard=0.,
+            secondary=False, assembly=None):
+        if not (.045 <= u < U <= fc.length - .045 and U-u >= .08 and Z-z >= .025
+                and z >= 0 and Z+guard <= eave + 1e-8 and depth > 0):
+            return False
+        shape = Polygon([fc.point(x, 0, -d)[:2] for x, d in
+                         ((u,0),(U,0),(U,depth),(u,depth))])
+        if shape.intersection(poly).area > 1e-6 or any(shape.intersection(g).area > 1e-6 for g in obstacles):
+            return False
+        if any(z < high-1e-7 and Z+guard > low+1e-7 and
+               shape.intersection(g).area > 1e-6 for g, low, high in occupied):
+            return False
+        occupied.append((shape, z, Z+guard))
+        m = dict(id=f"{fc.id}:a01:{kind}:{len(modules)}", kind=kind, facade=fc.id,
+                 u=u, U=U, z=z, Z=Z, d0=-.015, d1=depth,
+                 material=material, secondary=secondary)
+        if guard:
+            m.update(guard=guard, open_guard=True)
+        if assembly:
+            m["assembly"] = assembly
+        modules.append(m)
+        return True
+
+    faces = sorted(layout.facades, key=lambda fc: (fc.id != front_id, -fc.length, fc.id))
+    for fc in faces:
+        if fc.party or fc.length < 2.1:
+            continue
+        windows = [o for o in fc.openings if o.role == "window"]
+        # The court remains residential, but protruding modules are omitted
+        # on courtyard walls until their shared clearance model is reviewed.
+        if not fc.courtyard:
+            by_floor = {f: sorted((o for o in windows if o.floor == f), key=lambda o: o.u)
+                        for f in range(1, nf)}
+            for floor, ops in by_floor.items():
+                if not ops:
+                    continue
+                groups = []
+                if s.balcony == "ribbon" and fc.length >= 5.2:
+                    # One slab per contiguous run, not a row of floating cubes.
+                    groups = [ops[i:i+4] for i in range(0,len(ops),4)]
+                else:
+                    for idx, o in enumerate(ops):
+                        bay = int(o.id.rsplit(":", 1)[1])
+                        choose = (
+                            s.balcony == "rare" and fc.id == front_id and (bay+phase)%7 == 0 or
+                            s.balcony == "columns" and (bay+phase)%s.group == 1 or
+                            s.balcony == "paired" and (bay+phase+(floor//2)*2)%s.group == 1 or
+                            s.balcony == "corner" and fc.id == front_id and idx in (0,len(ops)-1)
+                        )
+                        if choose:
+                            groups.append([o])
+                for group in groups:
+                    a, b = group[0], group[-1]
+                    u, U = max(.09,a.u-.20), min(fc.length-.09,b.u+b.width+.20)
+                    if u+.075 >= a.u or U-.075 <= b.u+b.width:
+                        continue
+                    # Match the shared balcony_access threshold (.17 m).
+                    # Assembly includes a two-floor design group, allowing
+                    # atomic Near/Lite omission rather than clipping guards.
+                    col = int(a.id.rsplit(":",1)[1])
+                    band = (floor-1)//2
+                    rank = stable(footprint.building_id, seed, fc.id, col, band, "a01-lod") % 1000000
+                    assembly = f"a01-deck-{rank:06d}:{fc.id}:{col}:{band}"
+                    add(fc, "gallery" if s.balcony=="ribbon" else "stagger",
+                        u,U,levels[floor]+.01,levels[floor]+.17,s.depth,
+                        "balcony_slab", .95, secondary=False, assembly=assembly)
+        # Repeated exterior fins occupy actual piers, never glazing.
+        if archetype.id in ("brick_deep_bays","sectional_entrances","stacked_frame","landmark_fins"):
+            cols = sorted({round(o.u,5) for o in windows if o.floor == 1})
+            for idx, u in enumerate(cols):
+                if idx % (2 if archetype.id=="landmark_fins" else s.group):
+                    continue
+                a,b=max(.05,u-.32),u-.095
+                if any(min(b,o.u+o.width)>max(a,o.u) and o.floor>0 for o in windows):
+                    continue
+                add(fc,"fins" if archetype.id=="landmark_fins" else "piers",
+                    a,b,levels[1]+.05,eave-.15,.37 if archetype.id=="landmark_fins" else .19,
+                    secondary=False)
+        # Entry canopy attached to the actual existing canonical door.
+        for o in fc.openings:
+            if o.role=="door":
+                z=o.z+o.height+.09
+                if z+.16 <= levels[1]:
+                    add(fc,"canopy",max(.05,o.u-.38),min(fc.length-.05,o.u+o.width+.38),
+                        z,z+.16,.90,secondary=False)
+        # Baskets only where a real sill leaves room; no arbitrary units
+        # suspended in front of windows or through balcony guard envelopes.
+        if archetype.id in ("industrial_grid","sectional_entrances","staggered_balconies"):
+            for o in windows:
+                floor=o.floor
+                if floor==0 or o.z-levels[floor] < .60 or o.width<.9:
+                    continue
+                z=o.z-.53
+                add(fc,"facade_ac",o.u+.05,o.u+min(o.width-.05,.92),
+                    z,o.z-.08,.42,secondary=True)
+        # Roof trim stays below the observed/inferred top. A real parapet
+        # needs coordinated shell height accounting, not an added storey.
+        if roof=="flat":
+            add(fc,"crown",.05,fc.length-.05,eave-.24,eave-.06,.12,
+                secondary=False)
+    return modules
