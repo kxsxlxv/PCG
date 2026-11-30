@@ -71,9 +71,10 @@ def flat_roof_modules(spec, footprint):
     v0,v1=min(v for u,v in coords),max(v for u,v in coords)
     def rectangle(u,v,w,d):return Polygon([pos(u+x,v+y) for x,y in ((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))])
     def group(u,v,sign):
-        core=rectangle(u,v,3.8,2.4)
-        plant=rectangle(u+sign*3.1,v,1.8,1.3)
-        plant2=rectangle(u+sign*5.25,v,1.8,1.3)
+        large=solid.area>=900
+        core=rectangle(u,v,5.2 if large else 3.8,3.1 if large else 2.4)
+        plant=rectangle(u+sign*(4.15 if large else 3.1),v,2.4 if large else 1.8,1.7 if large else 1.3)
+        plant2=rectangle(u+sign*(7.0 if large else 5.25),v,2.4 if large else 1.8,1.7 if large else 1.3)
         return core,plant,plant2
     us=[lo+(i+.5)*(hi-lo)/max(1,math.ceil((hi-lo)/2)) for i in range(max(1,math.ceil((hi-lo)/2)))]
     vs=[v0+(i+.5)*(v1-v0)/max(1,math.ceil((v1-v0)/2)) for i in range(max(1,math.ceil((v1-v0)/2)))]
@@ -88,7 +89,7 @@ def flat_roof_modules(spec, footprint):
             if any(not safe.covers(q) for q in cluster):continue
             if any(q.buffer(.35).intersects(x) for q in cluster for x in placed):continue
             assembly=f"a02:03:roof:core:{index}"
-            emit(cluster[0],"core",eave-.025,eave+1.25,False,assembly)
+            emit(cluster[0],"core",eave-.025,eave+(1.45 if solid.area>=900 else 1.25),False,assembly)
             for k,q in enumerate(cluster[1:]):
                 emit(q,"equipment",eave-.025,eave+.70,True,f"a02:20:roof:plant:{index}")
                 modules[-1]["requires_assemblies"]=[assembly]

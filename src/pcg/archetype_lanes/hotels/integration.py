@@ -20,9 +20,13 @@ def plan(spec, footprint, archetype, party):
 
 
 def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacles):
+    reserve=None
+    if actual_roof=="flat":
+        from .roof_design import flat_roof_modules
+        reserve=sum(12 for m in flat_roof_modules(spec,footprint) if not m["secondary"])
     return design.attachments(footprint, layout, front, archetype, spec["seed"],
                               actual_roof, spec["eave_m"], spec["observed_height"],
-                              obstacles)
+                              obstacles, lite_roof_reserve=reserve)
 
 
 def roof_modules(spec, footprint, layout, archetype, shell, actual_roof, obstacles):

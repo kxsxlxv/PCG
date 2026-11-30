@@ -130,7 +130,7 @@ def plan(footprint, archetype, floors, eave, party, seed, direction=None):
 
 
 def attachments(footprint, layout, front, archetype, seed, roof, eave,
-                observed_height, obstacles=()):
+                observed_height, obstacles=(), lite_roof_reserve=None):
     """Atomic common-schema modules, geometry checked in XY and vertical extent.
 
     The common allocate_modules and balcony_access remain responsible for actual
@@ -222,6 +222,13 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
         key = tuple(map(int, fc.id.rsplit(":", 2)[-2:]))
         role = roles[key]
         windows = [o for o in fc.openings if o.floor and o.role == "window"]
+        # Continuous public base on all exposed elevations; avoid intersecting
+        # any existing aperture. Stronger cornice on large flat-roof hotels.
+        if roof=="flat" and poly.area>=600:
+            cz=eave-.25
+            if not any(o.z<cz+.17 and o.z+o.height>cz for o in fc.openings):
+                add(fc,"crown",.10,fc.length-.10,cz,cz+.17,0,.32,
+                    secondary=True,assembly="a02:11:crown:"+fc.id)
         # Horizontal division between public base and upper room volume.
         z = pitch-.19
         if not any(o.z < z+.16 and o.z+o.height > z for o in fc.openings):
@@ -245,7 +252,7 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 if style == "gallery" and archetype.id == "family_inn" and role != "entry" and fc.length < 7:
                     continue
                 if style == "rooms":
-                    group_size = 12 if poly.area >= 600 and len(row) >= 6 else 1
+                    group_size = len(row) if poly.area >= 600 and len(row) >= 6 else 1
                 else:
                     group_size = len(row)
                 groups = [row[i:i+group_size] for i in range(0,len(row),group_size)]
@@ -291,6 +298,50 @@ def attachments(footprint, layout, front, archetype, seed, roof, eave,
                 add(fc,"frame" if style=="framed" else "piers",a,b,pitch+.04,
                     eave-.26,0,.30 if style=="framed" else .22,
                     secondary=bool(index%2),assembly=f"a02:04:frame:{rank[fc.id]:04d}:{index:04d}")
+    # Recompose large gallery hotels into coherent room wings, not alternating
+    # floor deletions. The V1 compiler only supports closed 18-triangle decks;
+    # enforce a shared complete-stack representation within the Lite budget.
+    # This is a deliberate architectural change to Near, not a cheap mesh ABI.
+    if roof=="flat" and poly.area>=600 and style in ("rooms","gallery","terraces") and lite_roof_reserve is not None:
+        stacks={}
+        for m in modules:
+            if m.get("guard"):
+                stacks.setdefault(m["facade"],[]).append(m)
+        fixed=[m for m in modules if not m.get("guard")]
+        def cost(ms):return sum(12+6*bool(m.get("guard")) for m in ms)
+        # Flat shell: exact triangulation for simple polygons and holes.
+        n=sum(len(r) for r in (footprint.exterior,*footprint.holes))
+        shell=4*n+4*len(footprint.holes)-4
+        available=733-shell-lite_roof_reserve-cost([m for m in fixed if not m["secondary"]])
+        selected=set()
+        # Prefer largest total guest-facing band per triangle after the entry.
+        # Full vertical sequences have the same topology in Near and Lite.
+        for fid,ms in sorted(stacks.items(),key=lambda kv:(kv[0]!=f"{footprint.building_id}:facade:{front[0]}:{front[1]}",
+                  -sum(m["U"]-m["u"] for m in kv[1])/cost(kv[1]),rank[kv[0]])):
+            if len({round(m["z"],6) for m in ms})!=len(layout.floor_levels)-2:continue
+            if cost(ms)>available:continue
+            selected.add(fid);available-=cost(ms)
+            for m in ms:
+                m["secondary"]=False
+                m["assembly"]=f"a02:02:deck:0000:{rank[fid]:04d}:{fid}"
+        # Treat other wings as non-balcony guest elevations, not as half-
+        # missing balconies. Keep opaque vertical pilasters on actual piers.
+        kept=[(m,o) for m,o in zip(modules,occupied) if not m.get("guard") or m["facade"] in selected]
+        modules[:]=[m for m,o in kept];occupied[:]=[o for m,o in kept]
+        # add() IDs must remain unique after filtering; continue with a distinct
+        # kind not used earlier. Use only actual opaque gap columns.
+        for fc in ordered_faces:
+            if fc.id not in stacks or fc.id in selected:continue
+            ws=[o for o in fc.openings if o.floor and o.role=="window"]
+            gaps=sorted({round(o.u,5) for o in ws})
+            for index,u in enumerate(gaps[::3]):
+                a,b=max(.10,u-.47),u-.08
+                if b-a<.16 or any(a<o.u+o.width+.025 and b>o.u-.025 for o in ws):continue
+                if add(fc,"wing_pier",a,b,pitch+.04,eave-.27,0,.34,
+                       secondary=available<12,assembly=f"a02:05:wing:{rank[fc.id]:04d}:{index:04d}"):
+                    if available>=12:available-=12
+        return modules
+
     # Keep complete facade assemblies before shared allocation. Explicitly
     # reserve for the new roof parapet/core and shell; prioritize main front.
     fixed = [m for m in modules if not m.get("assembly", "").startswith("a02:02:deck:")]
