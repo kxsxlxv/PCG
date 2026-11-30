@@ -3,7 +3,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from pcg import adler
 from pcg.footprint import Footprint
-from stage35.house_massing import stepped,appearance,attic_glazing
+from stage35.house_massing import stepped,appearance,attic_glazing,roof_dormer
 from stage35.adler_plan import profile_roof,triangulate_roof
 
 class HouseMassingTests(unittest.TestCase):
@@ -35,3 +35,30 @@ class HouseMassingTests(unittest.TestCase):
         spec["geo"]["observations_osm"]={}
         self.assertEqual(appearance(spec),appearance(spec))
         self.assertEqual(appearance(spec)["source"],"regional_design_prior")
+
+    def test_dormer_replaces_roof_patch_and_preserves_projection(self):
+        f=Footprint("fixture",[(0,0),(12,0),(12,8),(0,8)])
+        a=adler.BY_ID["gable_cottage"]
+        l,_,p=adler.plan(f,a,1,2.85,(),3701)
+        s=triangulate_roof(profile_roof(f,2.85,2.6,"gable"))
+        spec=dict(archetype=a.id,geo={"observations_osm":{"roof:levels":"1"}})
+        shell,layout,profiles,record=roof_dormer(f,l,s,"gable",2.85,5.45,spec,p)
+        self.assertIsNotNone(record)
+        roofs=[Polygon([shell.vertices[i][:2] for i in x.vertices]) for x in shell.surfaces if x.role=="roof"]
+        self.assertAlmostEqual(unary_union(roofs).symmetric_difference(f.polygon()).area,0.,places=6)
+        self.assertAlmostEqual(sum(q.area for q in roofs),f.polygon().area,places=6)
+        self.assertLessEqual(max(v[2] for v in shell.vertices),5.45+1e-6)
+        self.assertTrue(any(o.id==record["window"] for fc in layout.facades for o in fc.openings))
+        spec["geo"]["observations_osm"]["roof:levels"]="0"
+        self.assertIsNone(roof_dormer(f,l,s,"gable",2.85,5.45,spec,p)[3])
+
+    def test_occupied_cantilever_has_positive_area_beyond_lower_wall(self):
+        f=Footprint("fixture",[(0,0),(12,0),(12,10),(0,10)])
+        s,l,front,p,mods,omitted,m=stepped(f,adler.BY_ID["cantilever_villa"],2,7.,(),3701,[])
+        c=m["cantilever"]
+        self.assertIsNotNone(c)
+        self.assertGreater(c["occupied_cantilever_area_m2"],2.)
+        self.assertAlmostEqual(Polygon(m["upper_ring"]).difference(Polygon(c["lower_ring"])).area,c["occupied_cantilever_area_m2"],places=6)
+        self.assertTrue(any(x.role=="soffit" for x in s.surfaces))
+        base=[Polygon([s.vertices[i][:2] for i in x.vertices]) for x in s.surfaces if x.role=="base"]
+        self.assertAlmostEqual(unary_union(base).symmetric_difference(f.polygon()).area,0.,places=6)
