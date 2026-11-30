@@ -305,8 +305,15 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
         trim=min(.035/length,.12)
         group=f"{footprint.building_id}:flashing:{len(rows)}"
         thirds=edges[(a,b)]
-        start=continued_end(a,b,width,thirds) if all(fraction(a,c,b) is None for c in thirds) else {}
-        end=continued_end(b,a,width,thirds) if all(fraction(b,c,a) is None for c in thirds) else {}
+        left_joint=any(fraction(a,c,b) is not None for c in thirds)
+        right_joint=any(fraction(b,c,a) is not None for c in thirds)
+        # Both halves must share IDENTICAL centerline endpoints even if only
+        # one of the adjacent triangles has another crease at the junction.
+        # Near-collinear unequal edges are numerically unstable in polygon unions.
+        ltrim=0. if left_joint else trim
+        rtrim=0. if right_joint else trim
+        start=continued_end(a,b,width,thirds) if not left_joint else {}
+        end=continued_end(b,a,width,thirds) if not right_joint else {}
         candidates=[]
         for c in thirds:
             t=fraction(a,b,c)
@@ -314,10 +321,10 @@ def house_roof_trim(footprint,shell,aprons,roof,top):
             # Adjacent crease strips meet on the same segment from the
             # shared corner to their common offset-line intersection.
             left=fraction(a,c,b);right=fraction(b,c,a)
-            p=blend(a,b,c,0. if left is not None else trim,0.)
-            q=blend(b,a,c,0. if right is not None else trim,0.)
-            P=blend(a,b,c,left if left is not None else trim*(1-t),t)
-            Q=blend(b,a,c,right if right is not None else trim*(1-t),t)
+            p=blend(a,b,c,ltrim,0.)
+            q=blend(b,a,c,rtrim,0.)
+            P=blend(a,b,c,left if left is not None else ltrim*(1-t),t)
+            Q=blend(b,a,c,right if right is not None else rtrim*(1-t),t)
             base=[p,q,Q,P]
             if c in start:p,P=start[c]
             if c in end:q,Q=end[c]
