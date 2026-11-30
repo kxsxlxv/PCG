@@ -236,7 +236,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
             # one end of a long elevation when budget is exhausted.
             if a.finish=="metal":
                 gaps=[(lo,hi) for lo,hi in gaps if hi-lo>=.9]
-            count=min(10,len(gaps))
+            count=min(6 if a.id=="office_stone_grid" else 4 if a.finish=="metal" else 8,len(gaps))
             indices=([0] if count==1 else
                      [round(i*(len(gaps)-1)/(count-1)) for i in range(count)] if count else [])
             major_count=min(5 if fc.id==front_id else 3,count)
@@ -245,8 +245,11 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                            if major_count else set())
             # Keep intentionally solid wide axes in the signature.
             wide=[j for j,(lo,hi) in enumerate(gaps) if hi-lo>=1.15]
-            indices=sorted(set(wide[:4]+indices))[:14]
-            major_indices.update(wide[:4])
+            # Macro axes take precedence over minor repeated pilasters.
+            cap_count=8 if a.id=="office_stone_grid" else 4 if a.finish=="metal" else 8
+            mandatory=wide[:min(4,cap_count)]
+            indices=sorted(set(mandatory+ [j for j in indices if j not in mandatory][:max(0,cap_count-len(mandatory))]))
+            major_indices.update(mandatory)
             for j in indices:
                 lo,hi=gaps[j]
                 major=j in major_indices
@@ -273,7 +276,7 @@ def attachments(footprint,layout,front,archetype,seed,roof,eave,observed_height,
                 # A cut-up 6 cm strip is not structural architecture. Keep
                 # masonry plinth fragments and minor bands subordinate.
                 has_piers=any(m.get("facade")==fc.id and m["kind"]=="piers" for m in result)
-                minimum=.60 if has_piers else .10
+                minimum=1.5 if has_piers and a.id=="office_stone_grid" else .85 if has_piers else .10
                 if U-u<minimum:continue
                 secondary=has_piers and (z<.10 or U-u<1.6)
                 add("belt",u,U,z,Z,depth,secondary=secondary)

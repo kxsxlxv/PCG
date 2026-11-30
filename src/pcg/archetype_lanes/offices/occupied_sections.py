@@ -82,7 +82,11 @@ def build_research(spec):
     if sections is None:return None,reason
     original=sections[0].polygon()
     n=spec["floors"];h=spec["top_m"];bid=spec["building_id"]
-    z=lambda floor:h*floor/n
+    # Pin observed endpoints exactly; intermediate floors use interpolation.
+    def z(floor):
+        if floor==0:return 0.
+        if floor==n:return h
+        return h*(floor/n)
     vertices=[];lookup={};surfaces=[];wall_meta=[];roof_parts=[]
     def vertex(x,y,Z):
         p=(float(x),float(y),float(Z))

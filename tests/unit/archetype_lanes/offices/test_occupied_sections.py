@@ -31,6 +31,13 @@ class OccupiedOfficeResearch(unittest.TestCase):
         self.assertLessEqual(r["triangles"],300)
         spec["party_edges"]=[(0,0)]
         self.assertIsNone(build_research(spec)[0])
+    def test_decimal_height_endpoint(self):
+        spec=self.spec([(0,0),(35,0),(35,24),(0,24)],floors=6)
+        spec["eave_m"]=spec["top_m"]=21.6
+        r,why=build_research(spec)
+        self.assertIsNone(why)
+        self.assertEqual(r["floor_levels"][-1],21.6)
+        self.assertEqual(max(v[2] for v in r["shell"].vertices),21.6)
     def test_pitched_and_small_rejected(self):
         p=self.spec([(0,0),(10,0),(10,10),(0,10)])
         self.assertIsNone(build_research(p)[0])

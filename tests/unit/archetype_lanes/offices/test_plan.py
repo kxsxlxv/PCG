@@ -88,6 +88,17 @@ class OfficePlan(unittest.TestCase):
         self.assertTrue(any(m["kind"]=="piers" and m["d1"]>=.55 for m in p["modules"]))
         self.assertTrue(any(m["kind"]=="piers" and m["d1"]>=.55 for m in p["lite_modules"]))
         self.assertEqual(p["facades"],p["far_facades"])
+    def test_bounded_stone_and_glass_relief(self):
+        for kind in ("office_stone_grid","glass_grid"):
+            spec=self.spec(kind,observed=False)
+            spec["footprint"]["exterior"]=[(0,0),(54,0),(54,32),(0,32)]
+            spec["party_edges"]=[]
+            p=compile_plan(spec)
+            cap=8 if kind=="office_stone_grid" else 4
+            piers=[m for m in p["modules"] if m["kind"]=="piers"]
+            for fid in {m["facade"] for m in piers}:
+                self.assertLessEqual(sum(m["facade"]==fid for m in piers),cap)
+            self.assertTrue(any(m["d1"]>=.55 for m in piers))
     def test_short_footprint_with_hole(self):
         spec=self.spec()
         spec["footprint"]["holes"]=[[(6,6),(6,9),(9,9),(9,6)]]
