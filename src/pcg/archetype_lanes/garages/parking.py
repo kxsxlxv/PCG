@@ -3,6 +3,7 @@ Open/closed and deck heights must be supplied explicitly by the caller.
 """
 from dataclasses import dataclass
 import math
+import struct
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import triangulate, unary_union
@@ -58,23 +59,57 @@ def containment_audit(footprint, solids):
                 positional_tolerance_m=1e-8,total_area_tolerance_m2=1e-7)
 
 
+def _solid_triangles(solid):
+    p,z,Z=solid.xy,solid.low,solid.high
+    out=[]
+    def emit(*points):out.append((solid.role,tuple(points)))
+    for tri in _triangles(p):
+        a,b,c=list(tri.exterior.coords)[:3]
+        emit((*a,Z),(*b,Z),(*c,Z))
+        emit((*c,z),(*b,z),(*a,z))
+    for ring in (p.exterior,*p.interiors):
+        for a,b in zip(ring.coords,list(ring.coords)[1:]):
+            emit((*a,z),(*b,z),(*b,Z))
+            emit((*a,z),(*b,Z),(*a,Z))
+    return out
+
+
+def _valid_triangle(points):
+    def area(p):
+        a,b,c=p
+        u=[b[i]-a[i] for i in range(3)]
+        v=[c[i]-a[i] for i in range(3)]
+        return math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
+    rounded=[struct.unpack("<3f",struct.pack("<3f",*p)) for p in points]
+    return area(points)>1e-10 and area(rounded)>1e-10
+
+
 def mesh(solids):
-    """Independent closed solids; interfaces touch, not a welded union."""
-    out = []
+    """Independent closed solids; interfaces touch, not a welded union.
+
+    Preserve exact shell polygons. If a boolean-generated auxiliary solid
+    contains a numerical spike/sliver, remove it by a nanometric opening.
+    Never silently discard individual triangles (which would break closure).
+    Validate both double and PCG2 float32 geometry, bound total area change.
+    """
+    out=[];repair_area=0.
     for solid in solids:
-        p,z,Z = solid.xy,solid.low,solid.high
+        p,z,Z=solid.xy,solid.low,solid.high
         if not (math.isfinite(z) and math.isfinite(Z) and z < Z):
             raise ValueError("invalid solid heights")
-        def emit(*points):
-            out.append((solid.role,tuple(points)))
-        for tri in _triangles(p):
-            a,b,c = list(tri.exterior.coords)[:3]
-            emit((*a,Z),(*b,Z),(*c,Z))
-            emit((*c,z),(*b,z),(*a,z))
-        for ring in (p.exterior,*p.interiors):
-            for a,b in zip(ring.coords,list(ring.coords)[1:]):
-                emit((*a,z),(*b,z),(*b,Z))
-                emit((*a,z),(*b,Z),(*a,Z))
+        triangles=_solid_triangles(solid)
+        if not all(_valid_triangle(t) for _,t in triangles):
+            if solid.role in {"deck","roof","far_envelope"}:
+                raise ValueError("degenerate immutable parking shell")
+            clean=p.buffer(-1e-9,join_style=2).buffer(1e-9,join_style=2).simplify(1e-9,preserve_topology=True)
+            repair_area+=p.symmetric_difference(clean).area
+            if clean.is_empty or repair_area>1e-7 or not p.buffer(1e-8).covers(clean):
+                raise ValueError("auxiliary geometry repair exceeds numerical tolerance")
+            triangles=[t for q in _parts(clean)
+                       for t in _solid_triangles(Solid(solid.role,q,z,Z))]
+            if not triangles or not all(_valid_triangle(t) for _,t in triangles):
+                raise ValueError("auxiliary geometry still degenerate after bounded repair")
+        out.extend(triangles)
     return tuple(out)
 
 
