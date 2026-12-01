@@ -57,7 +57,7 @@ def make(case,frozen,tier):
         if shell_n+sum(len(v["triangles"]) for v in parts)+len(p["triangles"])>CAP[tier]:return False
         parts.append(p);occupied.append((shape,z,Z))
         records.append(dict(id=mid,role=role,section=section,support=support,z=z,Z=Z,
-                            footprint=list(shape.exterior.coords)[:-1],area_m2=shape.area,
+                            footprint=list(shape.exterior.coords)[:-1],holes=[list(h.coords)[:-1] for h in shape.interiors],area_m2=shape.area,
                             triangles=len(p["triangles"])))
         return True
     def facade_box(f,role,u,U,z,Z,d,*,support,limit=None):
@@ -95,7 +95,7 @@ def make(case,frozen,tier):
         old=front["openings"]
         front["openings"]=[o for o in old if o["role"]=="door" or not
             (o["u"]<b+.025 and o["u"]+o["width"]>a-.025)]
-        if not facade_box(front,"pilaster",a,b,0.,head,.48,support="ground+podium_wall"):
+        if not facade_box(front,"piers",a,b,0.,head,.48,support="ground+podium_wall"):
             front["openings"]=old
     # Large scale vertical bays on long public walls. Keep all tiers' primary
     # architectural rhythm; secondary pilasters may disappear in Far.
@@ -124,12 +124,10 @@ def make(case,frozen,tier):
         for i in range(1,n+1):
             c=f["length"]*i/(n+1);a,b=c-.24,c+.24
             if f is front and a<U+.03 and b>u-.03:continue
-            old=f["openings"]
-            f["openings"]=[o for o in old if o["role"]=="door" or not
-                (o["u"]<b+.025 and o["u"]+o["width"]>a-.025)]
-            if not facade_box(f,"pilaster",a,b,f["z"]+.02,f["Z"]-.10,.24,
-                              support=f["id"]+":wall_anchor"):
-                f["openings"]=old
+            # Secondary geometry must not remove openings in just one LOD.
+            # Select an existing blank bay or solid wall, otherwise omit.
+            facade_box(f,"piers",a,b,f["z"]+.02,f["Z"]-.10,.24,
+                       support=f["id"]+":wall_anchor")
     # Coping is continuous inward ring, not an array of disconnected boxes.
     # Podium roof is explicitly non-accessible. No upper-level access doors.
     for section,poly,z in (("upper",upper,top),("podium",base,split)):
@@ -154,7 +152,7 @@ def make(case,frozen,tier):
             q=Polygon([(x+tx*u-ty*v,y+ty*u+tx*v) for u,v in
                        ((-w/2,-d/2),(w/2,-d/2),(w/2,d/2),(-w/2,d/2))])
             if not upper.buffer(-.35).covers(q):continue
-            add("vent_metal",q,top,top+(.95 if i==0 else .70),upper,
+            add("equipment",q,top,top+(.95 if i==0 else .70),upper,
                 section="upper",support="exact_upper_roof",limit=top+1.115)
     # Aperture proof: no invalid global floors, no overlapped rectangles,
     # no upper access and exactly one original ground door.
