@@ -6,6 +6,7 @@ import pytest
 from pcg.archetype_lanes.retail.occupied_bridge import APPROVED,TIERS,encode,readback
 from pcg.archetype_lanes.retail.occupied_aperture_first import make as p03,CAP
 from pcg.archetype_lanes.retail.release_roof import make
+from pcg.archetype_lanes.retail.release import generate
 
 ROWS=json.loads(Path(__file__).with_name("adler-retail-osm.json").read_text(encoding="utf-8"))
 
@@ -35,4 +36,7 @@ def test_roof_composition(bid):
         counts[tier]=n
     assert counts["Far"]<counts["Lite"]<counts["Near"]
     assert row==old
+    result,reason=generate(row,old,roof_refinement=True)
+    assert reason is None and [result[t]["report"]["triangles"] for t in TIERS]==[counts[t] for t in TIERS]
+    assert generate(row,old,roof_refinement=True)==(result,None)
     print(bid,counts)
