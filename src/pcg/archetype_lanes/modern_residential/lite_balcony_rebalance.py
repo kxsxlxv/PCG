@@ -44,17 +44,29 @@ def rebalance(recipes,cap=733):
     n,l=assemblies(near),assemblies(lite)
     if not l or not set(l)<=set(n):return deepcopy(lite),dict(decision="no_proven_subset")
     if any(n[k]!=l[k] for k in l):raise ValueError("LOD assembly drift")
+    # Every unchanged Lite part must be a proven identical Near part so the
+    # candidate Near assemblies are already known to coexist with it. Never
+    # promote through a tier-specific slab, railing, canopy or relief.
+    nearparts=defaultdict(list)
+    for p in near["plan"]["parts"]:nearparts[key(p)].append(p)
+    old_balcony_keys={key(p) for a in l.values() for p in a["parts"]}
+    if any(p not in nearparts.get(key(p),[]) for p in lite["plan"]["parts"] if key(p) not in old_balcony_keys):
+        return deepcopy(lite),dict(decision="tier_specific_nonbalcony_geometry")
     faces={f["id"]:f for f in lite["plan"]["architecture"]["facades"]}
     upper={f["id"]:f.get("floor_interval",(0,))[0]>0 for f in faces.values()}
     fs=[f for f in faces.values() if not f["party"] and not f["courtyard"] and not upper[f["id"]]]
     main=max(fs,key=lambda f:(any(o["role"]=="door" for o in f["openings"]),f["length"],f["id"]))
     far_ops={o["id"]:o for f in far["plan"]["architecture"]["facades"] for o in f["openings"]}
+    lite_ops={o["id"]:o for f in faces.values() for o in f["openings"]}
     # Only use rows with exact known ordinary Far fallback. Terrace access
     # suppression is a separate rule and is never repurposed as a balcony.
     for a in n.values():
         o=a["opening"];other=far_ops.get(o["id"])
         if not other or other["role"]!="window" or other.get("access_kind")=="terrace" or other["floor"]!=o["floor"] or abs(other["u"]-o["u"])>1e-6 or abs(other["width"]-o["width"])>1e-6 or abs(other["z"]+other["height"]-o["z"]-o["height"])>1e-6:
             return deepcopy(lite),dict(decision="ordinary_fallback_unverified")
+        expected=o if any(x["opening"]["id"]==o["id"] for x in l.values()) else other
+        if lite_ops.get(o["id"])!=expected:
+            return deepcopy(lite),dict(decision="tier_specific_opening")
     groups=defaultdict(set)
     for k,a in n.items():groups[a["stack"]].add(k)
     if any(g&set(l) and not g<=set(l) for g in groups.values()):
