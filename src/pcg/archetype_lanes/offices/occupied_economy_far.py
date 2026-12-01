@@ -10,8 +10,8 @@ from .occupied_bridge import encode,readback
 
 FAR_CAP=150
 
-def build(case,ref,tier):
-    recipe,previous=pilot02_build(case,ref,tier)
+def build(case,ref,tier,release=False):
+    recipe,previous=pilot02_build(case,ref,tier,release=release)
     if tier!="Far":return recipe,previous
     if not previous["manifold"] or previous["triangles"]>300:
         raise ValueError("Invalid reviewed source Far")

@@ -57,14 +57,17 @@ def prism(mid,role,poly,z,Z,family):
     result.update(kind="detail",family=family)
     return result
 
-def details(case,recipe,model):
+def details(case,recipe,model,release=False):
     sections=model["section_records"];top=case["top_m"];bid=case["building_id"]
     polygons={s["id"]:Polygon(s["exterior"],s["holes"]) for s in sections}
     added=[];solids=[];groups=[]
+    obstacles=[Polygon(o["exterior"],o.get("holes",())) for o in case.get("obstacles",())] if release else []
+    if any(not q.is_valid for q in obstacles):raise ValueError("Invalid neighboring footprint")
     def overlaps(poly,z,Z):
         return any(min(Z,b)-max(z,a)>1e-5 and poly.intersection(p).area>1e-7 for p,a,b in solids)
     def commit(poly,z,Z,role,family,priority,anchor):
         if z<0 or Z>top or overlaps(poly,z,Z):return False
+        if release and any(poly.intersection(q).area>1e-7 for q in obstacles):return False
         mid=f"{bid}:p02:{role}:{len(added)}"
         try:q=prism(mid,role,poly,z,Z,family)
         except ValueError:return False
@@ -90,9 +93,9 @@ def details(case,recipe,model):
     entry=[(f,o) for f in fs for o in f["openings"] if o["role"]=="door"]
     if len(entry)!=1:raise ValueError("Entrance count")
     f,door=entry[0];z=door["z"]+door["height"]+.045
-    for extra in (.32,.12,0.):
+    for extra,depth in ([(.55,1.65),(.32,1.45),(.12,1.25),(0.,.85)] if release else [(x,1.25) for x in (.32,.12,0.)]):
         if facade(f,max(.07,door["u"]-extra),min(f["length"]-.07,door["u"]+door["width"]+extra),
-                  z,min(z+.22,f["Z"]-.04),1.25,"canopy",0):break
+                  z,min(z+(.26 if release else .22),f["Z"]-.04),depth,"canopy",0):break
     else:raise ValueError("No clearance-safe entrance canopy")
     # Ground supported piers fit existing opaque gaps, not forcibly removed panes.
     for u,U in ((door["u"]-.37,door["u"]-.07),(door["u"]+door["width"]+.07,door["u"]+door["width"]+.37)):
@@ -115,7 +118,7 @@ def details(case,recipe,model):
         for a,b in wide[:2 if first==0 else 3]:
             width=min(.85 if first==0 else .62,b-a-.04);u=(a+b-width)/2
             facade(f,u,u+width,lo,hi-.27,.30 if first==0 else .18,
-                   "piers",1 if first==0 else 2,"concrete")
+                   "piers",1 if first==0 else 2,("painted_trim" if release and first>0 and case["archetype"] in ("glass_grid","modern_ribbon") else "concrete"))
     # Continuous inward coping along the exposed lower roof. No upper-top
     # parapet (would violate total height); no access/guards are implied.
     for i,s in enumerate(sections[:-1]):
@@ -139,11 +142,11 @@ def details(case,recipe,model):
     if not any(x["role"]=="parapet" for x in groups):raise ValueError("No supported lower coping")
     return added,groups
 
-def build(case,ref,tier):
+def build(case,ref,tier,release=False):
     base,expected,n=make_recipe(case,ref,True)
     _,model=require_case(case,ref)
     articulate(base)
-    additions,meta=details(case,base,model)
+    additions,meta=details(case,base,model,release)
     chosen=[];total=n
     limit=BUDGET[tier]
     # Far keeps a real entrance and principal continuous lower coping if
@@ -153,6 +156,7 @@ def build(case,ref,tier):
         m=meta[i];nt=m["triangles"]
         if tier=="Far" and m["priority"]>1:continue
         if tier=="Lite" and m["priority"]>2:continue
+        if release and tier=="Lite" and m["priority"]==2 and m["role"] in ("piers","equipment"):continue
         if total+nt>limit:continue
         chosen.append(i);total+=nt
     if not any(meta[i]["role"]=="canopy" for i in chosen):raise ValueError("Missing Far entrance")

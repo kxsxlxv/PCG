@@ -25,6 +25,14 @@ TIERS=("Near","Lite","Far")
 ROLES={"base":"concrete","wall":"wall","roof":"roof","canopy":"concrete","piers":"concrete","parapet":"concrete","equipment":"concrete","coping":"concrete","slab":"concrete"}
 
 def require_case(case,ref):
+    # Runtime release dispatch uses actual resolved GIS, not a fixture allowlist.
+    if ref is None:
+        if case.get("use")!="office" or case.get("archetype_lane")!="offices" or case.get("party_edges") or case["eave_m"]!=case["top_m"]:
+            raise ValueError("Unsupported office shell")
+        fp=Footprint(case["building_id"],**case["footprint"])
+        m,reason=build_research(case)
+        if m is None:raise ValueError(reason)
+        return fp,m
     if case.get("building_id") not in APPROVED or ref["id"]!=case["building_id"] or ref["status"]!="research_only":
         raise ValueError("Unapproved occupied pilot case")
     for key in ("archetype","floors","top_m","roof","observed_height"):
