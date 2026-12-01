@@ -7,7 +7,7 @@ height assumptions. Fail closed if exact welded topology cannot be proved.
 """
 from collections import defaultdict
 import math
-from shapely import constrained_delaunay_triangles, set_precision
+from shapely import constrained_delaunay_triangles, set_precision, union_all
 from shapely.geometry import Polygon, Point, LineString
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -78,7 +78,7 @@ def reconcile(volumes,pitch=3.,max_triangles=300):
     for a,b in zip(levels,levels[1:]):
         active=[v["id"] for v in volumes if v["min_level"]<=a and v["top_level"]>=b]
         if not active:raise ValueError("vertical occupancy gap")
-        q=unary_union([ps[i] for i in active],grid_size=GRID)
+        q=union_all([ps[i] for i in active],grid_size=GRID)
         if not q.is_valid or q.is_empty:raise ValueError("invalid union")
         if bands and q.intersection(bands[-1]["shape"]).area<=GRID:raise ValueError("unsupported floating volume")
         bands.append(dict(lo=a,hi=b,active=active,shape=q))
