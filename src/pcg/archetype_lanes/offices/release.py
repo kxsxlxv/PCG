@@ -23,7 +23,7 @@ def roof_prior(case):
     base=(.42,.43,.43) if a=="office_stone_grid" else (.46,.48,.49)
     return dict(source="regional_design_prior",srgb=[v+.08*t for v in base],confidence=.72)
 
-def generate(case,ref=None):
+def generate(case,ref=None,version=2):
     """Return all three validated recipes or reason; never silently change GIS.
 
     Input is canonical resolved spec from shared adapter/office resolver.
@@ -37,7 +37,7 @@ def generate(case,ref=None):
             return None,"missing resolved GIS provenance"
         result={}
         for tier in TIERS:
-            recipe,report=economy(case,ref,tier,release=True)
+            recipe,report=economy(case,ref,tier,release=version)
             prior=roof_prior(case)
             if prior:recipe["plan"]["roof_appearance"]=prior
             result[tier]=(recipe,report)
@@ -64,6 +64,6 @@ def cook_release(case,ref,out):
         write(out/("semantic-input"+suffix+".json"),recipe);reports[tier]=report
     plan=dict(case,roof_actual="flat",facades=first["plan"]["architecture"]["facades"],
               floor_levels=first["plan"]["architecture"]["floor_levels"],occupied_research=True,
-              comparison_scope="FINAL-1 release candidate, existing opaque classes and roof prior, economical Far")
+              comparison_scope="FINAL-2 release candidate, opaque ribbon articulation, supported service units, existing roof prior, economical Far")
     write(out/"plan.json",plan);write(out/"mesh-report.json",reports)
     return reports

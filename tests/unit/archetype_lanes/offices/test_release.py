@@ -26,7 +26,14 @@ class Release(unittest.TestCase):
                         check_lut(path.read_bytes(),recipe,oracle)
                         self.assertEqual(oracle["roof_color_linear"][3],.72)
                     self.assertLess(out["Lite"][1]["triangles"],out["Near"][1]["triangles"])
-                    print("A04_FINAL1_CPU",spec["building_id"],*[out[t][1]["triangles"] for t in ("Near","Lite","Far")],flush=True)
+                    legacy,why=generate(spec,expected,version=1)
+                    self.assertIsNotNone(legacy,why)
+                    self.assertEqual(out["Near"][0]["plan"]["architecture"],legacy["Near"][0]["plan"]["architecture"])
+                    self.assertEqual(out["Far"][1]["triangles"],legacy["Far"][1]["triangles"])
+                    if spec["archetype"]=="modern_ribbon":self.assertTrue(any(x["role"]=="belt" for x in out["Near"][1]["details"]))
+                    for q in out["Near"][1]["details"]:
+                        if q["role"]=="equipment":self.assertTrue(q["anchor"]["roof_support"] and q["anchor"]["edge_aligned"])
+                    print("A04_FINAL2_CPU",spec["building_id"],*[out[t][1]["triangles"] for t in ("Near","Lite","Far")],flush=True)
     def test_fallback(self):
         case,ref=next(fixture_module.OccupiedBridge().cases())
         for spec in (dict(case,party_edges=[(0,0)]),dict(case,roof="hip"),dict(case,geo={})):

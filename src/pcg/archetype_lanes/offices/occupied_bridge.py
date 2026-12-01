@@ -22,7 +22,7 @@ APPROVED=("osm:way:53293152","osm:way:209058989","osm:way:112288889")
 SOURCE_SHA="106ef6741a40d2831feabf63625b90c65185eb01ca6adf8818dbcfe62648e9db"
 CASES_SHA="1f3e178bd73f12cb95e67d674cd3e6bffb8f6410fecc0f60aa2e585e51e13166"
 TIERS=("Near","Lite","Far")
-ROLES={"base":"concrete","wall":"wall","roof":"roof","canopy":"concrete","piers":"concrete","parapet":"concrete","equipment":"concrete","coping":"concrete","slab":"concrete"}
+ROLES={"base":"concrete","wall":"wall","roof":"roof","canopy":"concrete","piers":"concrete","parapet":"concrete","equipment":"concrete","coping":"concrete","slab":"concrete","belt":"concrete"}
 
 def require_case(case,ref):
     # Runtime release dispatch uses actual resolved GIS, not a fixture allowlist.

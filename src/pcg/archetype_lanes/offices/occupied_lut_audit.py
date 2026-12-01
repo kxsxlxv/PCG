@@ -60,7 +60,7 @@ def check_lut(blob,recipe,report):
                 span(ptr,3+2*count)
             roof_count+=1
             continue
-        if role in ("canopy","piers","parapet","equipment","coping","slab"):
+        if role in ("canopy","piers","parapet","equipment","coping","slab","belt"):
             if h0[0]!=5. or h0[1] not in (1.,2.,3.,4.,5.):raise ValueError("Unexpected opaque detail header")
             if np.any(h1[1:]!=0) or np.any(h2!=0) or np.any(h3!=0):raise ValueError("Unexpected detail pointer")
             continue

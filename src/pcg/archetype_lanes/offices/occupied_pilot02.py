@@ -100,12 +100,24 @@ def details(case,recipe,model,release=False):
     # Ground supported piers fit existing opaque gaps, not forcibly removed panes.
     for u,U in ((door["u"]-.37,door["u"]-.07),(door["u"]+door["width"]+.07,door["u"]+door["width"]+.37)):
         facade(f,u,U,0.,z,.46,"piers",0,"concrete")
+    # FINAL-2 horizontal articulation only on long upper ribbon-office faces.
+    # Choose the opaque gap from the actual windows, not a guessed facade grid.
+    ribbon_faces={v["id"] for v in sorted((v for v in fs if v["global_floor_interval"][0]>0 and v["length"]>=5),key=lambda v:(-v["length"],v["id"]))[:2]}
+    levels=recipe["plan"]["architecture"]["floor_levels"]
     for f in sorted(fs,key=lambda f:(f["global_floor_interval"][0]!=0,-f["length"],f["id"])):
         if f["length"]<2.8:continue
         first,last=f["global_floor_interval"];lo,hi=f["z"],f["Z"]
         # Horizontal datum near section top, tested against every opening.
         facade(f,.09,f["length"]-.09,hi-.22,hi-.035,.23 if first==0 else .13,
                "slab" if first==0 else "coping",1 if first==0 else 2,"painted_trim")
+        if release==2 and case["archetype"]=="modern_ribbon" and f["id"] in ribbon_faces:
+            for floor in range(first,last):
+                windows=[o for o in f["openings"] if o["role"]=="window" and o["floor"]==floor]
+                if not windows:continue
+                bottom=levels[floor]+.09
+                end=min(min(o["z"] for o in windows)-.055,bottom+.52,hi-.27)
+                if end-bottom>=.25:
+                    facade(f,.12,f["length"]-.12,bottom,end,.16,"belt",1,"painted_trim")
         # Actual solid axes derived from intersection of opaque gaps over all
         # floors. Keep few wide axes rather than every tiny window mullion.
         spans=sorted((o["u"]-.045,o["u"]+o["width"]+.045) for o in f["openings"])
@@ -131,7 +143,31 @@ def details(case,recipe,model,release=False):
         free=exposed.buffer(-.30)
         for a,b,c in solids:
             if min(z+.9,c)-max(z,b)>1e-5:free=free.difference(a.buffer(.12))
-        if not free.is_empty:
+        if release==2 and not free.is_empty:
+            # Orient compact service modules parallel to the actual terrace edges.
+            # Entire footprint must be supported by exposed roof, with margins to
+            # facade, parapet and other equipment. No new roof height envelope.
+            coords=list(p.exterior.coords);edges=[]
+            for j,(a,b) in enumerate(zip(coords,coords[1:])):
+                L=math.dist(a,b)
+                if L>=3.0:edges.append((-L,j,a,b))
+            count=0;limit=3 if p.area>=650 else 2
+            for negL,j,a,b in sorted(edges):
+                L=-negL;tx=(b[0]-a[0])/L;ty=(b[1]-a[1])/L
+                nx,ny=(-ty,tx) if p.exterior.is_ccw else (ty,-tx)
+                for frac in (.25,.50,.75):
+                    if count>=limit:break
+                    found=False
+                    for inset in (.72,.92,1.12,1.32,1.52,1.72):
+                        cx=a[0]+tx*L*frac+nx*inset;cy=a[1]+ty*L*frac+ny*inset
+                        for length in (2.1,1.35):
+                            xy=lambda u,v:(cx+tx*u+nx*v,cy+ty*u+ny*v)
+                            plant=Polygon([xy(-length/2,-.30),xy(length/2,-.30),xy(length/2,.30),xy(-length/2,.30)])
+                            if free.covers(plant) and plant.distance(upper)>.30 and commit(plant,z,z+.72,"equipment","painted_trim",1 if count==0 else 2,dict(section=s["id"],roof_support=True,nonwalkable=True,edge_aligned=True)):
+                                count+=1;free=free.difference(plant.buffer(.35));found=True;break
+                        if found:break
+                if count>=limit:break
+        elif not free.is_empty:
             for scale in (1.,.75,.5):
                 point=free.representative_point()
                 # axis-aligned only for compact utility box; polygon coverage is strict.
