@@ -27,6 +27,8 @@ def volume(ts):return binary.manifold(ts)
 def make_part(mid,role,material,ts,kind="solid",family=None,uv=None):
     need(material in MATS and ts,"part")
     ts=[np.asarray(t,dtype=float).tolist() for t in ts]
+    for t in ts:
+        need(float(np.dot(binary.normal(t),binary.normal(np.asarray(t,dtype="<f4"))))>.9999,"float32 orientation drift")
     if kind=="solid":volume(ts);volume(np.asarray(ts,dtype="<f4").astype(float).tolist())
     if uv is None:
         uv=[]
@@ -184,7 +186,7 @@ def build(spec,baseline):
         plan=dict(id=spec["building_id"],use="hotel",decision={"archetype":{"id":spec["archetype"]},"actual_roof":"flat"},
             architecture=dict(facades=ff,profile=asdict(layout.profile),floor_levels=levels),parts=parts,
             roof_appearance=baseline.get("roof_appearance"),building_condition={"construction_year":year} if year else None)
-        recipe=dict(plan=plan,keys=keys);blob,_=binary.encode(recipe,material_for)
+        recipe=dict(plan=plan,keys=keys);blob,_=binary.encode(recipe,material_for,quantized_normals=True)
         rep=roundtrip(blob,recipe)
         need(rep["triangles"]<=binary.BUDGETS[tier],"complete mesh cap")
         need(rep["triangles"]=={"Near":n,"Lite":h["lite_triangles"],"Far":a["far_total_triangles"]}[tier],"complete mesh vs plan count")

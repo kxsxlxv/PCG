@@ -225,12 +225,12 @@ def surface_material(part):
     # semantic roof, but class 5/11 paving is rendered through concrete.
     return "concrete" if part["role"]=="roof" and part["family"]=="terrace_paving" else MAT[part["role"]]
 
-def encode(recipe,material_for=surface_material):
+def encode(recipe,material_for=surface_material,quantized_normals=False):
     keys={tuple(k):i for i,k in enumerate(recipe["keys"])};rows=defaultdict(list)
     for part in recipe["plan"]["parts"]:
         idx=keys[(part["module"],part["role"],-1)]
         for tri,uv in zip(part["triangles"],part["uv"],strict=True):
-            n=normal(tri)
+            n=normal(np.asarray(tri,dtype='<f4')) if quantized_normals else normal(tri)
             for p,tc in zip(tri,uv,strict=True):rows[material_for(part)].append((p,n,tc,(idx,0)))
     blob=bytearray(struct.pack("<4si",b"PCG2",len(rows)))
     for mat,rr in sorted(rows.items()):
