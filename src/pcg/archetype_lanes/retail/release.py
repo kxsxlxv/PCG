@@ -5,10 +5,12 @@ the same upstream snapshot. Unsupported cases return a reason, never a
 partial LOD set; the coordinator must invoke the last valid common generator.
 """
 from copy import deepcopy
+import struct
+from shapely.errors import ShapelyError
 from .occupied_bridge import TIERS,encode,readback,require_case
 from .occupied_aperture_first import make,CAP
 
-def generate(case,frozen):
+def generate(case,frozen,*,roof_refinement=False):
     if case.get("use")!="retail":return None,"not_retail"
     if case.get("archetype") not in ("glass_shopping_centre","mall_service_box"):
         return None,"unsupported_occupied_subtype"
@@ -18,11 +20,15 @@ def generate(case,frozen):
     if case.get("roof")!="flat":return None,"nonflat_roof"
     if not isinstance(case.get("floors"),int) or case["floors"]<2:
         return None,"insufficient_floors"
+    if case.get("obstacles")!=frozen.get("obstacles"):return None,"obstacle_snapshot_drift"
     try:
+        builder=make
+        if roof_refinement:
+            from .release_roof import make as builder
         require_case(case,frozen,allow_unlisted=True)
         variants={};intent=None
         for tier in TIERS:
-            recipe,expected,n,audit=make(case,frozen,tier,allow_unlisted=True)
+            recipe,expected,n,audit=builder(case,frozen,tier,allow_unlisted=True)
             blob=encode(recipe);report=readback(blob,recipe,expected,n)
             if n>CAP[tier]:return None,"triangle_cap"
             fs=recipe["plan"]["architecture"]["facades"]
@@ -35,8 +41,8 @@ def generate(case,frozen):
                 return None,"height_cap"
             variants[tier]=dict(mesh=blob,recipe=recipe,report=dict(report,**audit))
         counts=[variants[t]["report"]["triangles"] for t in TIERS]
-        if not counts[0]>=counts[1]>=counts[2] or counts[2]>300:
+        if not counts[0]>counts[1]>counts[2] or counts[2]>300:
             return None,"lod_budget"
         return variants,None
-    except (ValueError,AssertionError,KeyError,StopIteration,TypeError,ArithmeticError) as e:
+    except (ValueError,AssertionError,KeyError,StopIteration,TypeError,ArithmeticError,struct.error,ShapelyError) as e:
         return None,"occupied_contract_rejected:"+str(e)
