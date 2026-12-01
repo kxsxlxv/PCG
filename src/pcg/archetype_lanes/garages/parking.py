@@ -21,6 +21,36 @@ class Solid:
     high: float
 
 
+@dataclass(frozen=True)
+class RimDeck(Solid):
+    """Closed stepped slab: original top elevation inside, raised perimeter."""
+    inner: Polygon
+    rim_high: float
+
+
+def _rim_triangles(s):
+    out=[]
+    p,q,z,Z,H=s.xy,s.inner,s.low,s.high,s.rim_high
+    if not (z<Z<H and not p.interiors and not q.interiors and p.contains(q)
+            and p.boundary.distance(q.boundary)>1e-6 and q.is_valid):
+        raise ValueError("invalid Far rim inset")
+    def horizontal(poly,h,up,role):
+        for t in _triangles(poly):
+            a,b,c=list(t.exterior.coords)[:3]
+            out.append((role,((*a,h),(*b,h),(*c,h)) if up else ((*c,h),(*b,h),(*a,h))))
+    def sides(ring,lo,hi,role):
+        for a,b in zip(ring,list(ring)[1:]):
+            out.extend([(role,((*a,lo),(*b,lo),(*b,hi))),
+                        (role,((*a,lo),(*b,hi),(*a,hi)))])
+    horizontal(p,z,False,"deck")
+    horizontal(q,Z,True,"deck")
+    horizontal(p.difference(q),H,True,"parapet")
+    # Outer wall runs continuously from slab underside to rim top.
+    sides(p.exterior.coords,z,H,"parapet")
+    sides(list(q.exterior.coords)[::-1],Z,H,"parapet")
+    return out
+
+
 def _parts(shape):
     if shape.geom_type == "Polygon" and shape.area > 1e-8:
         yield orient(shape, sign=1.)
@@ -60,6 +90,7 @@ def containment_audit(footprint, solids):
 
 
 def _solid_triangles(solid):
+    if isinstance(solid,RimDeck):return _rim_triangles(solid)
     p,z,Z=solid.xy,solid.low,solid.high
     out=[]
     def emit(*points):out.append((solid.role,tuple(points)))
