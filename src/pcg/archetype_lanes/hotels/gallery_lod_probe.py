@@ -91,7 +91,7 @@ def build(spec,baseline):
         if cost+count<=300:selected.extend(ms);cost+=count
     total=lambda rows:sum(x["length_m"] for x in rows)
     proxy_m=sum(m["U"]-m["u"] for m in selected)
-    return dict(building_id=f.building_id,near_candidate_modules=full,near_coverage=near,v4_coverage=old,far_ribbons=selected,
+    return dict(building_id=f.building_id,near_candidate_modules=full,near_coverage=near,v4_coverage=old,far_ribbons=selected,all_ribbons=candidates,
         near_gallery_length_m=total(near),v4_gallery_length_m=total(old),far_opaque_length_m=proxy_m,
         far_shell_triangles=shell,far_total_triangles=cost,
         far_access_openings=0,far_access_policy="unchanged ordinary windows and original ground entry; no elevated access",

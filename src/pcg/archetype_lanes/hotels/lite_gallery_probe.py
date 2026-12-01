@@ -111,7 +111,7 @@ def build(spec,baseline):
     require(kept<=allids and sum(len(m["original_ids"]) for m in selected)==len(kept),"duplicated deck")
     length=lambda rows:sum(m["U"]-m["u"] for m in rows)
     return dict(building_id=spec["building_id"],near_count=len(allids),merged_count=len(merged),rejected_ids=sorted(rejected),
-        all_merged_triangles=sum(m["triangles"] for m in merged),selected=selected,lite_retained_original_runs=len(kept),
+        all_merged_triangles=sum(m["triangles"] for m in merged),all_merged=merged,selected=selected,lite_retained_original_runs=len(kept),
         lite_total_triangles=a["far_shell_triangles"]+fixed+cost,fixed_reserve_triangles=fixed,
         lite_band_length_m=length(selected),near_band_length_m=a["near_gallery_length_m"],
         missing_original_ids=sorted(allids-kept),status="research only; no native output; fixed reserve not emitted")
