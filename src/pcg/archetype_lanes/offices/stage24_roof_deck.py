@@ -76,7 +76,7 @@ def apply(recipes):
         vs=[v for t in q["triangles"] for v in t]
         if max(v[2] for v in vs)>top-depth and min(v[2] for v in vs)<=top+.01:
             from shapely.geometry import MultiPoint
-            if MultiPoint([(v[0],v[1]) for v in vs]).convex_hull.intersects(footprint):
+            if MultiPoint([(v[0],v[1]) for v in vs]).convex_hull.intersects(footprint.buffer(-.36,join_style=2)):
                 return out,dict(decision="skip: roof occupied or adjacent trim")
     r=roof_deck(p,depth)
     if r is None:return out,dict(decision="skip: no exact boundary-preserving roof deck")
