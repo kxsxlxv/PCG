@@ -105,7 +105,12 @@ def macro_stack(spec,recipes):
     """
     out=deepcopy(recipes);bid=spec["building_id"]
     if bid not in PILOTS:return out,dict(status="fallback",reason="outside bounded pilot")
-    if spec["floors"]<4 or spec["roof"]!="flat":return out,dict(status="fallback",reason="unsupported mass")
+    # Frozen GIS has requested roof, archived plan has realized roof_actual.
+    # An explicit realized non-flat roof takes precedence over a flat prior.
+    roof=spec.get("roof_actual",spec.get("roof"))
+    realized=[recipes[t]["plan"].get("decision",{}).get("actual_roof") for t in TIERS]
+    if spec["floors"]<4 or roof!="flat" or any(x!="flat" for x in realized):
+        return out,dict(status="fallback",reason="unsupported or unresolved realized roof")
     fs=recipes["Near"]["plan"]["architecture"]["facades"]
     fronts=[f for f in fs if any(o["role"]=="door" for o in f["openings"])]
     if len(fronts)!=1:return out,dict(status="fallback",reason="entry identity")
