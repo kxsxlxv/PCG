@@ -28,3 +28,14 @@ def test_full_independent_gallery_export(spec,tmp_path,capsys):
     assert json.dumps(export_plan(spec),sort_keys=True)==before
     with capsys.disabled():
         print("A02_V6_FULL_EXPORT",spec["building_id"],json.dumps({tier:{k:r[k] for k in ("triangles","semantic_keys","physical_decks","opaque_bands","opening_count","fixed_parts","coping_parts")} | {"access_doors":len(r["access_doors"]),"suppressed_access":len(r["suppressed_access"]),"omitted_fixed":len(r["omitted_fixed"])} for tier,r in rep.items()}),flush=True)
+
+def test_eligibility_and_non_fixture_id():
+    from copy import deepcopy
+    spec=deepcopy(CASES[0]);spec["building_id"]="osm:way:999999999999"
+    base=export_plan(spec);before=json.dumps(base,sort_keys=True)
+    r=e.try_build(spec,base)
+    assert r["status"]=="candidate",r.get("reason")
+    assert all(v[0]["plan"]["id"]==spec["building_id"] for v in r["tiers"].values())
+    assert json.dumps(base,sort_keys=True)==before
+    bad=deepcopy(spec);bad["roof"]="hip"
+    assert e.try_build(bad,base)=={"status":"fallback","reason":"non-flat roof"}

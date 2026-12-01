@@ -122,8 +122,56 @@ def fixed_part(m,faces,host,obstacles):
     need(len(p["triangles"])==m.get("tris",12),"fixed count")
     return p
 
+def audit_solid_envelopes(parts):
+    # Independently inspect actual emitted parts, including retained V4
+    # fixed modules. A roof detail may embed its base in the host roof;
+    # but no two detachable components may occupy the same volume.
+    solids={p["module"]:p for p in parts if p["kind"]=="solid"}
+    guards={p["module"]:p for p in parts if p["kind"]=="guard_sheet"}
+    need(len(solids)==sum(p["kind"]=="solid" for p in parts) and len(guards)==sum(p["kind"]=="guard_sheet" for p in parts),"duplicate component")
+    need(all(k.endswith(":guard") and k[:-6] in solids and solids[k[:-6]]["role"]=="slab" for k in guards),"orphan guard")
+    for quantized in (False,True):
+        envelopes=[]
+        tol=1e-4 if quantized else 1e-6
+        for key,p in solids.items():
+            tris=np.asarray(p["triangles"],dtype="<f4" if quantized else float).astype(float)
+            polys=[Polygon(t[:,:2]) for t in tris]
+            footprint=unary_union([q for q in polys if q.area>1e-10])
+            need(footprint.is_valid and footprint.area>0,"solid footprint")
+            z,Z=float(tris[:,:,2].min()),float(tris[:,:,2].max())
+            g=guards.get(key+":guard")
+            if g:
+                gt=np.asarray(g["triangles"],dtype="<f4" if quantized else float).astype(float)
+                need(abs(float(gt[:,:,2].min())-Z)<tol,"guard base")
+                Z=float(gt[:,:,2].max())
+            envelopes.append((key,z,Z,footprint))
+        for i,(k,z,Z,p) in enumerate(envelopes):
+            for l,w,W,q in envelopes[:i]:
+                if z<W-tol and w<Z-tol:
+                    need(p.intersection(q).area<=tol,"actual detachable component overlap "+k+" / "+l)
+    return len(solids),len(guards)
+
+
+def eligibility(spec,baseline):
+    if spec.get("archetype_lane")!="hotels" or spec.get("use")!="hotel":return "not tagged hotel"
+    if spec.get("archetype") not in ("resort_room_wing","terraced_aparthotel","sanatorium_gallery"):return "unsupported hotel subtype"
+    if spec.get("roof")!="flat" or baseline.get("roof_actual")!="flat":return "non-flat roof"
+    if spec.get("area_m2",0)<600 or spec.get("floors",0)<3:return "small/non-gallery hotel"
+    if spec.get("geo",{}).get("observations_osm",{}).get("building:part"):return "observed building part needs common reconciliation"
+    return None
+
+def try_build(spec,baseline):
+    """Reusable opt-in integration adapter: preserve caller's common plan.
+    Return explicit fallback on unsupported or geometric validation failure.
+    Actual PCS1/native approval is still coordinator's integration gate.
+    """
+    reason=eligibility(spec,baseline)
+    if reason:return dict(status="fallback",reason=reason)
+    try:return dict(status="candidate",tiers=build(spec,baseline))
+    except ValueError as exc:return dict(status="fallback",reason=str(exc))
+
 def build(spec,baseline):
-    need(spec["building_id"] in IDS and spec["archetype_lane"]=="hotels" and spec["use"]=="hotel" and spec["roof"]==baseline["roof_actual"]=="flat","case")
+    reason=eligibility(spec,baseline);need(reason is None,reason or "case")
     for k in ("building_id","footprint","geo","floors","top_m","eave_m","seed","party_edges","obstacles"):
         need(spec[k]==baseline[k],"source drift "+k)
     fp=Footprint(spec["building_id"],spec["footprint"]["exterior"],spec["footprint"].get("holes",()))
@@ -181,6 +229,7 @@ def build(spec,baseline):
                     d=doors[o["id"]];o.update(role="balcony_door",z=d["z"],height=d["height"])
             ff.append(q)
         need({o["id"] for f in ff for o in f["openings"] if o["role"]=="balcony_door"}==set(doors),"false elevated access")
+        audit_solid_envelopes(parts)
         keys=sorted((p["module"],p["role"],-1) for p in parts);need(len(keys)==len(set(keys)),"duplicate key")
         year=spec["geo"].get("construction_year")
         plan=dict(id=spec["building_id"],use="hotel",decision={"archetype":{"id":spec["archetype"]},"actual_roof":"flat"},
