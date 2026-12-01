@@ -49,8 +49,8 @@ def manifold(tris):
 def surface_material(part):
     return "concrete" if part["family"]=="terrace_paving" else MAT[part["role"]]
 
-def canonical(spec):
-    audit=audit_case(spec)
+def canonical(spec, *, general=False):
+    audit=audit_case(spec,general=general)
     bid=spec["building_id"]
     fp=Footprint(bid,spec["footprint"]["exterior"],spec["footprint"]["holes"])
     proposal,_=compact_proposal(fp,spec)

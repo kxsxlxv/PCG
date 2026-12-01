@@ -50,9 +50,9 @@ def compact_proposal(fp,spec):
     return None
 
 
-def audit_case(spec):
+def audit_case(spec, *, general=False):
     bid=spec["building_id"]
-    if IDS.get(bid)!=spec["archetype"] or spec["use"]!="apartments" or spec["roof"]!="flat":
+    if (not general and IDS.get(bid)!=spec["archetype"]) or spec["use"]!="apartments" or spec["roof"]!="flat":
         raise ValueError("not a frozen A01 occupied candidate")
     fp=Footprint(bid,spec["footprint"]["exterior"],spec["footprint"]["holes"])
     result=compact_proposal(fp,spec)

@@ -17,7 +17,7 @@ DEPTH=1.20
 GUARD=1.10
 EPS=1e-7
 
-def study(spec,c):
+def study(spec,c, *, full=False):
     sections={s["id"]:s for s in c["sections"]}
     plates={k:Polygon(s["exterior"],s["holes"]) for k,s in sections.items()}
     lower,upper=c["sections"]
@@ -83,7 +83,7 @@ def study(spec,c):
                 accepted.extend((r,poly) for r in run)
                 # One coherent column/gallery on each elevation before any
                 # second row. Avoid covering every facade with identical decks.
-                break
+                if not full:break
     return dict(groups=dict(sorted(groups.items())),base={
         "Near":c["audit"]["shell_triangles"]+2*len(c["guards"]),
         "Lite":c["audit"]["shell_triangles"]+2*len(c["guards"]),
