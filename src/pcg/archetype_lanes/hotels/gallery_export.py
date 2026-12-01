@@ -199,7 +199,7 @@ def build(spec,baseline):
         else:
             need(all(m.get("secondary") for m in ms),"Near required full geometry exceeds cap")
             omitted.extend(m["id"] for m in ms)
-    lite_fixed=[m for m in baseline["lite_modules"] if not m.get("guard") and not m.get("secondary") and m["id"] not in h["replaced_coping_ids"]]
+    lite_fixed=[m for m in baseline["lite_modules"] if not m.get("guard") and not m.get("secondary") and m["id"] not in h["replaced_coping_ids"] and m["id"] not in h["obsolete_fixed_ids"]]
     configs={"Near":(near_decks,[],selected_fixed,[]),"Lite":(h["physical"],h["opaque"],lite_fixed,h["merged_coping"]),"Far":([],a["far_ribbons"],[],[])}
     near_source={m["id"] for m in near_decks};near_doors={d["id"]:d for m in near_decks for d in m["doors"]}
     need(len(near_source)==len(near_doors)==len(near_decks),"Near access unique")
@@ -241,7 +241,7 @@ def build(spec,baseline):
         need(rep["triangles"]=={"Near":n,"Lite":h["lite_triangles"],"Far":a["far_total_triangles"]}[tier],"complete mesh vs plan count")
         need(math.isclose(rep["quantized_shell_volume_m3"],host.area*spec["eave_m"],rel_tol=2e-6,abs_tol=1e-4),"quantized shell volume")
         rep.update(access_doors=sorted(doors),suppressed_access=sorted(set(near_doors)-set(doors)),source_deck_ids=sorted(ids),shell_triangles=shell_n,
-            physical_decks=len(decks),opaque_bands=len(ribbons),fixed_parts=len(fixed),coping_parts=len(coping),omitted_fixed=omitted if tier=="Near" else [],
+            physical_decks=len(decks),opaque_bands=len(ribbons),fixed_parts=len(fixed),coping_parts=len(coping),omitted_fixed=omitted if tier=="Near" else h["obsolete_fixed_ids"] if tier=="Lite" else [],
             opening_count=sum(len(f["openings"]) for f in ff),components=[])
         result[tier]=(recipe,blob,rep)
     need(result["Near"][2]["triangles"]>result["Lite"][2]["triangles"]>result["Far"][2]["triangles"],"independent LOD order")

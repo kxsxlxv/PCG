@@ -25,4 +25,4 @@ def test_corner_and_hybrid(spec,capsys):
     assert not {i for m in r["physical"] for i in m["original_ids"]}&set(r["suppressed_original_access_ids"])
     assert json.dumps(export_plan(spec),sort_keys=True)==before
     with capsys.disabled():
-        print("A02_V6_CORNER_HYBRID",spec["building_id"],json.dumps({k:r[k] for k in ("corner_merges","corner_saved_triangles","roof_saved_triangles","all_physical_triangles","lite_triangles","near_length","old_lite_length","physical_original_length","opaque_length","retained_rhythm","tradeoff")}),flush=True)
+        print("A02_V6_CORNER_HYBRID",spec["building_id"],json.dumps({k:r[k] for k in ("corner_merges","corner_saved_triangles","roof_saved_triangles","obsolete_fixed_triangles","all_physical_triangles","lite_triangles","near_length","old_lite_length","physical_original_length","opaque_length","retained_rhythm","tradeoff")}),flush=True)

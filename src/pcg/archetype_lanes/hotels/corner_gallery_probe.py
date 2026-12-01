@@ -21,7 +21,11 @@ def need(ok,msg):
 
 def roof_reserve(baseline):
     """Cost real replacement solids, not a fictional discount on roof boxes."""
-    fixed=[m for m in baseline["lite_modules"] if not m.get("guard") and not m.get("secondary")]
+    legacy=[m for m in baseline["lite_modules"] if not m.get("guard") and not m.get("secondary")]
+    # V4 wing_pier replaces galleries on dropped wings; V6 restores the
+    # rhythm itself. These old stand-ins cannot coexist with restored decks.
+    obsolete=[m for m in legacy if m["kind"]=="wing_pier"]
+    fixed=[m for m in legacy if m["kind"]!="wing_pier"]
     groups=defaultdict(list);other=[]
     for m in fixed:
         if m["kind"]=="parapet" and "corners" in m:
@@ -44,7 +48,7 @@ def roof_reserve(baseline):
         if merged and n<before:
             cost+=n;saved+=before-n;result+=merged;replaced.extend(m["id"] for m in ms)
         else:cost+=before
-    return dict(triangles=cost,saved=saved,merged_coping=result,replaced_ids=sorted(replaced))
+    return dict(triangles=cost,saved=saved,merged_coping=result,replaced_ids=sorted(replaced),obsolete_ids=sorted(m['id'] for m in obsolete),obsolete_triangles=sum(m['tris'] for m in obsolete))
 
 def build(spec,baseline):
     a=gallery.build(spec,baseline);old=lite.build(spec,baseline)
@@ -156,7 +160,7 @@ def build(spec,baseline):
     # solids, retaining the exact original XY coverage and height.
     roof=roof_reserve(baseline)
     budget=733-a["far_shell_triangles"]-roof["triangles"]
-    need(budget>=0 and roof["triangles"]+roof["saved"]==old["fixed_reserve_triangles"],"fixed reserve accounting")
+    need(budget>=0 and roof["triangles"]+roof["saved"]+roof["obsolete_triangles"]==old["fixed_reserve_triangles"],"fixed reserve accounting")
     def safe_ribbon(m):
         f=faces[m["facade"]]
         poly=list(rect(f,m["u"],m["U"],0,m["depth"]).exterior.coords)[:-1]
@@ -233,7 +237,7 @@ def build(spec,baseline):
     need(pc+rc<=a["near_gallery_length_m"]+1e-5,"coverage overcount")
     return dict(building_id=spec["building_id"],corner_merges=len(joined),corner_saved_triangles=sum(m["saved"] for m in joined),
         all_physical_triangles=sum(m["triangles"] for m in physical),old_all_physical_triangles=old["all_merged_triangles"],
-        lite_triangles=a["far_shell_triangles"]+roof["triangles"]+cost,roof_saved_triangles=roof["saved"],merged_coping=roof["merged_coping"],replaced_coping_ids=roof["replaced_ids"],
+        lite_triangles=a["far_shell_triangles"]+roof["triangles"]+cost,roof_saved_triangles=roof["saved"],merged_coping=roof["merged_coping"],replaced_coping_ids=roof["replaced_ids"],obsolete_fixed_ids=roof["obsolete_ids"],obsolete_fixed_triangles=roof["obsolete_triangles"],
         near_length=a["near_gallery_length_m"],old_lite_length=old["lite_band_length_m"],physical_original_length=pc,opaque_length=rc,
         retained_rhythm=pc+rc,physical=P,opaque=R,suppressed_original_access_ids=sorted(set(lengths)-kept),
         tradeoff=tradeoff,fixed_reserve=roof["triangles"],shell_triangles=a["far_shell_triangles"],
