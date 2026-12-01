@@ -20,13 +20,15 @@ def assemblies(r):
         if p["role"]=="slab" and p.get("assembly")==p["module"]:
             grouped[p["module"]].append(p)
         elif p["role"]=="cutout_balcony" and p["kind"]=="balcony_guard_card_union":
-            grouped[p["module"]].append(p)
+            # compact_guard_cards retains the :guard suffix of the assembly.
+            if not p["module"].endswith(":guard"):raise ValueError("unexpected compact guard key")
+            grouped[p["module"].removesuffix(":guard")].append(p)
     result={};seen=set()
     for mid,parts in sorted(grouped.items()):
         slab=[p for p in parts if p["role"]=="slab"]
         guard=[p for p in parts if p["role"]=="cutout_balcony"]
         if len(slab)!=1 or len(guard)!=1 or len(slab[0]["triangles"])!=12 or len(guard[0]["triangles"])!=6:
-            raise ValueError("incomplete occupied balcony assembly")
+            raise ValueError(f"incomplete occupied balcony assembly {mid}: slabs={len(slab)}, guards={len(guard)}")
         f=faces[slab[0]["host"]]
         if f["party"] or f["courtyard"]:raise ValueError("protected facade")
         p=np.asarray(slab[0]["triangles"],float).reshape(-1,3)
