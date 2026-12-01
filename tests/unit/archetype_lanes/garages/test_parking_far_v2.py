@@ -7,6 +7,7 @@ from pcg.footprint import Footprint
 from pcg.archetype_lanes.garages.parking import RimDeck, structure, mesh, containment_audit, entry_bay
 from pcg.archetype_lanes.garages.parking_far_v2 import open_far_v2
 from test_parking_real import RING
+from pcg.archetype_lanes.garages.parking_release import generate_parking
 
 class FarV2(unittest.TestCase):
     def test_exact_real_case(self):
@@ -16,6 +17,7 @@ class FarV2(unittest.TestCase):
         self.assertEqual(r["edge_coverage"],9)
         self.assertGreaterEqual(r["column_stacks"],7)
         self.assertLessEqual(len(mesh(solids)),300)
+        self.assertEqual(len(mesh(solids)),296, r)
         self.assertEqual(mesh(solids),mesh(open_far_v2(f,levels,access=True)[0]))
         containment_audit(f.polygon(),solids)
         rims=[s for s in solids if isinstance(s,RimDeck)]
@@ -34,6 +36,16 @@ class FarV2(unittest.TestCase):
         mid=Point(a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1]))
         self.assertFalse(any(s.xy.covers(mid) and s.low<.5<s.high for s in solids))
         print("A05_FINAL1_REAL_FAR",r)
+    def test_release_explicit_provenance(self):
+        f=Footprint("arbitrary:parking",[(0,0),(20,0),(20,20),(0,20)])
+        z=(0,3.2,6.4,9.6)
+        self.assertEqual(generate_parking(f,z,form="unknown")["status"],"COMMON_FALLBACK")
+        self.assertEqual(generate_parking(f,z,form="inferred_open")["status"],"COMMON_FALLBACK")
+        r=generate_parking(f,z,form="inferred_open",allow_inferred_open=True)
+        self.assertEqual(r["status"],"OK",r.get("reason"))
+        self.assertFalse(r["observed_form"])
+        self.assertLessEqual(r["tiers"]["Far"]["count"],300)
+        self.assertEqual(r["tiers"]["Far"]["triangles"],generate_parking(f,z,form="inferred_open",allow_inferred_open=True)["tiers"]["Far"]["triangles"])
     def test_reject_incompatible(self):
         f=Footprint("test",[(0,0),(20,0),(20,20),(0,20)])
         for kw in (dict(cap=50),dict(party=((0,0),)),dict(roof="open_top")):
