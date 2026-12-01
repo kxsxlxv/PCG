@@ -21,7 +21,7 @@ from stage35.adler_cases import case,classify,int_tag,metric_shape,ROOF,construc
 def retail_tag(t):
     return t.get("building") in {"retail","supermarket","mall"} or t.get("shop") in {"mall","department_store","supermarket"}
 
-def inventory(raw,ages,seed=3701,roof_refinement=False):
+def inventory(raw,ages,seed=3701,roof_refinement=False,finish_refinement=False):
     if hashlib.sha256(raw).hexdigest()!=SOURCE_SHA:raise ValueError("Frozen source mismatch")
     features=json.loads(raw)["features"]
     ids=[f["id"] for f in features]
@@ -59,7 +59,7 @@ def inventory(raw,ages,seed=3701,roof_refinement=False):
             if subtype is None:row["reason"]="incompatible_levels";continue
             row["archetype"]=subtype.id
             spec=case((poly,t,bid),subtype,geoms,tree,seed,False,age)
-            variants,reason=generate(spec,spec,roof_refinement=roof_refinement)
+            variants,reason=generate(spec,spec,roof_refinement=roof_refinement,finish_refinement=finish_refinement)
             row.update(eligible=variants is not None,reason=reason,
                 floors=spec["floors"],floor_source=spec["geo"]["floor_source"],top_m=spec["top_m"],
                 height_source=spec["geo"]["height_source"],roof=spec["roof"],party_edges=len(spec["party_edges"]),
@@ -68,7 +68,7 @@ def inventory(raw,ages,seed=3701,roof_refinement=False):
             row["reason"]="canonical_case_rejected:"+str(e)
     reasons=Counter(r["reason"] or "eligible" for r in result)
     return dict(schema="a03.release-eligibility.v1",source_sha256=SOURCE_SHA,raw_ids=len(ids),
-        seed=seed,roof_refinement=roof_refinement,attribution="© OpenStreetMap contributors",scope="explicit retail tags; natural A03 selection; all other source IDs use common pipeline",
+        seed=seed,roof_refinement=roof_refinement,finish_refinement=finish_refinement,attribution="© OpenStreetMap contributors",scope="explicit retail tags; natural A03 selection; all other source IDs use common pipeline",
         counts=dict(reasons),cases=result)
 
 def main():
@@ -76,9 +76,10 @@ def main():
     p.add_argument("extract",type=Path);p.add_argument("output",type=Path)
     p.add_argument("--age-matches",type=Path)
     p.add_argument("--roof-refinement",action="store_true")
+    p.add_argument("--finish-refinement",action="store_true")
     a=p.parse_args()
     age_raw=a.age_matches.read_bytes() if a.age_matches else None
-    result=inventory(a.extract.read_bytes(),json.loads(age_raw) if age_raw else {},roof_refinement=a.roof_refinement)
+    result=inventory(a.extract.read_bytes(),json.loads(age_raw) if age_raw else {},roof_refinement=a.roof_refinement,finish_refinement=a.finish_refinement)
     result["age_sha256"]=hashlib.sha256(age_raw).hexdigest() if age_raw else None
     if a.output.exists():raise ValueError("Refusing overwrite")
     a.output.write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
