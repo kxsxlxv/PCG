@@ -45,3 +45,20 @@ def test_obstacle_clearance():
 def test_short_return_unchanged():
     rr=case(length=1.1);out,report=repair_recipes(rr)
     assert out==rr and report[0]["added"]==0
+
+def test_zero_fit_adapts_centered_grid_without_removing_piers():
+    rr=case()
+    for lo,hi in ((.05,.55),(1.65,2.15)):
+        rr["Near"]["plan"]["parts"].append(dict(module=f"pier-{lo}",role="piers",kind="detail",
+             triangles=[[[lo,-.2,3],[hi,-.2,3],[hi,-.2,9]],
+                        [[lo,-.2,3],[hi,-.2,9],[lo,-.2,9]]]))
+    old=copy.deepcopy(rr);out,report=repair_recipes(rr)
+    assert rr==old and report[0]["added"]==2
+    assert "adapted narrow module" in report[0]["reason"]
+    assert report[0]["fit_audit"]["original_rejections"]["detail"]==2
+    fs=out["Near"]["plan"]["architecture"]["facades"][0]
+    assert all(o["u"]>.575 and o["u"]+o["width"]<1.625 for o in fs["openings"])
+    for t in TIERS:
+        assert out[t]["plan"]["architecture"]==out["Near"]["plan"]["architecture"]
+        assert out[t]["plan"]["parts"]==old[t]["plan"]["parts"]
+        assert out[t]["keys"]==old[t]["keys"]
