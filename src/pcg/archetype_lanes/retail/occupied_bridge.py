@@ -20,7 +20,7 @@ from .section_mapping import section_mapping
 APPROVED=("osm:way:53276192","osm:way:98468697")
 SOURCE_SHA="106ef6741a40d2831feabf63625b90c65185eb01ca6adf8818dbcfe62648e9db"
 TIERS=("Near","Lite","Far")
-ROLES={"base":"concrete","wall":"wall","roof":"roof"}
+ROLES={"base":"concrete","wall":"wall","roof":"roof","canopy":"concrete","pilaster":"concrete","parapet":"concrete","vent_metal":"concrete","slab":"concrete"}
 
 def require_case(case, frozen):
     if case.get("building_id") not in APPROVED or frozen.get("building_id")!=case["building_id"]:
@@ -148,10 +148,15 @@ def readback(blob,recipe,expected,expected_tris):
     if off!=len(blob) or len(alltris)!=expected_tris or set(bykey)!=set(range(len(recipe["keys"]))):
         raise ValueError("PCG2 size, triangle or key drift")
     # Exact shared float32 vertices must still form a consistently oriented closed manifold.
-    edges=Counter((a,b) for t in alltris for a,b in zip(t,t[1:]+t[:1]))
-    if any(n!=1 or edges[(b,a)]!=1 for (a,b),n in edges.items()):
-        raise ValueError("Serialized shell not closed manifold")
-    v=volume(alltris)
+    shell=[t for i,k in enumerate(recipe["keys"]) if k[1] in ("base","wall","roof") for t in bykey[i]]
+    def closed(ts):
+        edges=Counter((a,b) for t in ts for a,b in zip(t,t[1:]+t[:1]))
+        return all(a!=b and n==1 and edges[(b,a)]==1 for (a,b),n in edges.items())
+    if not closed(shell):raise ValueError("Serialized shell not closed manifold")
+    for i,k in enumerate(recipe["keys"]):
+        if k[1] not in ("base","wall","roof") and (not closed(bykey[i]) or volume(bykey[i])<=0):
+            raise ValueError("Serialized detail not closed positive-volume solid")
+    v=volume(shell)
     if abs(v-expected)>max(.001,expected*2e-6):raise ValueError("Serialized signed volume drift")
     # Every wall triangle and metric U/global-Z pair must match the recipe after float32 rounding.
     f32=lambda x:struct.unpack("<f",struct.pack("<f",x))[0]
