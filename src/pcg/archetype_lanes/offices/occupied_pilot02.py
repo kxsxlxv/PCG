@@ -126,7 +126,7 @@ def details(case,recipe,model):
             commit(ring,z,z+.38,"parapet","concrete",1,dict(section=s["id"],roof_support=True,nonwalkable=True))
         # Service equipment on lower terrace only, exact support and clearance.
         free=exposed.buffer(-.30)
-        for a,b,c,d in solids:
+        for a,b,c in solids:
             if min(z+.9,c)-max(z,b)>1e-5:free=free.difference(a.buffer(.12))
         if not free.is_empty:
             for scale in (1.,.75,.5):
