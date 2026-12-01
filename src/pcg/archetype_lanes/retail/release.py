@@ -10,7 +10,7 @@ from shapely.errors import ShapelyError
 from .occupied_bridge import TIERS,encode,readback,require_case
 from .occupied_aperture_first import make,CAP
 
-def generate(case,frozen,*,roof_refinement=False):
+def generate(case,frozen,*,roof_refinement=False,finish_refinement=False):
     if case.get("use")!="retail":return None,"not_retail"
     if case.get("archetype") not in ("glass_shopping_centre","mall_service_box"):
         return None,"unsupported_occupied_subtype"
@@ -23,7 +23,9 @@ def generate(case,frozen,*,roof_refinement=False):
     if case.get("obstacles")!=frozen.get("obstacles"):return None,"obstacle_snapshot_drift"
     try:
         builder=make
-        if roof_refinement:
+        if finish_refinement:
+            from .release_finish import make as builder
+        elif roof_refinement:
             from .release_roof import make as builder
         require_case(case,frozen,allow_unlisted=True)
         variants={};intent=None
