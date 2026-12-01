@@ -220,13 +220,18 @@ def tier_recipe(spec,plan,baseline,tier):
         accessible_terraces=accessible,guard_triangles=sum(len(p["triangles"]) for p in guards),
         shell_triangles=sum(len(p["triangles"]) for p in shell),suppressed_access=[] if accessible else [t["door"] for t in plan["guard_records"]])
 
+def surface_material(part):
+    # Exact existing Blender shell terrace role routing: roof union stays
+    # semantic roof, but class 5/11 paving is rendered through concrete.
+    return "concrete" if part["role"]=="roof" and part["family"]=="terrace_paving" else MAT[part["role"]]
+
 def encode(recipe):
     keys={tuple(k):i for i,k in enumerate(recipe["keys"])};rows=defaultdict(list)
     for part in recipe["plan"]["parts"]:
         idx=keys[(part["module"],part["role"],-1)]
         for tri,uv in zip(part["triangles"],part["uv"],strict=True):
             n=normal(tri)
-            for p,tc in zip(tri,uv,strict=True):rows[MAT[part["role"]]].append((p,n,tc,(idx,0)))
+            for p,tc in zip(tri,uv,strict=True):rows[surface_material(part)].append((p,n,tc,(idx,0)))
     blob=bytearray(struct.pack("<4si",b"PCG2",len(rows)))
     for mat,rr in sorted(rows.items()):
         s=mat.encode("ascii");n=len(rr)
@@ -250,7 +255,7 @@ def roundtrip(blob,recipe):
     expected={}
     for part in recipe["plan"]["parts"]:
         idx=[tuple(k) for k in recipe["keys"]].index((part["module"],part["role"],-1))
-        expected[idx]=(part,MAT[part["role"]])
+        expected[idx]=(part,surface_material(part))
     seen=defaultdict(list);mats=set()
     for _ in range(n):
         size,=unpack("<i");require(0<size<=32 and off+size<=len(blob),"material name")
