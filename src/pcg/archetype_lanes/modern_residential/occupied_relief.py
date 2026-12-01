@@ -69,8 +69,8 @@ def design(spec, c=None, *, balcony_compatible=False):
             key=f'10:{sec["floor_start"]:03d}:{rank:03d}:bands'
             checkpoint=len(accepted)
             for k in cuts:
-                z=levels[k]-(.32 if balcony_compatible else .115)
-                if not add(f,.055,f["length"]-.055,z,z+.09,.28 if ribbon else .38,"band",key):
+                z=levels[k]-(.34 if balcony_compatible else .115)
+                if not add(f,.055,f["length"]-.055,z,z+(.14 if balcony_compatible else .09),(.35 if ribbon else .45) if balcony_compatible else (.28 if ribbon else .38),"band",key):
                     # Never leave random missing intermediate floors in a run.
                     del accepted[checkpoint:];groups.pop(key,None);break
             if ribbon or not cuts or key not in groups:
@@ -83,7 +83,7 @@ def design(spec, c=None, *, balcony_compatible=False):
             for col,u in enumerate(starts[::3][:5]):
                 a,b=max(.055,u-.32),u-.095
                 if b-a<.09:continue
-                breaks=[(levels[k]-(.32 if balcony_compatible else .115),levels[k]-(.23 if balcony_compatible else .025)) for k in cuts]
+                breaks=[(levels[k]-(.34 if balcony_compatible else .115),levels[k]-(.20 if balcony_compatible else .025)) for k in cuts]
                 cursor=sec["z0"]+(1.30 if sec is upper else .12)
                 spans=[]
                 for l,h in breaks:

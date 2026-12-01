@@ -2,9 +2,13 @@
 from copy import deepcopy
 from .final_release import try_recipes
 from .occupied_export import TIERS,require
+from .guard_compact import compact_guard_cards
 
 # Existing compiler metadata, not a lane-local semantic extension.
 APPEARANCE=("roof_appearance","roof_color_srgb","building_condition","reference_year")
+# Existing Mode57 controls, no new shader/semantic transport. Apply only to
+# validated modern occupied materials; preserve common defaults on fallback.
+MODERN_CONTROLS=dict(weathering_strength=.38,satellite_color_strength=1.,building_condition_strength=1.)
 
 def prepare_release(spec, common_recipes):
     """Validated existing recipes per tier, including exact observed metadata.
@@ -30,4 +34,5 @@ def prepare_release(spec, common_recipes):
         for k in APPEARANCE:
             if k in old:r[k]=deepcopy(old[k])
             else:r.pop(k,None)
-    return dict(tiers=out,canonical=c,fallback_reason=None)
+    out={tier:compact_guard_cards(out[tier]) for tier in TIERS}
+    return dict(tiers=out,canonical=c,fallback_reason=None,material_controls=deepcopy(MODERN_CONTROLS))

@@ -2,7 +2,8 @@
 from copy import deepcopy
 import json,unittest
 from pathlib import Path
-from pcg.archetype_lanes.modern_residential.release_adapter import prepare_release,APPEARANCE
+from pcg.archetype_lanes.modern_residential.release_adapter import prepare_release,APPEARANCE,MODERN_CONTROLS
+from pcg.archetype_lanes.modern_residential.guard_compact import compact_guard_cards
 from pcg.archetype_lanes.modern_residential.final_release import build,eligibility,try_recipes
 from pcg.archetype_lanes.modern_residential.occupied_export import tier_recipe,TIERS,encode
 
@@ -23,7 +24,8 @@ class ReleaseAdapter(unittest.TestCase):
         for t in TIERS:
             r=a["tiers"][t]["recipe"]
             for k in APPEARANCE:self.assertEqual(r["plan"].get(k),original[t]["plan"].get(k))
-            self.assertEqual(a["tiers"][t]["blob"],out[t]["blob"])
+            self.assertEqual(a["tiers"][t]["blob"],compact_guard_cards(out[t])["blob"])
+        self.assertEqual(a["material_controls"],MODERN_CONTROLS)
         s2=deepcopy(s);s2["geo"]["construction_year"]=1988
         self.assertEqual(prepare_release(s2,original)["fallback_reason"],"unverified_modern_year")
         s3=deepcopy(s);s3["geo"]["construction_year"]=2000

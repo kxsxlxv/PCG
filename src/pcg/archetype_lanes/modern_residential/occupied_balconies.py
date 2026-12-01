@@ -42,7 +42,9 @@ def study(spec,c, *, full=False):
             stride=3 if ribbon else 2
             for col in range(0,columns,stride):
                 if ribbon and col+1>=columns:continue
-                choices={k:by_floor[k][col:min(columns,col+(3 if ribbon else 1))] for k in floors}
+                span=3 if ribbon else 2 if full and spec["archetype"]=="stacked_frame" else 1
+                if span>1 and col+1>=columns:continue
+                choices={k:by_floor[k][col:min(columns,col+span)] for k in floors}
                 u=min(o["u"] for ops in choices.values() for o in ops)-.18
                 U=max(o["u"]+o["width"] for ops in choices.values() for o in ops)+.18
                 if not (.08<=u<U<=f["length"]-.08):continue

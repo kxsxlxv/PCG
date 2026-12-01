@@ -98,8 +98,37 @@ def build(spec,baseline=None):
     bs=balcony_study(spec,c,full=True)
     rs=relief_study(spec,c,balcony_compatible=True)
     accents=architectural_accents(spec,c)
-    # Complete stacks first. Interleave section/facade before repeat columns.
-    bg=sorted(bs["groups"],key=lambda k:(int(k.split(":")[2]),int(k.split(":")[0]),int(k.split(":")[1])))
+    # FINAL-1 visual defect: the old interleave put almost all balconies
+    # behind/at the edges of the primary facade. Select the most visible
+    # coherent columns first, distributed around the facade centre.
+    faces={f["id"]:f for f in c["facades"]}
+    lower=c["sections"][0]["id"]
+    main=max((f for f in c["facades"] if f["section"]==lower and not f["party"]),
+             key=lambda f:(any(o["role"]=="door" for o in f["openings"]),f["length"],f["id"]))
+    by_face={}
+    for k,rows in bs["groups"].items():by_face.setdefault(rows[0]["facade"],[]).append(k)
+    ranked={}
+    for fid,keys in by_face.items():
+        L=faces[fid]["length"]
+        def centre(k):
+            a=bs["groups"][k][0];return (a["u"]+a["U"])/2/L
+        # first centre, then opposite thirds, then remaining bays.
+        rest=set(keys);order=[]
+        for target in (.5,.23,.77,.1,.9,.36,.64):
+            if not rest:break
+            key=min(rest,key=lambda k:(abs(centre(k)-target),k))
+            order.append(key);rest.remove(key)
+        order.extend(sorted(rest))
+        for i,k in enumerate(order):ranked[k]=(fid,i)
+    def priority(k,tier):
+        fid,i=ranked[k];face=faces[fid]
+        if fid==main["id"]:
+            return (0 if i<(2 if tier=="Lite" else 3) else 3,i,0.,fid)
+        # Keep at least one stack on adjoining broad elevations and upper
+        # volume. Small incidental GIS facets follow the broad architecture.
+        aligned=sum(a*b for a,b in zip(face["outward"],main["outward"]))
+        front_upper=face["section"]!=lower and aligned>.7
+        return (1 if front_upper and i==0 else 2 if i==0 else 4,i,-face["length"],fid)
     out={};keep_b=[];keep_r=[];keep_a=[]
     for tier in ("Lite","Near","Far"):
         r=tier_recipe(spec,c,tier,baseline)
@@ -128,7 +157,7 @@ def build(spec,baseline=None):
                     rk.append(reserve);cost+=12*len(rows)
             # Keep complete column/galley runs. Protect reserved Lite relief
             # from subsequent Near balcony additions, avoiding tier drift.
-            for k in bg:
+            for k in sorted(bs["groups"],key=lambda k:priority(k,tier)):
                 rows=bs["groups"][k];n=BAL_COST*len(rows)
                 if k in bk or cost+n>BUDGETS[tier]:continue
                 if any(overlap(a,b) for a in rows for g in rk for b in rs["groups"][g]):continue
