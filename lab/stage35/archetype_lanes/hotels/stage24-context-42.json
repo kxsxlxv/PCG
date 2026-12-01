@@ -1,0 +1,141 @@
+{
+  "id": "osm:way:207638211",
+  "floors": 9,
+  "eave_m": 27.900000000000002,
+  "neighbors": [
+    {
+      "obstacle": 0,
+      "match_status": "unique",
+      "matches": [
+        {
+          "id": "osm:way:802528486",
+          "area_m2": 727.4180328605555,
+          "observations": {
+            "building": "hotel",
+            "building:levels": "2"
+          }
+        }
+      ]
+    },
+    {
+      "obstacle": 1,
+      "match_status": "unique",
+      "matches": [
+        {
+          "id": "osm:way:802528481",
+          "area_m2": 1453.691908046038,
+          "observations": {
+            "building": "hotel",
+            "building:levels": "2"
+          }
+        }
+      ]
+    },
+    {
+      "obstacle": 2,
+      "match_status": "unique",
+      "matches": [
+        {
+          "id": "osm:way:802856366",
+          "area_m2": 72.07476149721307,
+          "observations": {
+            "building": "yes",
+            "building:levels": "1"
+          }
+        }
+      ]
+    },
+    {
+      "obstacle": 3,
+      "match_status": "unique",
+      "matches": [
+        {
+          "id": "osm:way:802856365",
+          "area_m2": 120.80282146777492,
+          "observations": {
+            "building": "roof"
+          }
+        }
+      ]
+    }
+  ],
+  "party_edges": [
+    {
+      "ring": 0,
+      "edge": 1,
+      "length_m": 0.916901723340674,
+      "neighbors": [
+        {
+          "obstacle": 1,
+          "contact_m": 0.916901723340674
+        }
+      ]
+    },
+    {
+      "ring": 0,
+      "edge": 2,
+      "length_m": 4.267716656423396,
+      "neighbors": [
+        {
+          "obstacle": 1,
+          "contact_m": 4.267716656423396
+        }
+      ]
+    },
+    {
+      "ring": 0,
+      "edge": 3,
+      "length_m": 0.6781196397648317,
+      "neighbors": [
+        {
+          "obstacle": 1,
+          "contact_m": 0.6781196397648317
+        }
+      ]
+    },
+    {
+      "ring": 0,
+      "edge": 4,
+      "length_m": 83.52224656271446,
+      "neighbors": [
+        {
+          "obstacle": 1,
+          "contact_m": 39.12677616615216
+        }
+      ]
+    },
+    {
+      "ring": 0,
+      "edge": 8,
+      "length_m": 25.897367043449183,
+      "neighbors": [
+        {
+          "obstacle": 0,
+          "contact_m": 25.897367043449183
+        }
+      ]
+    },
+    {
+      "ring": 0,
+      "edge": 9,
+      "length_m": 8.482477813846614,
+      "neighbors": [
+        {
+          "obstacle": 0,
+          "contact_m": 8.482477813846614
+        }
+      ]
+    },
+    {
+      "ring": 0,
+      "edge": 12,
+      "length_m": 13.205504823497014,
+      "neighbors": [
+        {
+          "obstacle": 3,
+          "contact_m": 13.205504823497014
+        }
+      ]
+    }
+  ]
+}
