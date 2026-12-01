@@ -1,8 +1,12 @@
 """Stage24 partial-contact option: synthetic only, no GIS approval implied."""
-import unittest
+import unittest,hashlib,importlib.util,json,tempfile,struct
+from pathlib import Path
+import numpy as np
 from copy import deepcopy
 from pcg.archetype_lanes.modern_residential.partial_contact import assess,apply
-from pcg.archetype_lanes.modern_residential.quality_rework import TIERS
+from pcg.archetype_lanes.modern_residential.quality_rework import TIERS,rectangle
+from pcg.archetype_lanes.modern_residential.final_release import build
+from pcg.archetype_lanes.modern_residential.occupied_export import encode
 
 class PartialContact(unittest.TestCase):
     def fixture(self):
@@ -36,3 +40,46 @@ class PartialContact(unittest.TestCase):
         with self.assertRaises(ValueError):apply(s,r,{a["facade"]:a["contact_fingerprint"]})
         del s["obstacles"]
         with self.assertRaises(ValueError):assess(s,r)
+
+    def test_actual_compiler_and_mesh_invariance(self):
+        # Real archived contour, deliberately SYNTHETIC contact scenario.
+        # This is not a new measured neighboring building or approval.
+        here=Path(__file__).parent
+        src=here/"pcs1_reference.py";raw=src.read_bytes().replace(b"\r\n",b"\n")
+        self.assertEqual(hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest(),"cdf2b188659f9ff57975788490048ede3b47368b")
+        spec=importlib.util.spec_from_file_location("partial_ref",src)
+        compiler=importlib.util.module_from_spec(spec);spec.loader.exec_module(compiler)
+        s=json.loads((here/"occupied_real_cases.json").read_text())[0]
+        built,_=build(s);base=deepcopy(built["Far"]["recipe"])
+        fs=base["plan"]["architecture"]["facades"]
+        f=max((f for f in fs if f["floor_interval"][0]==0 and not f["party"]),key=lambda f:f["length"])
+        f["party"]=True;f["openings"]=[]
+        L=f["length"];ob=rectangle(f,0.,L*.52,-.01,2.)
+        s["obstacles"]=[dict(exterior=list(ob.exterior.coords)[:-1],holes=[])]
+        s["party_edges"]=[(0,int(f["id"].rsplit(":",1)[1]))]
+        r={t:deepcopy(base) for t in TIERS}
+        a=next(x for x in assess(s,r) if x["facade"]==f["id"])
+        self.assertEqual(a["decision"],"partial_contact_candidate")
+        fixed,report=apply(s,r,{f["id"]:a["contact_fingerprint"]})
+        self.assertGreater(report[0]["new_windows"],0)
+        self.assertEqual(encode(base)[0],encode(fixed["Near"])[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/"candidate.pcs"
+            for t in TIERS:
+                recipe=fixed[t];compiler.compile_case(recipe["plan"],recipe,out)
+                blob=out.read_bytes()
+                if t=="Near":first=blob
+                else:self.assertEqual(blob,first)
+            magic,w,h,n,k=struct.unpack_from("<4sIIII",first)
+            self.assertEqual(magic,b"PCS1")
+            table=np.frombuffer(first,dtype="<f4",offset=20).reshape(-1,4)
+            mid=f["id"].replace(":facade:",":wall:")
+            i=[tuple(k) for k in base["keys"]].index((mid,"wall",-1))
+            bays,nf,ptr,door=map(int,table[4*i+1])
+            self.assertEqual(door,0)
+            rows=[table[j:j+2] for j in range(ptr,ptr+2*bays*nf,2) if table[j+1,0]==1.]
+            self.assertEqual(len(rows),report[0]["new_windows"])
+            self.assertTrue(all(float(row[0,0])>=L*.52+.65-1e-4 for row in rows))
+            self.assertEqual(len({int(row[1,2]) for row in rows}),len(rows))
+        changed=deepcopy(s);changed["obstacles"].append(dict(exterior=[[100,100],[101,100],[101,101],[100,101]],holes=[]))
+        with self.assertRaises(ValueError):apply(changed,r,{f["id"]:a["contact_fingerprint"]})

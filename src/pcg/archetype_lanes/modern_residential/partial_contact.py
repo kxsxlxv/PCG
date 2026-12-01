@@ -12,9 +12,10 @@ from shapely.geometry import Polygon
 from pcg._grammar_bays import window_offsets
 from .quality_rework import TIERS,EPS,contact_review,face_span,clear
 
-def fingerprint(f,review):
+def fingerprint(source,f,review):
     q=dict(id=f["id"],start=f["start"],end=f["end"],length=f["length"],
-           contact=review["contact_intervals_m"],free=review["uncovered_intervals_m"])
+           contact=review["contact_intervals_m"],free=review["uncovered_intervals_m"],
+           source={k:source.get(k) for k in ("building_id","footprint","floors","eave_m","top_m","party_edges","obstacles")})
     return hashlib.sha256(json.dumps(q,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
 
 def assess(source,recipes):
@@ -30,7 +31,7 @@ def assess(source,recipes):
     rows=[]
     for f in arch["facades"]:
         if not f["party"]:continue
-        r=contact_review(f,obs);r.update(facade=f["id"],length=f["length"],contact_fingerprint=fingerprint(f,r))
+        r=contact_review(f,obs);r.update(facade=f["id"],length=f["length"],contact_fingerprint=fingerprint(source,f,r))
         L=f["length"];p=f.get("profile",arch["profile"])
         cc=window_offsets(L,p["window_width"],p["spacing"],p["margin"])
         # Extra lateral buffer on each contact endpoint; full vertical
