@@ -11,7 +11,7 @@ from .occupied_export import canonical, BUDGETS, require
 EPS=1e-7
 COST=12
 
-def design(spec, c=None):
+def design(spec, c=None, *, balcony_compatible=False):
     c=canonical(spec) if c is None else c
     sections={s["id"]:s for s in c["sections"]}
     plates={k:Polygon(s["exterior"],s["holes"]) for k,s in sections.items()}
@@ -69,7 +69,7 @@ def design(spec, c=None):
             key=f'10:{sec["floor_start"]:03d}:{rank:03d}:bands'
             checkpoint=len(accepted)
             for k in cuts:
-                z=levels[k]-.115
+                z=levels[k]-(.32 if balcony_compatible else .115)
                 if not add(f,.055,f["length"]-.055,z,z+.09,.28 if ribbon else .38,"band",key):
                     # Never leave random missing intermediate floors in a run.
                     del accepted[checkpoint:];groups.pop(key,None);break
@@ -83,7 +83,7 @@ def design(spec, c=None):
             for col,u in enumerate(starts[::3][:5]):
                 a,b=max(.055,u-.32),u-.095
                 if b-a<.09:continue
-                breaks=[(levels[k]-.115,levels[k]-.025) for k in cuts]
+                breaks=[(levels[k]-(.32 if balcony_compatible else .115),levels[k]-(.23 if balcony_compatible else .025)) for k in cuts]
                 cursor=sec["z0"]+(1.30 if sec is upper else .12)
                 spans=[]
                 for l,h in breaks:
