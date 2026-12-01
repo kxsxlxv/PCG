@@ -20,7 +20,7 @@ from .occupied_research import compile_research_shell
 TIERS=("Near","Lite","Far")
 BUDGETS={"Near":2200,"Lite":733,"Far":300}
 FLOAT_EPS=2e-5
-MAT={"base":"concrete","trim":"concrete","wall":"wall","roof":"roof","cutout_balcony":"pcg_cutout_balcony"}
+MAT={"base":"concrete","trim":"concrete","slab":"balcony_slab","wall":"wall","roof":"roof","cutout_balcony":"pcg_cutout_balcony"}
 GUARD_HEIGHT=1.10
 
 def require(ok,msg):
