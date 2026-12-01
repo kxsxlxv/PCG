@@ -50,7 +50,8 @@ def roof_reserve(baseline):
         else:cost+=before
     return dict(triangles=cost,saved=saved,merged_coping=result,replaced_ids=sorted(replaced),obsolete_ids=sorted(m['id'] for m in obsolete),obsolete_triangles=sum(m['tris'] for m in obsolete))
 
-def build(spec,baseline):
+def build(spec,baseline,max_chain=2):
+    need(type(max_chain) is int and 2<=max_chain<=6,'chain bound')
     a=gallery.build(spec,baseline);old=lite.build(spec,baseline)
     fp=Footprint(spec["building_id"],spec["footprint"]["exterior"],spec["footprint"].get("holes",()))
     host=fp.polygon()
@@ -72,22 +73,25 @@ def build(spec,baseline):
     for m in old["all_merged"]:
         f=faces[m["facade"]]
         rows.append(dict(m,facades=[f.id],polygon=list(rect(f,m["u"],m["U"],0,m["depth"]).exterior.coords)[:-1],
-            rear=[point(f,m["u"],0),point(f,m["U"],0)],doors=[dict(o,facade=f.id) for o in m["doors"]],corner=False))
+            rear=[point(f,m["u"],0),point(f,m["U"],0)],source_spans=[(f.id,m["u"],m["U"])],doors=[dict(o,facade=f.id) for o in m["doors"]],corner=False))
     def attempt(x,y,others):
-        if x["corner"] or y["corner"] or x["floor"]!=y["floor"]:return None
-        f,g=faces[x["facade"]],faces[y["facade"]]
-        if f.id==g.id or f.end!=g.start or f.party or g.party or f.courtyard or g.courtyard:return None
-        if f.length-x["U"]>1.25 or y["u"]>1.25:return None
+        if x["floor"]!=y["floor"] or set(x["facades"])&set(y["facades"]) or len(x["facades"])+len(y["facades"])>max_chain:return None
+        a_spans=list(x["source_spans"]);b_spans=list(y["source_spans"])
+        f,g=faces[a_spans[-1][0]],faces[b_spans[0][0]]
+        if f.end!=g.start or f.party or g.party or f.courtyard or g.courtyard:return None
+        if f.length-a_spans[-1][2]>1.25 or b_spans[0][1]>1.25:return None
         if abs(x["z"]-y["z"])>EPS or abs(x["Z"]-y["Z"])>EPS:return None
         d=min(x["depth"],y["depth"]);h=min(x["guard_height"],y["guard_height"])
         if d<.78 or h<.95:return None
-        rear=[point(f,x["u"],0),tuple(f.end),point(g,y["U"],0)]
+        spans=a_spans[:-1]+[(f.id,a_spans[-1][1],f.length),(g.id,0,b_spans[0][2])]+b_spans[1:]
+        rear=[point(faces[spans[0][0]],spans[0][1],0)]+[point(faces[fid],U,0) for fid,u,U in spans]
         line=LineString(rear)
+        if not line.is_simple or line.is_closed:return None
         outer=line.offset_curve(-d,join_style=2,mitre_limit=2.0)
         if outer.geom_type!="LineString" or outer.is_empty:return None
         outerpts=list(outer.coords)
-        if len(outerpts)!=3:return None
-        if math.dist(outerpts[0],point(f,x["u"],d))>EPS or math.dist(outerpts[-1],point(g,y["U"],d))>EPS:return None
+        if len(outerpts)!=len(rear):return None
+        if math.dist(outerpts[0],point(faces[spans[0][0]],spans[0][1],d))>EPS or math.dist(outerpts[-1],point(faces[spans[-1][0]],spans[-1][2],d))>EPS:return None
         poly=orient(Polygon(rear+list(reversed(outerpts))),1.)
         if not poly.is_valid or poly.area<=EPS or poly.intersection(host).area>EPS or any(poly.intersection(o).area>EPS for o in obstacles):return None
         if poly.difference(line.buffer(2*d,join_style=2)).area>EPS:return None
@@ -99,14 +103,13 @@ def build(spec,baseline):
             fc=faces[o["facade"]]
             landing=rect(fc,o["u"],o["u"]+o["width"],.01,d-.04)
             if landing.area<.3 or not poly.buffer(EPS).covers(landing):return None
-        for fc,u,U in ((f,x["u"],f.length),(g,0,y["U"])):
+        for fid,u,U in spans:
+            fc=faces[fid]
             if any(o.u<U-EPS and o.u+o.width>u+EPS and o.z<Z-EPS and o.z+o.height>z+EPS for o in fc.openings):return None
         try:slab=prism(poly,z,Z)
         except ValueError:return None
         if not math.isclose(manifold(slab),poly.area*(Z-z),rel_tol=1e-8,abs_tol=1e-8):return None
         guards=[];edge_lines=[]
-        # Every non-host edge gets a full-height physical guard. Rear edges
-        # are exactly on the two original facade planes, never a chord.
         for a,b in zip(poly.exterior.coords,list(poly.exterior.coords)[1:]):
             edge=LineString([a,b])
             if line.buffer(EPS).covers(edge):continue
@@ -118,23 +121,31 @@ def build(spec,baseline):
         for t in guards:normal(t)
         count=len(slab)+len(guards)
         if count>=x["triangles"]+y["triangles"]:return None
-        return dict(row,corner=True,facades=[f.id,g.id],rear=rear,floor=x["floor"],depth=d,
+        return dict(row,corner=True,facades=[fid for fid,u,U in spans],source_spans=spans,rear=rear,floor=x["floor"],depth=d,
             original_ids=sorted(x["original_ids"]+y["original_ids"]),doors=doors,slab=slab,guards=guards,
-            triangles=count,saved=x["triangles"]+y["triangles"]-count)
-    # Pair only at actual shared corners. Greedy deterministic, no inferred
-    # edge between separated source footprints. Test candidates against every
-    # other physical run and all fixed original geometry.
+            triangles=count,saved=x.get("saved",0)+y.get("saved",0)+x["triangles"]+y["triangles"]-count)
+    # First preserve the exact two-edge greedy construction when max_chain=2.
+    # Longer chains extend at both ends using actual adjacent host segments.
     used=set();joined=[]
     order=sorted(range(len(rows)),key=lambda i:(rows[i]["floor"],rows[i]["facade"],rows[i]["u"]))
     for i in order:
         if i in used:continue
-        for j in order:
-            if i==j or j in used:continue
-            x,y=rows[i],rows[j]
-            if faces[x["facade"]].end!=faces[y["facade"]].start or x["floor"]!=y["floor"]:continue
-            m=attempt(x,y,[q for k,q in enumerate(rows) if k not in used and k not in (i,j)]+joined)
-            if m:
-                joined.append(m);used.update((i,j));break
+        group={i};chain=rows[i]
+        while len(chain["facades"])<max_chain:
+            next_row=None
+            for j in order:
+                if j in used or j in group:continue
+                y=rows[j]
+                if chain["floor"]!=y["floor"]:continue
+                others=[q for k,q in enumerate(rows) if k not in used and k not in group and k!=j]+joined
+                m=attempt(chain,y,others)
+                if m is None and max_chain>2:m=attempt(y,chain,others)
+                if m is not None:
+                    next_row=m;group.add(j);break
+            if next_row is None:break
+            chain=next_row
+        if len(group)>1:
+            joined.append(chain);used.update(group)
     physical=[m for i,m in enumerate(rows) if i not in used]+joined
     # Connected components of facade stacks: a corner pair must not be split
     # between physical and nonwalkable representations. Require all floors
@@ -144,7 +155,7 @@ def build(spec,baseline):
         while parent[k]!=k:k=parent[k]
         return k
     for m in joined:
-        f,g=m["facades"];parent[root(g)]=root(f)
+        for g in m["facades"][1:]:parent[root(g)]=root(m["facades"][0])
     components=defaultdict(set)
     for k in parent:components[root(k)].add(k)
     lengths={i:m["U"]-m["u"] for i,m in allmods.items() if m.get("guard")}
@@ -235,7 +246,7 @@ def build(spec,baseline):
         f=faces[m["facade"]];x=dict(z=m["z"],Z=m["Z"],polygon=list(rect(f,m["u"],m["U"],0,m["depth"]).exterior.coords)[:-1])
         need(not any(overlap(x,y) for y in P),"opaque/physical collision")
     need(pc+rc<=a["near_gallery_length_m"]+1e-5,"coverage overcount")
-    return dict(building_id=spec["building_id"],corner_merges=len(joined),corner_saved_triangles=sum(m["saved"] for m in joined),
+    return dict(building_id=spec["building_id"],corner_merges=sum(len(m["facades"])-1 for m in joined),max_joined_chain=max([len(m["facades"]) for m in joined] or [1]),corner_saved_triangles=sum(m["saved"] for m in joined),
         all_physical_triangles=sum(m["triangles"] for m in physical),old_all_physical_triangles=old["all_merged_triangles"],
         lite_triangles=a["far_shell_triangles"]+roof["triangles"]+cost,roof_saved_triangles=roof["saved"],merged_coping=roof["merged_coping"],replaced_coping_ids=roof["replaced_ids"],obsolete_fixed_ids=roof["obsolete_ids"],obsolete_fixed_triangles=roof["obsolete_triangles"],
         near_length=a["near_gallery_length_m"],old_lite_length=old["lite_band_length_m"],physical_original_length=pc,opaque_length=rc,

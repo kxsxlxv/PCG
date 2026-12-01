@@ -170,7 +170,7 @@ def try_build(spec,baseline):
     try:return dict(status="candidate",tiers=build(spec,baseline))
     except ValueError as exc:return dict(status="fallback",reason=str(exc))
 
-def build(spec,baseline):
+def build(spec,baseline,max_chain=2):
     reason=eligibility(spec,baseline);need(reason is None,reason or "case")
     for k in ("building_id","footprint","geo","floors","top_m","eave_m","seed","party_edges","obstacles"):
         need(spec[k]==baseline[k],"source drift "+k)
@@ -178,7 +178,7 @@ def build(spec,baseline):
     host=fp.polygon();obstacles=[Polygon(o["exterior"],o.get("holes",())) for o in spec["obstacles"]]
     layout,front,overrides=design.plan(fp,adler.BY_ID[spec["archetype"]],spec["floors"],spec["eave_m"],tuple(map(tuple,spec["party_edges"])),spec["seed"])
     faces={f.id:f for f in layout.facades};levels=layout.floor_levels
-    a=gallery.build(spec,baseline);h=corner.build(spec,baseline)
+    a=gallery.build(spec,baseline);h=corner.build(spec,baseline,max_chain=max_chain)
     shell=shell_parts(baseline,faces,host)
     shell_n=sum(len(p["triangles"]) for p in shell)
     need(shell_n==h["shell_triangles"]==a["far_shell_triangles"],"shell count")
