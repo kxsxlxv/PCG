@@ -22,8 +22,8 @@ SOURCE_SHA="106ef6741a40d2831feabf63625b90c65185eb01ca6adf8818dbcfe62648e9db"
 TIERS=("Near","Lite","Far")
 ROLES={"base":"concrete","wall":"wall","roof":"roof","canopy":"concrete","piers":"concrete","parapet":"concrete","equipment":"concrete","slab":"concrete"}
 
-def require_case(case, frozen):
-    if case.get("building_id") not in APPROVED or frozen.get("building_id")!=case["building_id"]:
+def require_case(case, frozen, *, allow_unlisted=False):
+    if (not allow_unlisted and case.get("building_id") not in APPROVED) or frozen.get("building_id")!=case["building_id"]:
         raise ValueError("Unapproved occupied pilot")
     for k in ("building_id","seed","use","archetype","floors","top_m","eave_m",
               "roof","observed_roof","observed_height","party_edges"):
@@ -50,8 +50,8 @@ def part(mid,role,triangles,face=None):
     else:uv=[[(p[0],p[1]) for p in tri] for tri in triangles]
     return dict(module=mid,role=role,kind="shell",family=ROLES[role],triangles=triangles,uv=uv)
 
-def make_recipe(case,frozen,occupied):
-    fp=require_case(case,frozen)
+def make_recipe(case,frozen,occupied,*,allow_unlisted=False):
+    fp=require_case(case,frozen,allow_unlisted=allow_unlisted)
     bid=case["building_id"];a=adler.BY_ID[case["archetype"]]
     levels=[case["top_m"]*i/case["floors"] for i in range(case["floors"]+1)]
     layout,_,overrides=design.plan(fp,a,case["floors"],case["eave_m"],(),case["seed"])
