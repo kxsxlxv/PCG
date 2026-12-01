@@ -43,7 +43,10 @@ def check(recipes,row):
         for i,o in enumerate(f["openings"]):
             if o["role"]=="window":
                 assert any(abs(c-o["u"]-o["width"]*.5)<1e-6 for c in cc)
-            if o["role"]=="door":assert o["floor"]==0 and o["z"]==0
+            if o["role"]=="door":
+                assert o["floor"]==0
+                if ":stage24:entry" in o["id"]:assert o["z"]==0
+                else:assert o in old[f["id"]]["openings"]
             assert not any(rect_overlap(rectangle(o),rectangle(p),eps=-1e-7) for p in f["openings"][:i])
         assert all(o in f["openings"] for o in old[f["id"]]["openings"] if o["role"]=="door")
     return audit
