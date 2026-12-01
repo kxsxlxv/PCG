@@ -9,6 +9,7 @@ from collections import Counter
 import math
 import numpy as np
 from shapely.geometry import Polygon, LineString
+from shapely.ops import unary_union
 from pcg._grammar_bays import window_offsets
 
 TIERS=("Near","Lite","Far")
@@ -41,6 +42,35 @@ def clear(f,u,U,z,Z,depth,obstacles,parts):
         # protrusions, neighboring wings, guard cards or service fixtures.
         return False
     return True
+
+def contact_review(f,obstacles):
+    """Metric contact intervals on the actual source edge; height unknown.
+    These intervals are NOT authority to remove the source party constraint.
+    """
+    L=float(f["length"]);line=LineString((f["start"],f["end"]))
+    contacts=[line.intersection(o.buffer(.10)) for o in obstacles]
+    union=unary_union(contacts)
+    def intervals(g):
+        if g.is_empty:return []
+        if g.geom_type=="LineString":
+            from shapely.geometry import Point
+            p=[line.project(Point(v)) for v in g.coords]
+            return [[min(p),max(p)]] if max(p)-min(p)>EPS else []
+        if hasattr(g,"geoms"):return [i for part in g.geoms for i in intervals(part)]
+        return []
+    spans=sorted(intervals(union));merged=[]
+    for a,b in spans:
+        if merged and a<=merged[-1][1]+EPS:merged[-1][1]=max(b,merged[-1][1])
+        else:merged.append([a,b])
+    free=[];at=0.
+    for a,b in merged:
+        if a-at>EPS:free.append([at,a])
+        at=max(at,b)
+    if L-at>EPS:free.append([at,L])
+    return dict(max_xy_contact_fraction=max((g.length/L for g in contacts),default=0.),
+                union_xy_contact_fraction=sum(b-a for a,b in merged)/L,
+                contact_intervals_m=merged,uncovered_intervals_m=free,
+                source_height_verified=False)
 
 def repair_recipes(source,recipes):
     """Return independent repaired plan/keys and per-face decisions.
@@ -82,9 +112,7 @@ def repair_recipes(source,recipes):
         records.append(row)
         if f["party"]:
             if any(old):raise ValueError("party aperture in original")
-            line=LineString((f["start"],f["end"]))
-            coverage=max((line.intersection(o.buffer(.10)).length/L for o in obs),default=0.)
-            row.update(decision="party_preserved_height_unverified",max_xy_contact_fraction=coverage)
+            row.update(decision="party_preserved_height_unverified",**contact_review(f,obs))
             continue
         if any(old) or any(any(e["facade"]==fid for e in grammar(p).get("entries",[])) for p in plans.values()):
             row["decision"]="existing_apertures_retained";continue
@@ -140,6 +168,11 @@ def repair_recipes(source,recipes):
                 if any(abs(c-x)<9. for x in reserved):continue
                 if any(o["id"] in (p.get("pairs") or {}) for p in plans.values()):continue
                 if not all(any(v==o for v in q["openings"]) for q in peers):continue
+                # The shared compiler derives staircase flags from ordinary
+                # aligned windows above an entry. Do not select a shaft
+                # whose upper cells turn into balcony doors in any tier.
+                above=[{v["id"]:v["role"] for v in q["openings"] if v["floor"]>0 and abs(v["u"]+v["width"]/2-c)<1e-5} for q in peers]
+                if not above[0] or any(v!="window" for row in above for v in row.values()) or any(row!=above[0] for row in above[1:]):continue
                 if not cc:continue
                 bay=min(range(len(cc)),key=lambda i:abs(cc[i]-c))
                 if abs(cc[bay]-c)>EPS:continue
