@@ -19,6 +19,8 @@ def test_real_membership_and_deterministic_plan(group):
     f=fixtures(group)
     a=plan_row(group,f);b=plan_row(group,dict(reversed(list(f.items()))))
     assert a==b
+    rev=dict(group,ids=list(reversed(group["ids"])),units=list(reversed(group["units"])))
+    assert plan_row(rev,f,variant="local_repair")==plan_row(group,f,variant="local_repair")
     assert a["row_signature"]==signature(group["ids"])
     assert a["geometry_delta_requested"]==a["semantic_key_delta_requested"]==a["extra_draw_groups_requested"]==0
     assert not a["runtime_binding_verified"] and not a["artistic_accepted"]

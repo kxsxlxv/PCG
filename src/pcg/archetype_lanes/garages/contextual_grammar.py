@@ -34,7 +34,7 @@ def linear(x):
     return tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in x)
 def mix(a,b,t):
     return tuple((1-t)*x+t*y for x,y in zip(a,b))
-def lerp(a,b,t):return a+(b-a)*t
+
 
 @dataclass(frozen=True)
 class BaselineFinish:
@@ -57,7 +57,17 @@ def validate(group, baseline):
     ids=tuple(group["ids"])
     check(4<=len(ids)<=12 and len(set(ids))==len(ids),"audited row size/identity")
     check(group["signature"]==signature(ids),"source-bound row signature")
-    check(len(group["units"])==len(ids) and tuple(u["id"] for u in group["units"])==ids,"source units/order")
+    check(len(group["units"])==len(ids) and {u["id"] for u in group["units"]}==set(ids),"source units")
+    # Canonical row order from audited metric centroids, independent of input
+    # ordering, reversal, chunking or tile. Farthest-pair ties use stable IDs.
+    centers={u["id"]:tuple(u["centroid"]) for u in group["units"]}
+    check(all(len(x)==2 and all(isinstance(v,(int,float)) and math.isfinite(v) for v in x) for x in centers.values()),"metric centroids")
+    ordered=sorted(ids)
+    i,j=max(((i,j) for n,i in enumerate(ordered) for j in ordered[n+1:]),key=lambda ij:(math.dist(centers[ij[0]],centers[ij[1]]),ij))
+    a,b=centers[i],centers[j];d=math.dist(a,b)
+    check(d>0,"degenerate row axis")
+    axis=((b[0]-a[0])/d,(b[1]-a[1])/d)
+    ids=tuple(sorted(ids,key=lambda k:((centers[k][0]-a[0])*axis[0]+(centers[k][1]-a[1])*axis[1],k)))
     check(len(baseline)==len(ids) and set(baseline)==set(ids),"baseline membership")
     levels=set()
     for u in group["units"]:
