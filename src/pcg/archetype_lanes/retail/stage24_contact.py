@@ -4,7 +4,7 @@ The historical party flag may represent >45% plan contact or a courtyard
 policy. XY obstacle footprints alone cannot certify contact height, fire
 separation, or public access. Never mutate a party/courtyard flag here.
 """
-from shapely.geometry import LineString,Polygon
+from shapely.geometry import LineString,Point,Polygon
 from shapely.ops import unary_union
 from .frontage_rework import wall_frame
 
@@ -13,7 +13,7 @@ def intervals(line,shape):
     def walk(g):
         if g.is_empty:return
         if g.geom_type=="LineString":
-            values=[line.project(__import__("shapely").geometry.Point(p)) for p in (g.coords[0],g.coords[-1])]
+            values=[line.project(Point(p)) for p in (g.coords[0],g.coords[-1])]
             a,b=sorted(values)
             if b-a>1e-7:yield (a,b)
         elif hasattr(g,"geoms"):
