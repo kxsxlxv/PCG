@@ -20,3 +20,21 @@ class OccupiedExport(unittest.TestCase):
     def test_reject_party(self):
         s=self.spec();s["party_edges"]=[(0,0)]
         with self.assertRaises(ValueError):canonical(s)
+
+    def test_exact_real_outline_fixtures(self):
+        import json
+        from pathlib import Path
+        from pcg.archetype_lanes.modern_residential.occupied_export import export_case
+        import tempfile
+        rows=json.loads(Path(__file__).with_name("occupied_real_cases.json").read_text())
+        self.assertEqual(len(rows),2)
+        for s in rows:
+            with self.subTest(case=s["building_id"]), tempfile.TemporaryDirectory() as tmp:
+                a=export_case(s,dict(s),Path(tmp)/"case")
+                expected=196 if s["archetype"]=="stacked_frame" else 296
+                self.assertEqual(a["Far"]["triangles"],expected)
+                self.assertEqual(a["Near"]["shell_triangles"],expected)
+                self.assertEqual(a["Lite"]["guard_triangles"],2*len(s["footprint"]["exterior"]))
+                self.assertEqual(a["Near"]["triangles"],a["Lite"]["triangles"])
+                self.assertFalse(a["Far"]["terrace_access"])
+                print("A01_REAL_PCG2",s["building_id"],[(k,v["triangles"],v["semantic_keys"]) for k,v in a.items()],flush=True)
