@@ -15,12 +15,12 @@ ARCHIVE="c689834c53074cf0029ff2c54ed0ec406e07f6d608af8f5c4e286f7054971a99"
 IDS={"osm:way:836715206":"stacked_frame","osm:way:761519259":"horizontal_terraces"}
 
 
-def compact_proposal(fp,spec):
+def compact_proposal(fp,spec, *, general=False):
     source=propose(fp,spec["archetype"],spec["floors"],spec["eave_m"],
                    spec["party_edges"],spec["geo"]["observations_osm"])
     if source is None:
         return None
-    if compile_research_shell(source) is not None:
+    if compile_research_shell(source) is not None and (not general or len(source["sections"])==2):
         return source,"unmodified_inferred_sections"
     # No change to measured base. The 53-edge curved horizontal case has
     # too little Far budget for two exact full-detail inferred upper rings.
@@ -55,7 +55,7 @@ def audit_case(spec, *, general=False):
     if (not general and IDS.get(bid)!=spec["archetype"]) or spec["use"]!="apartments" or spec["roof"]!="flat":
         raise ValueError("not a frozen A01 occupied candidate")
     fp=Footprint(bid,spec["footprint"]["exterior"],spec["footprint"]["holes"])
-    result=compact_proposal(fp,spec)
+    result=compact_proposal(fp,spec,general=general)
     if result is None:
         raise ValueError(f"{bid}: no safe <=300 shell")
     proposal,policy=result

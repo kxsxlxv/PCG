@@ -10,6 +10,8 @@ import math
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from shapely import constrained_delaunay_triangles
+from shapely.errors import GEOSException
+from pcg.adler import BY_ID,compatible_year
 from .occupied_export import manifold,normal
 import numpy as np
 from .occupied_export import canonical,tier_recipe,encode,roundtrip,require,BUDGETS,TIERS
@@ -26,6 +28,9 @@ def eligibility(s):
     geo=s.get("geo") or {};obs=geo.get("observations_osm") or {}
     year=geo.get("construction_year")
     if type(year) is not int or not 1990<=year<=2026:return "unverified_modern_year"
+    profile=BY_ID[s["archetype"]]
+    floors=s.get("floors")
+    if type(floors) is not int or not profile.levels[0]<=floors<=profile.levels[1] or not compatible_year(profile,year):return "profile_age_or_levels"
     if obs.get("building:part") or obs.get("building:parts") or s.get("building_parts"):return "observed_parts"
     if not isinstance(s.get("obstacles"),list):return "missing_obstacle_context"
     return None
@@ -171,4 +176,4 @@ def try_recipes(spec,baseline=None):
     reason=eligibility(spec)
     if reason:return None,reason
     try:return build(spec,baseline),None
-    except ValueError as exc:return None,"geometry_or_budget:"+str(exc)
+    except (ValueError,GEOSException) as exc:return None,"geometry_or_budget:"+str(exc)

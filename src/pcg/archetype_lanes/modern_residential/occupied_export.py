@@ -53,7 +53,7 @@ def canonical(spec, *, general=False):
     audit=audit_case(spec,general=general)
     bid=spec["building_id"]
     fp=Footprint(bid,spec["footprint"]["exterior"],spec["footprint"]["holes"])
-    proposal,_=compact_proposal(fp,spec)
+    proposal,_=compact_proposal(fp,spec,general=general)
     shell=compile_research_shell(proposal)
     sections=proposal["sections"]
     require(len(sections)==2,"initial nested two-section contract")
