@@ -225,13 +225,13 @@ def surface_material(part):
     # semantic roof, but class 5/11 paving is rendered through concrete.
     return "concrete" if part["role"]=="roof" and part["family"]=="terrace_paving" else MAT[part["role"]]
 
-def encode(recipe):
+def encode(recipe,material_for=surface_material):
     keys={tuple(k):i for i,k in enumerate(recipe["keys"])};rows=defaultdict(list)
     for part in recipe["plan"]["parts"]:
         idx=keys[(part["module"],part["role"],-1)]
         for tri,uv in zip(part["triangles"],part["uv"],strict=True):
             n=normal(tri)
-            for p,tc in zip(tri,uv,strict=True):rows[surface_material(part)].append((p,n,tc,(idx,0)))
+            for p,tc in zip(tri,uv,strict=True):rows[material_for(part)].append((p,n,tc,(idx,0)))
     blob=bytearray(struct.pack("<4si",b"PCG2",len(rows)))
     for mat,rr in sorted(rows.items()):
         s=mat.encode("ascii");n=len(rr)
@@ -240,7 +240,7 @@ def encode(recipe):
         blob+=np.arange(n,dtype="<i4").tobytes()
     return bytes(blob),len(rows)
 
-def roundtrip(blob,recipe):
+def roundtrip(blob,recipe,material_for=surface_material,allowed_materials=None,solid_kinds=("terrace_guard",)):
     """Independent PCG2 decoder, verify every float32 triangle, UV and key."""
     off=0
     def unpack(fmt):
@@ -251,16 +251,17 @@ def roundtrip(blob,recipe):
         nonlocal off
         d=np.dtype(dtype);require(0<=n<=100000 and off+n*d.itemsize<=len(blob),"bad PCG2 array")
         a=np.frombuffer(blob,dtype=d,count=n,offset=off);off+=a.nbytes;return a
-    magic,n=unpack("<4si");require(magic==b"PCG2" and 0<n<=len(MAT),"PCG2 header")
+    allowed=set(MAT.values()) if allowed_materials is None else set(allowed_materials)
+    magic,n=unpack("<4si");require(magic==b"PCG2" and 0<n<=len(allowed),"PCG2 header")
     expected={}
     for part in recipe["plan"]["parts"]:
         idx=[tuple(k) for k in recipe["keys"]].index((part["module"],part["role"],-1))
-        expected[idx]=(part,surface_material(part))
+        expected[idx]=(part,material_for(part))
     seen=defaultdict(list);mats=set()
     for _ in range(n):
         size,=unpack("<i");require(0<size<=32 and off+size<=len(blob),"material name")
         mat=blob[off:off+size].decode("ascii");off+=size
-        require(mat in MAT.values() and mat not in mats,"unexpected material");mats.add(mat)
+        require(mat in allowed and mat not in mats,"unexpected material");mats.add(mat)
         vc,ic=unpack("<ii");require(0<vc==ic<=6600 and ic%3==0,"index count")
         p,no,uv,layout=[arr("<f4",vc*d).reshape(vc,d) for d in (3,3,2,2)]
         ix=arr("<i4",ic)
@@ -277,7 +278,7 @@ def roundtrip(blob,recipe):
     shell=[t for k,ts in seen.items() if expected[k][0]["kind"]=="shell" for t in ts]
     vol=manifold(shell)
     for k,ts in seen.items():
-        if expected[k][0]["kind"]=="terrace_guard":manifold(ts)
+        if expected[k][0]["kind"] in solid_kinds:manifold(ts)
     return dict(triangles=sum(map(len,seen.values())),semantic_keys=len(seen),surfaces=n,quantized_shell_volume_m3=vol,sha256=hashlib.sha256(blob).hexdigest())
 
 def export_case(spec,baseline,dest):

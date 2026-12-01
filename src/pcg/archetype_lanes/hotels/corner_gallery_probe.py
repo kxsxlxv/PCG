@@ -27,7 +27,7 @@ def roof_reserve(baseline):
         if m["kind"]=="parapet" and "corners" in m:
             groups[m["z"],m["Z"]].append(m)
         else:other.append(m)
-    result=[];cost=sum(m["tris"] for m in other);saved=0
+    result=[];replaced=[];cost=sum(m["tris"] for m in other);saved=0
     for (z,Z),ms in sorted(groups.items()):
         polys=[Polygon(m["corners"]) for m in ms]
         union=unary_union([set_precision(q,1e-8) for q in polys]).simplify(1e-7,preserve_topology=True)
@@ -42,9 +42,9 @@ def roof_reserve(baseline):
             except ValueError:merged=[]
         n=sum(len(q["triangles"]) for q in merged)
         if merged and n<before:
-            cost+=n;saved+=before-n;result+=merged
+            cost+=n;saved+=before-n;result+=merged;replaced.extend(m["id"] for m in ms)
         else:cost+=before
-    return dict(triangles=cost,saved=saved,merged_coping=result)
+    return dict(triangles=cost,saved=saved,merged_coping=result,replaced_ids=sorted(replaced))
 
 def build(spec,baseline):
     a=gallery.build(spec,baseline);old=lite.build(spec,baseline)
@@ -233,7 +233,7 @@ def build(spec,baseline):
     need(pc+rc<=a["near_gallery_length_m"]+1e-5,"coverage overcount")
     return dict(building_id=spec["building_id"],corner_merges=len(joined),corner_saved_triangles=sum(m["saved"] for m in joined),
         all_physical_triangles=sum(m["triangles"] for m in physical),old_all_physical_triangles=old["all_merged_triangles"],
-        lite_triangles=a["far_shell_triangles"]+roof["triangles"]+cost,roof_saved_triangles=roof["saved"],merged_coping=roof["merged_coping"],
+        lite_triangles=a["far_shell_triangles"]+roof["triangles"]+cost,roof_saved_triangles=roof["saved"],merged_coping=roof["merged_coping"],replaced_coping_ids=roof["replaced_ids"],
         near_length=a["near_gallery_length_m"],old_lite_length=old["lite_band_length_m"],physical_original_length=pc,opaque_length=rc,
         retained_rhythm=pc+rc,physical=P,opaque=R,suppressed_original_access_ids=sorted(set(lengths)-kept),
         tradeoff=tradeoff,fixed_reserve=roof["triangles"],shell_triangles=a["far_shell_triangles"],
