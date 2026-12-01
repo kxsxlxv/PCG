@@ -33,7 +33,7 @@ def roof_reserve(baseline):
         union=unary_union([set_precision(q,1e-8) for q in polys]).simplify(1e-7,preserve_topology=True)
         before=sum(m["tris"] for m in ms)
         merged=[]
-        if union.geom_type in ("Polygon","MultiPolygon") and union.is_valid and abs(union.area-sum(q.area for q in polys))<1e-5:
+        if union.geom_type in ("Polygon","MultiPolygon") and union.is_valid and abs(union.area-sum(q.area for q in polys))<1e-5 and union.symmetric_difference(unary_union(polys)).area<1e-5:
             try:
                 for q in ([union] if union.geom_type=="Polygon" else union.geoms):
                     ts=prism(q,z,Z)
@@ -175,31 +175,54 @@ def build(spec,baseline):
         return None
     allsafe=[q for m in a["all_ribbons"] if (q:=safe_ribbon(m)) is not None]
     # Compare both choices: an entire joined component, or independent
-    # unjoined facade stacks. Avoid corner grouping forcing a regression.
-    def options(pp,rr,fs):
-        out=[(0,0.,[],[])]
-        if pp and full_stack(pp,"physical",fs):out.append((sum(m["triangles"] for m in pp),1.20*physical_coverage(pp),pp,[]))
-        if rr and full_stack(rr,"opaque",fs):out.append((sum(len(m["triangles"]) for m in rr),ribbon_coverage(rr),[],rr))
-        return out
-    def advance(dp,opts):
-        nxt={}
-        for cost,(score,P,R) in dp.items():
-            for n,s,p,r in opts:
-                if cost+n>budget:continue
-                k=cost+n;v=(score+s,P+p,R+r)
-                if k not in nxt or v[0]>nxt[k][0]+1e-8:nxt[k]=v
-        return nxt
-    dp={0:(0.,[],[])}
-    for _,fs in sorted(components.items()):
-        pp=[m for m in physical if set(m["facades"])<=fs]
-        rr=[m for m in allsafe if m["facade"] in fs]
-        opts=options(pp,rr,fs)
-        local={0:(0.,[],[])}
-        for fid in sorted(fs):
-            local=advance(local,options([m for m in rows if m["facade"]==fid],[m for m in rr if m["facade"]==fid],{fid}))
-        opts.extend((n,s,p,r) for n,(s,p,r) in local.items())
-        dp=advance(dp,opts)
-    cost,(score,P,R)=max(dp.items(),key=lambda x:(x[1][0],-x[0]))
+    # unjoined facade stacks. Explore explicit physical/visual tradeoffs,
+    # never silently equate opaque strips with protected walkable galleries.
+    def optimize(weight):
+        def options(pp,rr,fs):
+            out=[(0,0.,[],[])]
+            if pp and full_stack(pp,"physical",fs):out.append((sum(m["triangles"] for m in pp),(1.+weight)*physical_coverage(pp),pp,[]))
+            if rr and full_stack(rr,"opaque",fs):out.append((sum(len(m["triangles"]) for m in rr),ribbon_coverage(rr),[],rr))
+            return out
+        def advance(dp,opts):
+            nxt={}
+            for cost,(score,P,R) in dp.items():
+                for n,s,p,r in opts:
+                    if cost+n>budget:continue
+                    k=cost+n;v=(score+s,P+p,R+r)
+                    if k not in nxt or v[0]>nxt[k][0]+1e-8:nxt[k]=v
+            return nxt
+        dp={0:(0.,[],[])}
+        for _,fs in sorted(components.items()):
+            pp=[m for m in physical if set(m["facades"])<=fs]
+            rr=[m for m in allsafe if m["facade"] in fs]
+            opts=options(pp,rr,fs)
+            local={0:(0.,[],[])}
+            for fid in sorted(fs):
+                local=advance(local,options([m for m in rows if m["facade"]==fid],[m for m in rr if m["facade"]==fid],{fid}))
+            opts.extend((n,s,p,r) for n,(s,p,r) in local.items())
+            dp=advance(dp,opts)
+        return dp
+    # Weight sweep is a finite candidate search, not proof of global Pareto
+    # optimality. Evaluate all surviving cost states, not just each winner.
+    candidates=[]
+    for weight in (0.,.2,.5,1.,2.,4.,8.,16.):
+        dp=optimize(weight)
+        for cost,(_,P,R) in dp.items():
+            pc=physical_coverage(P);rc=ribbon_coverage(R)
+            candidates.append((cost,pc,rc,weight,P,R))
+    ref=max(candidates,key=lambda x:(x[1]*1.2+x[2],-x[0]))
+    threshold=.85*a["near_gallery_length_m"]
+    qualifying=[q for q in candidates if q[1]+q[2]>=threshold-1e-6 and q[1]>EPS]
+    if qualifying:
+        chosen=max(qualifying,key=lambda q:(q[1],q[1]+q[2],-q[0]))
+    else:
+        chosen=ref
+    cost,_,_,weight,P,R=chosen
+    tradeoff=dict(target_fraction=.85,qualifying=len(qualifying),chosen_weight=weight,
+        reference_physical_length=ref[1],reference_opaque_length=ref[2],
+        reference_triangles=a["far_shell_triangles"]+roof["triangles"]+ref[0],
+        max_candidate_rhythm=max(q[1]+q[2] for q in candidates),
+        max_candidate_physical=max(q[1] for q in candidates))
     kept={i for m in P for i in m["original_ids"]}
     pc=physical_coverage(P);rc=ribbon_coverage(R)
     for i,x in enumerate(P):
@@ -213,5 +236,5 @@ def build(spec,baseline):
         lite_triangles=a["far_shell_triangles"]+roof["triangles"]+cost,roof_saved_triangles=roof["saved"],merged_coping=roof["merged_coping"],
         near_length=a["near_gallery_length_m"],old_lite_length=old["lite_band_length_m"],physical_original_length=pc,opaque_length=rc,
         retained_rhythm=pc+rc,physical=P,opaque=R,suppressed_original_access_ids=sorted(set(lengths)-kept),
-        fixed_reserve=roof["triangles"],shell_triangles=a["far_shell_triangles"],
+        tradeoff=tradeoff,fixed_reserve=roof["triangles"],shell_triangles=a["far_shell_triangles"],
         status="research only; fixed reserve not emitted; opaque proxies have no elevated access")
