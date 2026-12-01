@@ -44,7 +44,7 @@ def fixture():
             ts.extend([[A,B,C],[A,C,D]])
         parts.append(g.guard_part(mid+":guard",ts))
         f["openings"].append(dict(id=f"door{fl}",role="balcony_door",floor=fl,u=10,z=Z,width=2,height=2.))
-    recipe=dict(plan=dict(id=bid,use="hotel",architecture=dict(facades=[f],floor_levels=levels),parts=parts),
+    recipe=dict(plan=dict(id=bid,use="hotel",decision={"actual_roof":"flat"},architecture=dict(facades=[f],floor_levels=levels),parts=parts),
         keys=sorted((p["module"],p["role"],-1) for p in parts))
     return spec,{t:deepcopy(recipe) for t in v.TIERS}
 
@@ -78,3 +78,15 @@ def test_fallback_is_exact(reason):
     else:spec["obstacles"]=[{"exterior":[[6,-1],[7,-1],[7,-.5],[6,-.5]],"holes":[]}]
     out,audit=v.macro_stack(spec,recipes)
     assert audit["status"]=="fallback" and out==recipes
+
+def test_archived_roof_schema_and_realized_precedence():
+    spec,recipes=fixture()
+    expected=v.macro_stack(spec,recipes)
+    archived=deepcopy(spec);archived["roof_actual"]=archived.pop("roof")
+    assert v.macro_stack(archived,recipes)==expected
+    archived["roof"]="flat";archived["roof_actual"]="hip"
+    assert v.macro_stack(archived,recipes)[0]==recipes
+    archived["roof_actual"]="flat"
+    recipes["Lite"]["plan"]["decision"]["actual_roof"]="hip"
+    out,audit=v.macro_stack(archived,recipes)
+    assert out==recipes and audit["status"]=="fallback"
