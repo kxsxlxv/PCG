@@ -58,7 +58,7 @@ def repair_recipes(recipes,obstacles=()):
     matrix=[]
     for f in faces:
         L=float(f["length"]);z=float(f.get("z",levels[0]));Z=float(f.get("Z",levels[-1]))
-        original=deepcopy(f["openings"]);added=[]
+        original=deepcopy(f["openings"]);added=[];fit_audit=None
         if f["party"]:reason="party: preserve, contact evidence required"
         elif f["courtyard"]:reason="courtyard: preserve"
         elif original:reason="existing aperture identity preserved"
@@ -69,28 +69,56 @@ def repair_recipes(recipes,obstacles=()):
             profile=deepcopy(f.get("profile",arch["profile"]))
             width=min(float(profile["window_width"]),L-.64)
             if width>=.70:
-                spacing=max(width+.22,min(float(profile["spacing"]),width+.65))
-                profile.update(window_width=width,spacing=spacing,margin=.30)
-                centers=window_offsets(L,width,spacing,.30)
                 coverage=[wall_and_blockers(f,recipes[t]) for t in TIERS]
-                for floor,(lo,hi) in enumerate(zip(levels,levels[1:])):
-                    if lo<z-1e-6 or hi>Z+1e-6:continue
-                    pitch=hi-lo
-                    sill=max(.65,pitch*.23);h=min(pitch-sill-.36,pitch*.57)
-                    if h<.65:continue
-                    for bay,c in enumerate(centers):
-                        o=dict(id=f"{f['id']}:stage24:return:{floor}:{bay}",role="window",
-                               floor=floor,u=c-width/2,z=lo+sill,width=width,height=h,recess=.12)
-                        q=rect(o);guard=q.buffer(.025,join_style=2)
-                        if not clear(f,obs,o["u"],o["u"]+width):continue
-                        if all(w.buffer(1e-5).covers(guard) and b.intersection(guard).area<1e-8 for w,b in coverage):
-                            added.append(o)
+                def attempt(w,short=False):
+                    pr=deepcopy(profile)
+                    spacing=max(w+.22,min(float(pr["spacing"]),w+.65))
+                    pr.update(window_width=w,spacing=spacing,margin=.30)
+                    centers=window_offsets(L,w,spacing,.30)
+                    proposal=[]
+                    rejected=dict(wall=0,detail=0,obstacle=0)
+                    for floor,(lo,hi) in enumerate(zip(levels,levels[1:])):
+                        if lo<z-1e-6 or hi>Z+1e-6:continue
+                        pitch=hi-lo
+                        sill=max(.65,pitch*.23)
+                        h=min(pitch-sill-.36,pitch*(.40 if short else .57))
+                        if h<.65:continue
+                        for bay,c in enumerate(centers):
+                            o=dict(id=f"{f['id']}:stage24:return:{floor}:{bay}",role="window",
+                                   floor=floor,u=c-w/2,z=lo+sill,width=w,height=h,recess=.12)
+                            guard=rect(o).buffer(.025,join_style=2)
+                            if not clear(f,obs,o["u"],o["u"]+w):
+                                rejected["obstacle"]+=1;continue
+                            if not all(wall.buffer(1e-5).covers(guard) for wall,_ in coverage):
+                                rejected["wall"]+=1;continue
+                            if any(block.intersection(guard).area>=1e-8 for _,block in coverage):
+                                rejected["detail"]+=1;continue
+                            proposal.append(o)
+                    return pr,proposal,rejected
+                selected,added,rejected=attempt(width)
+                # Retain exact P0 results if any fitted openings existed.
+                # For zero-fit returns only, test a compact centered grid.
+                # Never remove structure or exceed the original floor envelope.
+                alternatives=[]
+                if not added:
+                    widths=sorted({max(.70,width*x) for x in (.85,.70,.55)},reverse=True)
+                    for w in widths:
+                        for short in (False,True):
+                            pr,proposal,why=attempt(w,short)
+                            alternatives.append((pr,proposal,why,w,short))
+                    if alternatives:
+                        best=max(alternatives,key=lambda a:(len(a[1]),sum(o["width"]*o["height"] for o in a[1]),a[3],not a[4]))
+                        if best[1]:
+                            selected,added=best[:2]
+                            reason+="; adapted narrow module"
                 if added:
-                    f["profile"]=profile
+                    f["profile"]=selected
                     f["openings"]=added
+                fit_audit=dict(original_width=width,original_rejections=rejected,
+                    alternatives=[dict(width=a[3],short=a[4],count=len(a[1]),rejected=a[2]) for a in alternatives])
             if not added:reason+="; no all-tier fit"
         matrix.append(dict(facade=f["id"],length_m=L,z=z,Z=Z,party=f["party"],
-                           before=len(original),after=len(f["openings"]),added=len(added),reason=reason))
+                           before=len(original),after=len(f["openings"]),added=len(added),reason=reason,fit_audit=fit_audit))
     for t in TIERS:
         out[t]["plan"]["architecture"]["facades"]=deepcopy(faces)
         assert out[t]["keys"]==recipes[t]["keys"] and out[t]["plan"]["parts"]==recipes[t]["plan"]["parts"]
