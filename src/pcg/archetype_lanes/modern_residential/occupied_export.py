@@ -20,7 +20,7 @@ from .occupied_research import compile_research_shell
 TIERS=("Near","Lite","Far")
 BUDGETS={"Near":2200,"Lite":733,"Far":300}
 FLOAT_EPS=2e-5
-MAT={"base":"concrete","wall":"wall","roof":"roof","cutout_balcony":"pcg_cutout_balcony"}
+MAT={"base":"concrete","trim":"concrete","wall":"wall","roof":"roof","cutout_balcony":"pcg_cutout_balcony"}
 GUARD_HEIGHT=1.10
 
 def require(ok,msg):
@@ -204,7 +204,7 @@ def roundtrip(blob,recipe):
     shell=[t for k,ts in seen.items() if expected[k][0]["kind"]=="shell" for t in ts]
     vol=manifold(shell)
     for k,ts in seen.items():
-        if expected[k][0]["kind"]=="terrace_guard_solid":manifold(ts)
+        if expected[k][0]["kind"] in ("terrace_guard_solid","opaque_relief_solid"):manifold(ts)
     return dict(triangles=sum(map(len,seen.values())),semantic_keys=len(seen),surfaces=n,quantized_shell_volume_m3=vol,sha256=hashlib.sha256(blob).hexdigest())
 
 

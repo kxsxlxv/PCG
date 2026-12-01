@@ -21,6 +21,8 @@ def design(spec, c=None):
     levels=c["floor_levels"]
     base,upper=c["sections"]
     terrace=plates[base["id"]].difference(plates[upper["id"]])
+    landings=[Polygon(a["landing"]) for a in c["accesses"]]
+    dependencies={}
     def add(f,u,U,z,Z,d,kind,assembly):
         lo,hi=f["z_interval"]
         if not (.045<=u<U<=f["length"]-.045 and U-u>=.09 and
@@ -40,6 +42,8 @@ def design(spec, c=None):
             return False
         if f["section"]==upper["id"] and (not terrace.buffer(EPS).covers(shape) or
                 shape.distance(plates[base["id"]].boundary)<.10):
+            return False
+        if f["section"]==upper["id"] and z<lo+2.25 and any(shape.intersection(p).area>EPS for p in landings):
             return False
         if any(min(Z,r["Z"])-max(z,r["z"])>EPS and shape.intersection(q).area>EPS
                for r,q in accepted):
@@ -69,10 +73,11 @@ def design(spec, c=None):
                 if not add(f,.055,f["length"]-.055,z,z+.09,.28 if ribbon else .38,"band",key):
                     # Never leave random missing intermediate floors in a run.
                     del accepted[checkpoint:];groups.pop(key,None);break
-            if ribbon or not cuts:
+            if ribbon or not cuts or key not in groups:
                 continue
             # Vertical frame piers between real opening rectangles, segmented
             # by the horizontal members; all segments of a pier are atomic.
+            band_key=key
             windows=[o for o in f["openings"] if o["role"]=="window"]
             starts=sorted({round(o["u"],5) for o in windows})
             for col,u in enumerate(starts[::3][:5]):
@@ -90,7 +95,8 @@ def design(spec, c=None):
                 for lo,hi in spans:
                     if not add(f,a,b,lo,hi,.34,"pier",key):
                         del accepted[checkpoint:];groups.pop(key,None);break
-    return dict(groups=dict(sorted(groups.items())),base_cost={
+                if key in groups:dependencies[key]=band_key
+    return dict(groups=dict(sorted(groups.items())),dependencies=dependencies,base_cost={
         "Near":c["audit"]["shell_triangles"]+2*len(c["guards"]),
         "Lite":c["audit"]["shell_triangles"]+2*len(c["guards"]),
         "Far":c["audit"]["shell_triangles"]})
@@ -107,7 +113,7 @@ def allocate(study):
         if tier!="Far":
             for k,rows in study["groups"].items():
                 n=COST*len(rows)
-                if k not in keys and cost+n<=BUDGETS[tier]:
+                if k not in keys and cost+n<=BUDGETS[tier] and (k not in study["dependencies"] or study["dependencies"][k] in keys):
                     keys.append(k);cost+=n
         require(cost<=BUDGETS[tier],"relief budget")
         result[tier]=dict(triangles=cost,groups=keys,parts=sum(len(study["groups"][k]) for k in keys))
