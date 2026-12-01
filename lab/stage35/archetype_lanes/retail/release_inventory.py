@@ -11,6 +11,7 @@ import json
 from collections import Counter
 from pathlib import Path
 from shapely.strtree import STRtree
+from shapely.errors import ShapelyError
 from pcg.footprint import Footprint
 from pcg.archetype_lanes.retail import design
 from pcg.archetype_lanes.retail.release import generate
@@ -20,7 +21,7 @@ from stage35.adler_cases import case,classify,int_tag,metric_shape,ROOF,construc
 def retail_tag(t):
     return t.get("building") in {"retail","supermarket","mall"} or t.get("shop") in {"mall","department_store","supermarket"}
 
-def inventory(raw,ages,seed=3701):
+def inventory(raw,ages,seed=3701,roof_refinement=False):
     if hashlib.sha256(raw).hexdigest()!=SOURCE_SHA:raise ValueError("Frozen source mismatch")
     features=json.loads(raw)["features"]
     ids=[f["id"] for f in features]
@@ -40,9 +41,12 @@ def inventory(raw,ages,seed=3701):
             row["reason"]="invalid_or_multipart_footprint";continue
         # Do not infer occupied parts for a parent already carrying observed
         # part geometry. Positive overlap with any tagged part is conservative.
-        if any(j in parts and poly.intersection(geoms[j]).area>1e-6
-               for j in tree.query(poly,predicate="intersects")):
-            row["reason"]="overlapping_observed_part";continue
+        try:
+            if any(j in parts and (not geoms[j].is_valid or poly.intersection(geoms[j]).area>1e-6)
+                   for j in tree.query(poly,predicate="intersects")):
+                row["reason"]="overlapping_or_invalid_observed_part";continue
+        except ShapelyError:
+            row["reason"]="observed_part_relation_unresolved";continue
         age=ages.get(bid)
         floors=int_tag(t,"building:levels") or (age.get("floors") if age else None)
         if floors is None:floors=2
@@ -55,25 +59,26 @@ def inventory(raw,ages,seed=3701):
             if subtype is None:row["reason"]="incompatible_levels";continue
             row["archetype"]=subtype.id
             spec=case((poly,t,bid),subtype,geoms,tree,seed,False,age)
-            variants,reason=generate(spec,spec)
+            variants,reason=generate(spec,spec,roof_refinement=roof_refinement)
             row.update(eligible=variants is not None,reason=reason,
                 floors=spec["floors"],floor_source=spec["geo"]["floor_source"],top_m=spec["top_m"],
                 height_source=spec["geo"]["height_source"],roof=spec["roof"],party_edges=len(spec["party_edges"]),
                 triangles={tier:variants[tier]["report"]["triangles"] for tier in TIERS} if variants else None)
-        except (ValueError,TypeError,KeyError,ArithmeticError) as e:
+        except (ValueError,TypeError,KeyError,ArithmeticError,ShapelyError) as e:
             row["reason"]="canonical_case_rejected:"+str(e)
     reasons=Counter(r["reason"] or "eligible" for r in result)
     return dict(schema="a03.release-eligibility.v1",source_sha256=SOURCE_SHA,raw_ids=len(ids),
-        seed=seed,attribution="© OpenStreetMap contributors",scope="explicit retail tags; natural A03 selection; all other source IDs use common pipeline",
+        seed=seed,roof_refinement=roof_refinement,attribution="© OpenStreetMap contributors",scope="explicit retail tags; natural A03 selection; all other source IDs use common pipeline",
         counts=dict(reasons),cases=result)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("extract",type=Path);p.add_argument("output",type=Path)
     p.add_argument("--age-matches",type=Path)
+    p.add_argument("--roof-refinement",action="store_true")
     a=p.parse_args()
     age_raw=a.age_matches.read_bytes() if a.age_matches else None
-    result=inventory(a.extract.read_bytes(),json.loads(age_raw) if age_raw else {})
+    result=inventory(a.extract.read_bytes(),json.loads(age_raw) if age_raw else {},roof_refinement=a.roof_refinement)
     result["age_sha256"]=hashlib.sha256(age_raw).hexdigest() if age_raw else None
     if a.output.exists():raise ValueError("Refusing overwrite")
     a.output.write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
