@@ -1,0 +1,852 @@
+[
+  {
+    "building_id": "osm:way:321097667",
+    "seed": 3701,
+    "archetype": "neighbourhood_retail",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -9.668687252909876,
+          9.086646474897861
+        ],
+        [
+          -3.8770363547373563,
+          -12.665414575487375
+        ],
+        [
+          9.667393849347718,
+          -9.0876518599689
+        ],
+        [
+          4.465695442166179,
+          10.460430894047022
+        ],
+        [
+          3.8757016513263807,
+          12.664398153312504
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 315.3743805645121,
+    "floors": 2,
+    "eave_m": 9,
+    "top_m": 9,
+    "roof": "flat",
+    "observed_roof": true,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            8.524531441158615,
+            -10.388367792591453
+          ],
+          [
+            14.464366177096963,
+            -32.37206936161965
+          ],
+          [
+            20.401361565454863,
+            -30.77542543131858
+          ],
+          [
+            14.453419631463476,
+            -8.791815837845206
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 572447.1691807603,
+      "anchor_northing": 4813030.8289753795,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "retail",
+        "building:levels": "2",
+        "roof:shape": "flat"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "OSM",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    }
+  },
+  {
+    "building_id": "osm:way:54147487",
+    "seed": 3701,
+    "archetype": "mall_service_box",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -21.35862269345671,
+          6.733113761991262
+        ],
+        [
+          -14.374728333204985,
+          -17.126716915518045
+        ],
+        [
+          21.359103798517026,
+          -6.730370084755123
+        ],
+        [
+          15.618955396930687,
+          12.877835059538484
+        ],
+        [
+          14.375212512095459,
+          17.11831956077367
+        ],
+        [
+          11.326048453222029,
+          16.24099486041814
+        ],
+        [
+          -9.726970529532991,
+          10.114035659469664
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 925.1094980043124,
+    "floors": 1,
+    "eave_m": 4.5,
+    "top_m": 4.5,
+    "roof": "flat",
+    "observed_roof": true,
+    "observed_height": false,
+    "party_edges": [
+      [
+        0,
+        5
+      ],
+      [
+        0,
+        6
+      ]
+    ],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            12.697303524240851,
+            -12.355980796739459
+          ],
+          [
+            14.213738310732879,
+            -17.859707506373525
+          ],
+          [
+            17.247219262528233,
+            -17.026980999857187
+          ],
+          [
+            18.476963443681598,
+            -21.467545147053897
+          ],
+          [
+            21.56684021651745,
+            -20.611988709308207
+          ],
+          [
+            22.131052897893824,
+            -22.638447533361614
+          ],
+          [
+            26.286029822658747,
+            -21.50472528859973
+          ],
+          [
+            22.983715533046052,
+            -9.533891320228577
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -34.715864326572046,
+            20.64941643178463
+          ],
+          [
+            -29.820713930297643,
+            4.319682948291302
+          ],
+          [
+            -21.35862269345671,
+            6.733113761991262
+          ],
+          [
+            -9.726970529532991,
+            10.114035659469664
+          ],
+          [
+            -14.510464840219356,
+            26.58936279732734
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            -14.510464840219356,
+            26.58936279732734
+          ],
+          [
+            -9.726970529532991,
+            10.114035659469664
+          ],
+          [
+            11.326048453222029,
+            16.24099486041814
+          ],
+          [
+            6.559292181977071,
+            32.66095493361354
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 573338.5399940227,
+      "anchor_northing": 4811408.064826566,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "retail",
+        "building:levels": "1",
+        "roof:shape": "flat"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "OSM",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    }
+  },
+  {
+    "building_id": "osm:way:53276192",
+    "seed": 3701,
+    "archetype": "glass_shopping_centre",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -25.75074390345253,
+          0.6747027887031436
+        ],
+        [
+          18.934071138617583,
+          -17.399987725540996
+        ],
+        [
+          25.75069771928247,
+          -0.6746726036071777
+        ],
+        [
+          -18.934027452836744,
+          17.39997209329158
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 870.57490934512,
+    "floors": 6,
+    "eave_m": 27,
+    "top_m": 27,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            20.070833757636137,
+            -15.521360578015447
+          ],
+          [
+            28.735528303077444,
+            -19.401416044682264
+          ],
+          [
+            50.5734739106847,
+            21.68218128103763
+          ],
+          [
+            47.43128470063675,
+            23.24667467083782
+          ],
+          [
+            36.50695150939282,
+            1.7329391557723284
+          ],
+          [
+            33.47943528590258,
+            3.1765354573726654
+          ],
+          [
+            29.898301390814595,
+            -3.838533696718514
+          ],
+          [
+            25.66689495893661,
+            -1.875172239728272
+          ]
+        ],
+        "holes": []
+      },
+      {
+        "exterior": [
+          [
+            8.436694669886492,
+            7.163376681506634
+          ],
+          [
+            29.78702673339285,
+            -3.295521803200245
+          ],
+          [
+            33.294200369738974,
+            3.8186893044039607
+          ],
+          [
+            36.19195974862669,
+            2.3958649234846234
+          ],
+          [
+            46.12778134585824,
+            22.532436001114547
+          ],
+          [
+            36.433369266218506,
+            27.289592184126377
+          ],
+          [
+            45.96547747752629,
+            46.59975086711347
+          ],
+          [
+            45.979776135412976,
+            48.954618335701525
+          ],
+          [
+            45.248658972326666,
+            51.36784213874489
+          ],
+          [
+            44.001413140795194,
+            52.87565223407
+          ],
+          [
+            43.39947266085073,
+            53.135531743988395
+          ],
+          [
+            43.66813556186389,
+            53.72719536628574
+          ],
+          [
+            38.14421355118975,
+            56.176000935956836
+          ],
+          [
+            37.84403722744901,
+            55.50623745005578
+          ],
+          [
+            37.29900413379073,
+            55.74453580379486
+          ],
+          [
+            32.21836437901948,
+            53.9997837645933
+          ],
+          [
+            30.508897593826987,
+            51.93707499001175
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 574944.2824418604,
+      "anchor_northing": 4808543.22200578,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "yes",
+        "building:levels": "6",
+        "shop": "department_store"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    }
+  },
+  {
+    "building_id": "osm:way:54253640",
+    "seed": 3701,
+    "archetype": "covered_shopping_gallery",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -12.145776538178325,
+          -1.385206738486886
+        ],
+        [
+          -10.246500074747019,
+          -6.373848152346909
+        ],
+        [
+          1.0442052008584142,
+          -2.108072604984045
+        ],
+        [
+          1.4440611238824204,
+          -3.1588967042043805
+        ],
+        [
+          11.3486276071053,
+          0.5808893833309412
+        ],
+        [
+          9.082811557804234,
+          6.531854460947216
+        ],
+        [
+          -0.757138549699448,
+          2.803881572559476
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 131.13982580263402,
+    "floors": 2,
+    "eave_m": 9,
+    "top_m": 9,
+    "roof": "flat",
+    "observed_roof": true,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            -13.701780869625509,
+            -13.819867414422333
+          ],
+          [
+            -9.031340387184173,
+            -13.935670512728393
+          ],
+          [
+            -8.854209383949637,
+            -6.414238394238055
+          ],
+          [
+            -13.516432663658634,
+            -6.309453251771629
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 573331.465929801,
+      "anchor_northing": 4811157.077763965,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "retail",
+        "building:levels": "2",
+        "roof:shape": "flat"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "OSM",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    }
+  },
+  {
+    "building_id": "osm:way:98468697",
+    "seed": 3701,
+    "archetype": "mall_service_box",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -54.47096705751028,
+          -2.686490979976952
+        ],
+        [
+          -52.092329340288416,
+          -10.345543180592358
+        ],
+        [
+          -49.85650131641887,
+          -17.550828288309276
+        ],
+        [
+          -45.27489208406769,
+          -19.58675319235772
+        ],
+        [
+          -24.020029577077366,
+          -12.591277666389942
+        ],
+        [
+          -19.147906782571226,
+          -10.991826788522303
+        ],
+        [
+          -18.331483827438205,
+          -13.714881967753172
+        ],
+        [
+          -14.409651728230529,
+          -16.11373896058649
+        ],
+        [
+          2.7719823127845302,
+          -10.486379384063184
+        ],
+        [
+          6.40194069838617,
+          -9.300936161540449
+        ],
+        [
+          8.688039607484825,
+          -15.939164070412517
+        ],
+        [
+          27.831922870595008,
+          -9.145317766815424
+        ],
+        [
+          29.764343448914587,
+          -14.587999453768134
+        ],
+        [
+          44.24583768611774,
+          -10.035415912978351
+        ],
+        [
+          37.04725329147186,
+          12.729897660203278
+        ],
+        [
+          38.16784458316397,
+          13.15365050919354
+        ],
+        [
+          34.22366941254586,
+          25.315430037677288
+        ],
+        [
+          7.34261083859019,
+          16.833868891000748
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 2409.187203730434,
+    "floors": 3,
+    "eave_m": 13.5,
+    "top_m": 13.5,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 576965.6854029979,
+      "anchor_northing": 4807567.0510530565,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "retail",
+        "building:levels": "3"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    }
+  },
+  {
+    "building_id": "osm:way:965528057",
+    "seed": 3701,
+    "archetype": "covered_shopping_gallery",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -14.07641561969649,
+          -1.3898373106494546
+        ],
+        [
+          -12.314011460635811,
+          -6.569032238796353
+        ],
+        [
+          -12.02995181211736,
+          -7.41012105718255
+        ],
+        [
+          14.075611897045746,
+          1.3895162921398878
+        ],
+        [
+          12.029126990004443,
+          7.40979243721813
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 175.16539350043615,
+    "floors": 1,
+    "eave_m": 4.5,
+    "top_m": 4.5,
+    "roof": "flat",
+    "observed_roof": true,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            12.075864879181609,
+            7.576901325955987
+          ],
+          [
+            13.853150408831425,
+            2.52005088981241
+          ],
+          [
+            66.1382623660611,
+            20.742426473647356
+          ],
+          [
+            64.36914903565776,
+            25.788244816474617
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 572359.5920609179,
+      "anchor_northing": 4813794.755759688,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "retail",
+        "building:levels": "1",
+        "roof:shape": "flat"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "OSM",
+      "height_source": "profile prior",
+      "selection": "controlled archetype on actual outline"
+    }
+  },
+  {
+    "building_id": "osm:way:209887587",
+    "seed": 3701,
+    "archetype": "mall_service_box",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -9.718215166009031,
+          -14.87762660626322
+        ],
+        [
+          -4.706430162652396,
+          -17.120982098393142
+        ],
+        [
+          9.71921676385682,
+          14.894922317937016
+        ],
+        [
+          4.7156682391650975,
+          17.127251396887004
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 192.58891082295966,
+    "floors": 1,
+    "eave_m": 4.5,
+    "top_m": 4.5,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [],
+    "obstacles": [],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 575141.3973844344,
+      "anchor_northing": 4808482.0177313965,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "retail",
+        "building:levels": "1"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "weighted prior"
+    }
+  },
+  {
+    "building_id": "osm:way:728085066",
+    "seed": 3701,
+    "archetype": "covered_shopping_gallery",
+    "use": "retail",
+    "footprint": {
+      "exterior": [
+        [
+          -12.740551196271554,
+          -9.680538080632687
+        ],
+        [
+          -10.91134817886632,
+          -11.613829671405256
+        ],
+        [
+          -9.127775097847916,
+          -12.425829036161304
+        ],
+        [
+          -4.5126730997581035,
+          -14.304035210981965
+        ],
+        [
+          11.995837496127933,
+          8.36069340351969
+        ],
+        [
+          9.559632675838657,
+          12.308331424370408
+        ],
+        [
+          5.417395142954774,
+          15.302830718457699
+        ]
+      ],
+      "holes": []
+    },
+    "area_m2": 285.0601195422886,
+    "floors": 1,
+    "eave_m": 4.5,
+    "top_m": 4.5,
+    "roof": "flat",
+    "observed_roof": false,
+    "observed_height": false,
+    "party_edges": [
+      [
+        0,
+        2
+      ]
+    ],
+    "obstacles": [
+      {
+        "exterior": [
+          [
+            -18.438092697178945,
+            -26.59741895645857
+          ],
+          [
+            3.636280530365184,
+            -35.57819019258022
+          ],
+          [
+            6.407694479916245,
+            -28.803398786112666
+          ],
+          [
+            9.94297997362446,
+            -20.17579152341932
+          ],
+          [
+            -4.5126730997581035,
+            -14.304035210981965
+          ],
+          [
+            -9.127775097847916,
+            -12.425829036161304
+          ],
+          [
+            -12.041053973371163,
+            -19.535504578612745
+          ],
+          [
+            -15.044503000215627,
+            -18.315821141004562
+          ]
+        ],
+        "holes": []
+      }
+    ],
+    "geo": {
+      "horizontal_crs": "EPSG:32637",
+      "anchor_easting": 579701.7310860221,
+      "anchor_northing": 4804495.8783086045,
+      "vertical_datum": null,
+      "test_ground_m": 0,
+      "observations_osm": {
+        "building": "retail",
+        "building:levels": "1"
+      },
+      "observations_hoith": null,
+      "construction_year": null,
+      "year_source": null,
+      "floor_source": "OSM",
+      "roof_source": "profile prior",
+      "height_source": "profile prior",
+      "selection": "weighted prior"
+    }
+  }
+]

@@ -1,0 +1,3 @@
+# A02 Adapter V1 pilot inputs
+Source: Stage37 release-cases.json, SHA256 c689834c53074cf0029ff2c54ed0ec406e07f6d608af8f5c4e286f7054971a99. © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). pilot-osm.json contains only nine OSM-only case records (HOITH observation null), tagged with archetype_lane=hotels. No reference photos or private HOITH records. Exact source geometry, tags, inferred heights, observed floors and roof provenance preserved. All 10 native pairs are generated locally from the pinned archive, including the courtyard relation with separate HOITH match. No native request until coordinator reviews. 
+CPU tests validate shared export plan, shell parity, per-tier plan estimates, exact bay ABI and balcony access; not cooked mesh evidence. 
