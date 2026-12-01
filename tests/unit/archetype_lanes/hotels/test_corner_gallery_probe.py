@@ -14,6 +14,7 @@ def test_corner_and_hybrid(spec,capsys):
     r=g.build(spec,baseline);assert r==g.build(spec,baseline)
     assert 0<r["lite_triangles"]<=733 and r["retained_rhythm"]>0
     assert r["all_physical_triangles"]+r["corner_saved_triangles"]==r["old_all_physical_triangles"]
+    assert r["roof_saved_triangles"]>=0 and all(g.manifold(m["triangles"])>0 for m in r["merged_coping"])
     assert r["lite_triangles"]==r["shell_triangles"]+r["fixed_reserve"]+sum(m["triangles"] for m in r["physical"])+sum(len(m["triangles"]) for m in r["opaque"])
     for m in r["physical"]:
         assert g.manifold(m["slab"])>0 and len(m["doors"])==len(m["original_ids"]) and m["guard_height"]>=.95
@@ -22,4 +23,4 @@ def test_corner_and_hybrid(spec,capsys):
     assert not {i for m in r["physical"] for i in m["original_ids"]}&set(r["suppressed_original_access_ids"])
     assert json.dumps(export_plan(spec),sort_keys=True)==before
     with capsys.disabled():
-        print("A02_V6_CORNER_HYBRID",spec["building_id"],json.dumps({k:r[k] for k in ("corner_merges","corner_saved_triangles","all_physical_triangles","lite_triangles","near_length","old_lite_length","physical_original_length","opaque_length","retained_rhythm")}),flush=True)
+        print("A02_V6_CORNER_HYBRID",spec["building_id"],json.dumps({k:r[k] for k in ("corner_merges","corner_saved_triangles","roof_saved_triangles","all_physical_triangles","lite_triangles","near_length","old_lite_length","physical_original_length","opaque_length","retained_rhythm")}),flush=True)

@@ -6,6 +6,7 @@ CPU geometry research only; no new material/ABI or production dispatch.
 """
 from collections import defaultdict
 import math
+from shapely import set_precision
 from shapely.geometry import Polygon,LineString
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -17,6 +18,33 @@ EPS=1e-6
 
 def need(ok,msg):
     if not ok:raise ValueError(msg)
+
+def roof_reserve(baseline):
+    """Cost real replacement solids, not a fictional discount on roof boxes."""
+    fixed=[m for m in baseline["lite_modules"] if not m.get("guard") and not m.get("secondary")]
+    groups=defaultdict(list);other=[]
+    for m in fixed:
+        if m["kind"]=="parapet" and "corners" in m:
+            groups[m["z"],m["Z"]].append(m)
+        else:other.append(m)
+    result=[];cost=sum(m["tris"] for m in other);saved=0
+    for (z,Z),ms in sorted(groups.items()):
+        polys=[Polygon(m["corners"]) for m in ms]
+        union=unary_union([set_precision(q,1e-8) for q in polys]).simplify(1e-7,preserve_topology=True)
+        before=sum(m["tris"] for m in ms)
+        merged=[]
+        if union.geom_type in ("Polygon","MultiPolygon") and union.is_valid and abs(union.area-sum(q.area for q in polys))<1e-5:
+            try:
+                for q in ([union] if union.geom_type=="Polygon" else union.geoms):
+                    ts=prism(q,z,Z)
+                    need(math.isclose(manifold(ts),q.area*(Z-z),rel_tol=1e-8,abs_tol=1e-7),"coping volume")
+                    merged.append(dict(z=z,Z=Z,exterior=list(q.exterior.coords)[:-1],holes=[list(h.coords)[:-1] for h in q.interiors],triangles=ts))
+            except ValueError:merged=[]
+        n=sum(len(q["triangles"]) for q in merged)
+        if merged and n<before:
+            cost+=n;saved+=before-n;result+=merged
+        else:cost+=before
+    return dict(triangles=cost,saved=saved,merged_coping=result)
 
 def build(spec,baseline):
     a=gallery.build(spec,baseline);old=lite.build(spec,baseline)
@@ -116,7 +144,6 @@ def build(spec,baseline):
     components=defaultdict(set)
     for k in parent:components[root(k)].add(k)
     lengths={i:m["U"]-m["u"] for i,m in allmods.items() if m.get("guard")}
-    need(all(sum(len(m["original_ids"]) for m in physical if i in m["original_ids"])>=0 for i in lengths),"source")
     pids=[i for m in physical for i in m["original_ids"]]
     need(len(pids)==len(set(pids)) and set(pids)<=set(lengths),"duplicate physical source")
     def physical_coverage(ms):return sum(lengths[i] for m in ms for i in m["original_ids"])
@@ -125,33 +152,53 @@ def build(spec,baseline):
         pairs={(allmods[i]["facade"],m["floor"]) for m in ms for i in m["original_ids"]} if kind=="physical" else {(m["facade"],m["floor"]) for m in ms}
         desired={(r["facade"],r["floor"]) for r in a["near_coverage"] if r["facade"] in fs}
         return pairs==desired
-    # Keep the existing fixed reserve unchanged. Multiple-choice knapsack:
-    # maximize retained original facade rhythm plus 20% for real access.
-    # No cost-free unsupported proxy. Entire connected component chooses
-    # physical, opaque or absent; no isolated alternating floors.
-    budget=733-a["far_shell_triangles"]-old["fixed_reserve_triangles"]
-    need(budget>=0,"fixed reserve exceeds budget")
-    dp={0:(0.,[],[])}
-    for _,fs in sorted(components.items()):
-        pp=[m for m in physical if set(m["facades"])<=fs]
-        rr=[m for m in a["all_ribbons"] if m["facade"] in fs]
-        # Fixed geometry retained in Lite must not collide with a proxy.
-        safe=[]
-        for m in rr:
-            f=faces[m["facade"]]
-            p=dict(z=m["z"],Z=m["Z"],polygon=list(rect(f,m["u"],m["U"],0,m["depth"]).exterior.coords)[:-1])
-            if not any(overlap(p,x) for x in fixed):safe.append(m)
-        rr=safe
-        opts=[(0,0.,[],[])]
-        if pp and full_stack(pp,"physical",fs):opts.append((sum(m["triangles"] for m in pp),1.20*physical_coverage(pp),pp,[]))
-        if rr and full_stack(rr,"opaque",fs):opts.append((sum(len(m["triangles"]) for m in rr),ribbon_coverage(rr),[],rr))
+    # Reclaim only triangles actually removed by union of roof coping
+    # solids, retaining the exact original XY coverage and height.
+    roof=roof_reserve(baseline)
+    budget=733-a["far_shell_triangles"]-roof["triangles"]
+    need(budget>=0 and roof["triangles"]+roof["saved"]==old["fixed_reserve_triangles"],"fixed reserve accounting")
+    def safe_ribbon(m):
+        f=faces[m["facade"]]
+        poly=list(rect(f,m["u"],m["U"],0,m["depth"]).exterior.coords)[:-1]
+        z,Z=m["z"],m["Z"]
+        # The lower part of a first-floor ribbon can collide with an existing
+        # belt. Clip inside the *already validated* opaque interval rather
+        # than remove a whole facade stack; preserve the horizontal length.
+        for lo,hi in ((z,Z),(max(z,layout.floor_levels[m["floor"]]+.035),Z),
+                      (z,min(Z,layout.floor_levels[m["floor"]]-.025))):
+            if hi-lo<.15:continue
+            q=dict(z=lo,Z=hi,polygon=poly)
+            if any(overlap(q,x) for x in fixed):continue
+            ts=[[(x,y,lo+(h-z)/(Z-z)*(hi-lo)) for x,y,h in t] for t in m["triangles"]]
+            need(math.isclose(manifold(ts),(m["U"]-m["u"])*m["depth"]*(hi-lo)/2,rel_tol=1e-8,abs_tol=1e-8),"clipped ribbon volume")
+            return dict(m,z=lo,Z=hi,triangles=ts)
+        return None
+    allsafe=[q for m in a["all_ribbons"] if (q:=safe_ribbon(m)) is not None]
+    # Compare both choices: an entire joined component, or independent
+    # unjoined facade stacks. Avoid corner grouping forcing a regression.
+    def options(pp,rr,fs):
+        out=[(0,0.,[],[])]
+        if pp and full_stack(pp,"physical",fs):out.append((sum(m["triangles"] for m in pp),1.20*physical_coverage(pp),pp,[]))
+        if rr and full_stack(rr,"opaque",fs):out.append((sum(len(m["triangles"]) for m in rr),ribbon_coverage(rr),[],rr))
+        return out
+    def advance(dp,opts):
         nxt={}
         for cost,(score,P,R) in dp.items():
             for n,s,p,r in opts:
                 if cost+n>budget:continue
                 k=cost+n;v=(score+s,P+p,R+r)
                 if k not in nxt or v[0]>nxt[k][0]+1e-8:nxt[k]=v
-        dp=nxt
+        return nxt
+    dp={0:(0.,[],[])}
+    for _,fs in sorted(components.items()):
+        pp=[m for m in physical if set(m["facades"])<=fs]
+        rr=[m for m in allsafe if m["facade"] in fs]
+        opts=options(pp,rr,fs)
+        local={0:(0.,[],[])}
+        for fid in sorted(fs):
+            local=advance(local,options([m for m in rows if m["facade"]==fid],[m for m in rr if m["facade"]==fid],{fid}))
+        opts.extend((n,s,p,r) for n,(s,p,r) in local.items())
+        dp=advance(dp,opts)
     cost,(score,P,R)=max(dp.items(),key=lambda x:(x[1][0],-x[0]))
     kept={i for m in P for i in m["original_ids"]}
     pc=physical_coverage(P);rc=ribbon_coverage(R)
@@ -163,8 +210,8 @@ def build(spec,baseline):
     need(pc+rc<=a["near_gallery_length_m"]+1e-5,"coverage overcount")
     return dict(building_id=spec["building_id"],corner_merges=len(joined),corner_saved_triangles=sum(m["saved"] for m in joined),
         all_physical_triangles=sum(m["triangles"] for m in physical),old_all_physical_triangles=old["all_merged_triangles"],
-        lite_triangles=a["far_shell_triangles"]+old["fixed_reserve_triangles"]+cost,
+        lite_triangles=a["far_shell_triangles"]+roof["triangles"]+cost,roof_saved_triangles=roof["saved"],merged_coping=roof["merged_coping"],
         near_length=a["near_gallery_length_m"],old_lite_length=old["lite_band_length_m"],physical_original_length=pc,opaque_length=rc,
         retained_rhythm=pc+rc,physical=P,opaque=R,suppressed_original_access_ids=sorted(set(lengths)-kept),
-        fixed_reserve=old["fixed_reserve_triangles"],shell_triangles=a["far_shell_triangles"],
+        fixed_reserve=roof["triangles"],shell_triangles=a["far_shell_triangles"],
         status="research only; fixed reserve not emitted; opaque proxies have no elevated access")
