@@ -69,8 +69,8 @@ class ActualPCS1(unittest.TestCase):
     def test_native_compiler_snapshot_real_cases(self):
         here=Path(__file__).parent
         source=here/"pcs1_reference.py"
-        # SHA256 of exact file bytes is verified via the Git blob algorithm.
-        raw=source.read_bytes()
+        # Verify the canonical LF Git blob; Windows checkout may use CRLF.
+        raw=source.read_bytes().replace(b"\r\n",b"\n")
         self.assertEqual(hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest(),"cdf2b188659f9ff57975788490048ede3b47368b")
         spec=importlib.util.spec_from_file_location("a01_pcs1_reference",source)
         compiler=importlib.util.module_from_spec(spec);spec.loader.exec_module(compiler)
