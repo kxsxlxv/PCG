@@ -32,8 +32,8 @@ def solid(mid,role,shape,z,Z):
         uv.append([tuple(p[i] for i in axes) for p in tri])
     return dict(module=mid,role=role,kind="detail",family="concrete",triangles=ts,uv=uv)
 
-def make(case,frozen,tier):
-    recipe,expected,shell_n=make_recipe(case,frozen,True)
+def make(case,frozen,tier,*,allow_unlisted=False):
+    recipe,expected,shell_n=make_recipe(case,frozen,True,allow_unlisted=allow_unlisted)
     if tier not in CAP:raise ValueError("Invalid tier")
     plan=recipe["plan"];fs=plan["architecture"]["facades"]
     model=prototype(case);top=case["top_m"];split=model["split_m"];pitch=top/case["floors"]
