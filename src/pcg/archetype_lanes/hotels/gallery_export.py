@@ -170,7 +170,46 @@ def try_build(spec,baseline):
     try:return dict(status="candidate",tiers=build(spec,baseline))
     except ValueError as exc:return dict(status="fallback",reason=str(exc))
 
-def build(spec,baseline,max_chain=2):
+def deepen_ribbons(ribbons,decks,fixed,faces,host,obstacles,target):
+    """Increase nonwalkable sloped band depth only in actual free volume.
+    Test against every original ribbon and already accepted widened band;
+    no new triangles, altered aperture, or walkable balcony.
+    """
+    base=[]
+    def envelope(m):
+        f=faces[m["facade"]]
+        return (rect(f,m["u"],m["U"],0,m["depth"]),m["z"],m["Z"])
+    for m in ribbons:base.append(envelope(m))
+    constraints=[(Polygon(m["polygon"]),m["z"],m["Z"]+m["guard_height"]) for m in decks]
+    for m in fixed:
+        poly=Polygon(m["corners"]) if "corners" in m else rect(faces[m["facade"]],m["u"],m["U"],m["d0"],m["d1"])
+        constraints.append((poly,m["z"],m["Z"]))
+    done=[];out=[]
+    for i,m in enumerate(ribbons):
+        f=faces[m["facade"]];z,Z=m["z"],m["Z"];d=m["depth"]
+        original=base[i]
+        chosen=m;chosen_env=original
+        for depth in sorted({target,.32,.24,.18,d},reverse=True):
+            if depth>target+EPS or depth<=d+EPS:continue
+            shape=rect(f,m["u"],m["U"],0,depth)
+            if not shape.is_valid or shape.intersection(host).area>EPS or any(shape.intersection(q).area>EPS for q in obstacles):continue
+            if any(z<W-EPS and w<Z-EPS and shape.intersection(q).area>EPS for q,w,W in constraints+done+base[i+1:]):continue
+            normal=np.asarray(f.outward,dtype=float);start=np.asarray(f.start,dtype=float)
+            ts=[]
+            for tri in m["triangles"]:
+                t=[]
+                for x,y,h in tri:
+                    xy=np.asarray([x,y],dtype=float);proj=float((xy-start)@normal)
+                    need(abs(proj)<EPS or abs(proj-d)<EPS,"ribbon plane")
+                    if proj>EPS:xy=xy+normal*(depth-d)
+                    t.append([float(xy[0]),float(xy[1]),h])
+                ts.append(t)
+            need(math.isclose(volume(ts),(m["U"]-m["u"])*depth*(Z-z)/2,rel_tol=1e-8,abs_tol=1e-7),"deeper ribbon solid")
+            chosen=dict(m,depth=depth,triangles=ts);chosen_env=(shape,z,Z);break
+        out.append(chosen);done.append(chosen_env)
+    return out
+
+def build(spec,baseline,max_chain=2,quality=False):
     reason=eligibility(spec,baseline);need(reason is None,reason or "case")
     for k in ("building_id","footprint","geo","floors","top_m","eave_m","seed","party_edges","obstacles"):
         need(spec[k]==baseline[k],"source drift "+k)
@@ -178,7 +217,7 @@ def build(spec,baseline,max_chain=2):
     host=fp.polygon();obstacles=[Polygon(o["exterior"],o.get("holes",())) for o in spec["obstacles"]]
     layout,front,overrides=design.plan(fp,adler.BY_ID[spec["archetype"]],spec["floors"],spec["eave_m"],tuple(map(tuple,spec["party_edges"])),spec["seed"])
     faces={f.id:f for f in layout.facades};levels=layout.floor_levels
-    a=gallery.build(spec,baseline);h=corner.build(spec,baseline,max_chain=max_chain)
+    a=gallery.build(spec,baseline);h=corner.build(spec,baseline,max_chain=max_chain,priority=quality)
     shell=shell_parts(baseline,faces,host)
     shell_n=sum(len(p["triangles"]) for p in shell)
     need(shell_n==h["shell_triangles"]==a["far_shell_triangles"],"shell count")
@@ -205,6 +244,7 @@ def build(spec,baseline,max_chain=2):
     need(len(near_source)==len(near_doors)==len(near_decks),"Near access unique")
     result={}
     for tier,(decks,ribbons,fixed,coping) in configs.items():
+        if quality and tier!="Near":ribbons=deepen_ribbons(ribbons,decks,fixed,faces,host,obstacles,.42 if tier=="Lite" else .24)
         parts=deepcopy(shell);doors={};ids=set()
         for i,m in enumerate(decks):
             mid=spec["building_id"]+f":v6:{tier}:deck:{i}"
@@ -242,14 +282,17 @@ def build(spec,baseline,max_chain=2):
         need(math.isclose(rep["quantized_shell_volume_m3"],host.area*spec["eave_m"],rel_tol=2e-6,abs_tol=1e-4),"quantized shell volume")
         rep.update(access_doors=sorted(doors),suppressed_access=sorted(set(near_doors)-set(doors)),source_deck_ids=sorted(ids),shell_triangles=shell_n,
             physical_decks=len(decks),opaque_bands=len(ribbons),fixed_parts=len(fixed),coping_parts=len(coping),omitted_fixed=omitted if tier=="Near" else h["obsolete_fixed_ids"] if tier=="Lite" else [],
-            opening_count=sum(len(f["openings"]) for f in ff),components=[])
+            opening_count=sum(len(f["openings"]) for f in ff),proxy_depths=sorted({m["depth"] for m in ribbons}),
+            dominant_physical_length=h["tradeoff"]["dominant_physical_length"] if tier=="Lite" else None,
+            physical_original_length=h["physical_original_length"] if tier=="Lite" else None,
+            retained_rhythm=h["retained_rhythm"] if tier=="Lite" else None,components=[])
         result[tier]=(recipe,blob,rep)
     need(result["Near"][2]["triangles"]>result["Lite"][2]["triangles"]>result["Far"][2]["triangles"],"independent LOD order")
     return result
 
-def export_case(spec,baseline,dest):
+def export_case(spec,baseline,dest,max_chain=2,quality=False):
     dest=Path(dest);dest.mkdir(parents=True,exist_ok=False)
-    data=build(spec,baseline);report={}
+    data=build(spec,baseline,max_chain=max_chain,quality=quality);report={}
     for tier,(recipe,blob,rep) in data.items():
         suffix="" if tier=="Near" else "-"+tier
         (dest/(tier+".pcgm")).write_bytes(blob)

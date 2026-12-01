@@ -50,7 +50,7 @@ def roof_reserve(baseline):
         else:cost+=before
     return dict(triangles=cost,saved=saved,merged_coping=result,replaced_ids=sorted(replaced),obsolete_ids=sorted(m['id'] for m in obsolete),obsolete_triangles=sum(m['tris'] for m in obsolete))
 
-def build(spec,baseline,max_chain=2):
+def build(spec,baseline,max_chain=2,priority=False):
     need(type(max_chain) is int and 2<=max_chain<=6,'chain bound')
     a=gallery.build(spec,baseline);old=lite.build(spec,baseline)
     fp=Footprint(spec["building_id"],spec["footprint"]["exterior"],spec["footprint"].get("holes",()))
@@ -192,10 +192,18 @@ def build(spec,baseline,max_chain=2):
     # Compare both choices: an entire joined component, or independent
     # unjoined facade stacks. Explore explicit physical/visual tradeoffs,
     # never silently equate opaque strips with protected walkable galleries.
-    def optimize(weight):
+    # Dominant exposed guest facade from actual source gallery length, not
+    # a camera-specific or fixture-ID rule.
+    by_face=defaultdict(float)
+    for r in a["near_coverage"]:by_face[r["facade"]]+=r["length_m"]
+    dominant=max(by_face,key=lambda k:(by_face[k],k))
+    dominant_near=by_face[dominant]
+    def dominant_physical(P):
+        return sum(lengths[i] for m in P for i in m["original_ids"] if allmods[i]["facade"]==dominant)
+    def optimize(weight,bonus=0.):
         def options(pp,rr,fs):
             out=[(0,0.,[],[])]
-            if pp and full_stack(pp,"physical",fs):out.append((sum(m["triangles"] for m in pp),(1.+weight)*physical_coverage(pp),pp,[]))
+            if pp and full_stack(pp,"physical",fs):out.append((sum(m["triangles"] for m in pp),(1.+weight)*physical_coverage(pp)+bonus*dominant_physical(pp),pp,[]))
             if rr and full_stack(rr,"opaque",fs):out.append((sum(len(m["triangles"]) for m in rr),ribbon_coverage(rr),[],rr))
             return out
         def advance(dp,opts):
@@ -220,11 +228,12 @@ def build(spec,baseline,max_chain=2):
     # Weight sweep is a finite candidate search, not proof of global Pareto
     # optimality. Evaluate all surviving cost states, not just each winner.
     candidates=[]
-    for weight in (0.,.2,.5,1.,2.,4.,8.,16.):
-        dp=optimize(weight)
-        for cost,(_,P,R) in dp.items():
-            pc=physical_coverage(P);rc=ribbon_coverage(R)
-            candidates.append((cost,pc,rc,weight,P,R))
+    for bonus in ((0.,1.,4.,12.) if priority else (0.,)):
+        for weight in (0.,.2,.5,1.,2.,4.,8.,16.):
+            dp=optimize(weight,bonus)
+            for cost,(_,P,R) in dp.items():
+                pc=physical_coverage(P);rc=ribbon_coverage(R)
+                candidates.append((cost,pc,rc,weight,P,R))
     ref=max(candidates,key=lambda x:(x[1]*1.2+x[2],-x[0]))
     threshold=.85*a["near_gallery_length_m"]
     qualifying=[q for q in candidates if q[1]+q[2]>=threshold-1e-6 and q[1]>EPS]
@@ -232,9 +241,19 @@ def build(spec,baseline,max_chain=2):
         chosen=max(qualifying,key=lambda q:(q[1],q[1]+q[2],-q[0]))
     else:
         chosen=ref
+    original_choice=chosen
+    # FINAL-1 actual visual audit: the shallow opaque bands on large
+    # prominent wings disappear at 100m. Prefer a genuinely protected
+    # dominant facade and accept a bounded whole-building rhythm tradeoff.
+    # This is not a new global LOD acceptance threshold.
+    if priority and chosen[1]<.75*a["near_gallery_length_m"]:
+        preferred=[q for q in candidates if q[1]+q[2]>=.72*a["near_gallery_length_m"]-EPS and
+                   dominant_physical(q[4])>=.85*dominant_near-EPS and q[1]>=chosen[1]-EPS]
+        if preferred:
+            chosen=max(preferred,key=lambda q:(dominant_physical(q[4]),q[1],q[1]+q[2],-q[0]))
     cost,_,_,weight,P,R=chosen
     tradeoff=dict(target_fraction=.85,qualifying=len(qualifying),chosen_weight=weight,
-        reference_physical_length=ref[1],reference_opaque_length=ref[2],
+        reference_physical_length=ref[1],reference_opaque_length=ref[2],dominant_facade=dominant,dominant_near_length=dominant_near,dominant_physical_length=dominant_physical(P),priority=priority,priority_used=chosen is not original_choice,
         reference_triangles=a["far_shell_triangles"]+roof["triangles"]+ref[0],
         max_candidate_rhythm=max(q[1]+q[2] for q in candidates),
         max_candidate_physical=max(q[1] for q in candidates))
