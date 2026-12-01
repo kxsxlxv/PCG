@@ -20,7 +20,7 @@ from .section_mapping import section_mapping
 APPROVED=("osm:way:53276192","osm:way:98468697")
 SOURCE_SHA="106ef6741a40d2831feabf63625b90c65185eb01ca6adf8818dbcfe62648e9db"
 TIERS=("Near","Lite","Far")
-ROLES={"base":"concrete","wall":"wall","roof":"roof","canopy":"concrete","pilaster":"concrete","parapet":"concrete","vent_metal":"concrete","slab":"concrete"}
+ROLES={"base":"concrete","wall":"wall","roof":"roof","canopy":"concrete","piers":"concrete","parapet":"concrete","equipment":"concrete","slab":"concrete"}
 
 def require_case(case, frozen):
     if case.get("building_id") not in APPROVED or frozen.get("building_id")!=case["building_id"]:
