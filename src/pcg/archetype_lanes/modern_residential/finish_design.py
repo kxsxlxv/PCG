@@ -78,8 +78,25 @@ def author(layout, archetype_id, seed, construction_year=None, reference_year=20
     nf=len(levels)-1
     base=min(s.base_floors,max(1,nf//4))
     crown=nf-1 if archetype_id in ("stacked_frame","transitional_loggia","landmark_fins") and nf>=6 else nf
+    # GIS curves and segmented facades frequently have fewer than four
+    # bays on each tiny edge. Group these edges by a building-wide metric
+    # axis, rather than restart the palette at each polygon vertex.
+    from shapely.geometry import MultiPoint
+    points=[p for f in layout.facades if not f.courtyard for p in (f.start,f.end)]
+    ring=list(MultiPoint(points).minimum_rotated_rectangle.exterior.coords)
+    import math
+    q0,q1=max(zip(ring,ring[1:]),key=lambda q:math.dist(*q))
+    norm=math.dist(q0,q1)
+    axis=((q1[0]-q0[0])/norm,(q1[1]-q0[1])/norm)
+    if axis[0]<0 or (axis[0]==0 and axis[1]<0):
+        axis=(-axis[0],-axis[1])
+    def projection(p):return p[0]*axis[0]+p[1]*axis[1]
+    lo,hi=min(map(projection,points)),max(map(projection,points))
+    block_phase=stable(layout.building_id,seed,"a01-macro-field")%2
+    low,high=(.14,.42) if block_phase==0 else (.58,.86)
     rows={}
     for f in layout.facades:
+        default="body"
         system="none" if f.party else ("curtain_wall" if archetype_id=="glass_corner_tower" else "domestic")
         guard="none" if f.party or f.courtyard else ("opaque_panel" if archetype_id in OPAQUE_GUARD_PROFILES else "straight_metal")
         def assignment(finish):
@@ -94,6 +111,11 @@ def author(layout, archetype_id, seed, construction_year=None, reference_year=20
             zone("crown",0.,levels[crown],f.length,levels[-1],"crown")
             # Large color fields, not independent window-by-window random colors.
             cols=sorted(o.u+o.width/2 for o in f.openings if o.floor==1 and o.role=="window")
+            if len(cols)<4 and archetype_id in ("industrial_grid","sectional_entrances","stacked_frame","landmark_fins"):
+                center=(projection(f.start)+projection(f.end))*.5
+                t=(center-lo)/max(hi-lo,1e-8)
+                if low<=t<high:
+                    default="accent"
             if len(cols)>=4 and archetype_id not in ("horizontal_terraces","brick_deep_bays"):
                 step=max(2,s.group)
                 phase=stable(layout.building_id,seed,f.id,"a01-color-band")%2
@@ -112,7 +134,7 @@ def author(layout, archetype_id, seed, construction_year=None, reference_year=20
                 mid=max(base+1,nf//2)
                 if mid+1<crown:
                     zone("ribbon",0.,levels[mid],f.length,levels[mid+1],"accent")
-        rows[f.id]=dict(default=assignment("body"),zones=zones)
+        rows[f.id]=dict(default=assignment(default),zones=zones)
     intent=dict(schema=mg.SCHEMA,building_id=layout.building_id,
                 footprint_digest=layout.footprint_digest,use="apartments",
                 seed=seed,styles=styles,facades=rows,roof_finish="roof")

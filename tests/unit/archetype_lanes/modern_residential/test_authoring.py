@@ -34,6 +34,15 @@ class AuthoringTest(unittest.TestCase):
                         self.assertTrue(row["zones"])
                 self.assertNotIn("tier",a)
 
+    def test_segmented_macro_color_field(self):
+        points=tuple((x,0) for x in range(0,40,4))+tuple((40,y) for y in range(0,20,4))+tuple((x,20) for x in range(40,0,-4))+tuple((0,y) for y in range(20,0,-4))
+        fp=Footprint("segmented",points)
+        x,_,_=grammar.plan(fp,BY_ID["industrial_grid"],12,36.,set(),42)
+        a=author(x,"industrial_grid",42,2024)
+        finishes={f["default"]["finish"] for f in a["facades"].values()}
+        self.assertEqual(finishes,{"body","accent"})
+        self.assertEqual(a,author(x,"industrial_grid",42,2024))
+
     def test_occupied_nested_support(self):
         for aid in ("stacked_frame","horizontal_terraces","sectional_entrances"):
             p=propose(self.f,aid,12,36.)
