@@ -47,3 +47,41 @@ def test_fallback_preserves_all_bytes(reason):
     else:spec["geo"]["observations_osm"]["roof:colour"]="red"
     out,a=e.propose(spec,rs,enabled=True)
     assert a["status"]=="fallback" and out==rs
+
+
+def test_legacy_recipe_unchanged_schema_and_far_upper_conversion():
+    from pcg.archetype_lanes.hotels import entry_legacy as legacy
+    import numpy as np
+    spec,rs=fixture()
+    for t in ("Near","Lite"):
+        for p in rs[t]["plan"]["parts"]:
+            p["kind"]="detail";p.pop("surface_material")
+        shell=g.make_part("host","wall","wall",b.prism(Polygon([(0,0),(44,0),(44,12),(0,12)]),0,6.4),"shell")
+        shell.pop("surface_material")
+        rs[t]["plan"]["parts"].append(shell)
+        rs[t]["keys"].append(("host","wall",-1))
+    for t in e.TIERS:
+        rs[t]["plan"]["architecture"]["facades"][0]["openings"].append(
+            dict(id="upper",role="window" if t=="Far" else "balcony_door",floor=1,u=21.,z=3.37,width=1.6,height=2.2))
+    snapshot=deepcopy(rs);out,a=e.propose(spec,rs,enabled=True)
+    assert a["status"]=="candidate",a
+    assert rs==snapshot and out["Far"]==rs["Far"]
+    for t in ("Near","Lite"):
+        r=rs[t];f=out[t]
+        raw,_=b.encode(r,lambda p:"wall" if p["kind"]=="shell" else "concrete",quantized_normals=True)
+        changed,receipt=legacy.replay(raw,r,f,a["tiers"][t]["module"])
+        assert changed!=raw and len(changed)==len(raw)
+        assert receipt["exact_archived_reconstruction"] and receipt["unchanged_normals"]
+        assert f["plan"]["parts"][0]["kind"]=="detail" and "surface_material" not in f["plan"]["parts"][0]
+        bad=deepcopy(f);bad["plan"]["parts"][1]["uv"][0][0][0]+=.1
+        with pytest.raises(ValueError):legacy.replay(raw,r,bad,a["tiers"][t]["module"])
+        bad=deepcopy(r);bad["plan"]["parts"][0]["uv"][0][0][0]+=.1
+        with pytest.raises(ValueError):legacy.audit(raw,bad)
+
+def test_far_nonpermitted_aperture_change_rejected():
+    spec,rs=fixture()
+    for t in e.TIERS:
+        rs[t]["plan"]["architecture"]["facades"][0]["openings"].append(
+            dict(id="upper",role="window",floor=1,u=21. if t!="Far" else 22.,z=3.37,width=1.6,height=2.2))
+    out,a=e.propose(spec,rs,enabled=True)
+    assert a["status"]=="fallback" and out==rs
