@@ -109,7 +109,10 @@ def compile_plan(spec):
     f=Footprint(spec["building_id"],spec["footprint"]["exterior"],spec["footprint"].get("holes",()))
     a=g.BY_ID[spec["archetype"]]
     # Appearance metadata remains an offline research sidecar, not native ABI.
-    layout,_,_=g.plan(f,a,spec["floors"],spec["eave_m"],spec.get("party_edges",()),spec["seed"])
+    # The archived GIS JSON represents edge pairs as lists. Match the
+    # canonical exporter normalization before the grammar builds a set.
+    party=tuple(tuple(edge) for edge in spec.get("party_edges",()))
+    layout,_,_=g.plan(f,a,spec["floors"],spec["eave_m"],party,spec["seed"])
     opaque=build_intent(spec,layout)
     plan.update(office_opaque_material_intent=opaque,office_opaque_material_digest=material_digest(opaque),planned_triangles=counts,
                 office_appearance_intent=g.appearance_intent(f,a,spec["seed"],spec["geo"].get("construction_year")),
