@@ -24,12 +24,13 @@ class CutoutResult:
 def card(name, a,b,c,d):
     # Diagonal from (0,0) to (1,1) is precisely the triangulation diagonal.
     # This preserves the straight brace centerline in a tapered trapezoid.
-    v=[]
-    for ids in ((0,1,2),(0,2,3)):
-        pts=(a,b,c,d); uv=((0.,0.),(1.,0.),(1.,1.),(0.,1.))
-        n=unit(cross(sub(pts[ids[1]],pts[ids[0]]),sub(pts[ids[2]],pts[ids[0]])))
-        v.append(tuple(Vertex(pts[i],n,uv[i]) for i in ids))
-    return Primitive(ROLE,name,tuple(v))
+    pts=(a,b,c,d); uv=((0.,0.),(1.,0.),(1.,1.),(0.,1.))
+    n=unit(cross(sub(b,a),sub(c,a)))
+    # One analytic plane normal, same float32 bits at shared edge.
+    if abs(sum(x*y for x,y in zip(n,sub(d,a))))>1e-8:
+        raise ValueError("nonplanar cutout")
+    v=tuple(Vertex(pt,n,st) for pt,st in zip(pts,uv))
+    return Primitive(ROLE,name,((v[0],v[1],v[2]),(v[0],v[2],v[3])))
 
 def far_candidate(p:Plan, mode="hybrid")->CutoutResult:
     if p.spec.family not in ("CT02","CH03") or mode not in MODES:

@@ -5,7 +5,7 @@ from pcg.archetype_lanes.industrial_power.far_cutout import far_candidate,mask_b
 CASES={"CT02":((28,32),(55,44),(85,55)),"CH03":((30,5),(65,10),(110,18))}
 
 @pytest.mark.parametrize("family",CASES)
-def test_cutout_geometry(family):
+def test_cutout_geometry(family,capsys):
     for i,(h,d) in enumerate(CASES[family]):
         p=canonical_plan(ComponentSpec(f"synthetic/{family}/{i}",family,h,d,i))
         base=generate(p,"Far")
@@ -27,10 +27,11 @@ def test_cutout_geometry(family):
                 a,b,c=q.triangles[0]; aa,cc,dd=q.triangles[1]
                 assert a==aa and c==cc
                 assert (a.uv,b.uv,c.uv,dd.uv)==((0.,0.),(1.,0.),(1.,1.),(0.,1.))
-            print("A07_CUTOUT_RECEIPT "+json.dumps(dict(family=family,case=i,mode=mode,baseline=base.triangles,candidate=r.mesh.triangles,cards=r.cards,removed=r.removed_triangles,bytes=len(blob),baseline_bytes=len(encode(base)),sha256=hashlib.sha256(blob).hexdigest())))
+            with capsys.disabled():
+                print("\nA07_CUTOUT_RECEIPT "+json.dumps(dict(family=family,case=i,mode=mode,baseline=base.triangles,candidate=r.mesh.triangles,cards=r.cards,removed=r.removed_triangles,bytes=len(blob),baseline_bytes=len(encode(base)),sha256=hashlib.sha256(blob).hexdigest())))
 
 @pytest.mark.parametrize("mode",MODES)
-def test_shared_mask_and_dds(mode):
+def test_shared_mask_and_dds(mode,capsys):
     base=mask_base(mode); levels=mip_chain(base,SIZE)
     target=coverage(base)
     assert .04<target<.20
@@ -50,4 +51,16 @@ def test_shared_mask_and_dds(mode):
         assert actual==b"".join(level[y*n:(y+1)*n] for y in range(n-1,-1,-1))
         offset+=size
     assert offset==len(blob)
-    print("A07_MASK_RECEIPT "+json.dumps(dict(mode=mode,coverage=[coverage(x) for x in levels],sha256=hashlib.sha256(blob).hexdigest(),bytes=len(blob))))
+    with capsys.disabled():
+        print("\nA07_MASK_RECEIPT "+json.dumps(dict(mode=mode,coverage=[coverage(x) for x in levels],sha256=hashlib.sha256(blob).hexdigest(),bytes=len(blob))))
+
+def test_cutout_cook_actual_files(tmp_path):
+    from stage35.archetype_lanes.industrial_power.cook_cutout import cook
+    receipt=cook(tmp_path)
+    assert len(receipt["records"])==18 and len(receipt["masks"])==2
+    for row in receipt["records"]:
+        data=(tmp_path/row["file"]).read_bytes()
+        assert hashlib.sha256(data).hexdigest()==row["sha256"]
+        assert sum(len(v["indices"])//3 for v in decode(data).values())==row["triangles"]
+    for row in receipt["masks"].values():
+        assert hashlib.sha256((tmp_path/row["file"]).read_bytes()).hexdigest()==row["sha256"]
