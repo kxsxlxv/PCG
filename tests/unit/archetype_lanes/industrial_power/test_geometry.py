@@ -202,3 +202,15 @@ def test_reference_structure_bays_and_crowns():
                 assert sum(n.startswith("pedestal/") for n in names)==4
             # Keep fixture guard rather than growing the native triangle limit.
             assert m.triangles<=6000
+
+def test_crown_contact_at_top():
+    for family in ("CT01","CT02","CH01","CH02"):
+        for i,(h,d) in enumerate(CASES[family]):
+            p=canonical_plan(ComponentSpec(f"crown/{i}",family,h,d,i))
+            for tier in TIERS:
+                m=generate(p,tier)
+                body_name="body" if family=="CT01" else "cladding" if family=="CT02" else "shaft"
+                def radii(name):
+                    return [math.hypot(*v.position[:2]) for part in m.primitives if part.name==name+"/rim" for tri in part.triangles for v in tri if abs(v.position[2]-h)<1e-7]
+                shell_r,collar_r=radii(body_name),radii("crown")
+                assert min(shell_r)<min(collar_r)<max(shell_r)<max(collar_r)

@@ -262,7 +262,8 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         # Raised external crown band follows the upper silhouette and leaves the bore open.
         crown_h=min(.48,H*.008)
         crown_r=rs[-1][1]
-        ring("crown",concrete,H-crown_h,H,crown_r+min(.18,R*.006),p.thickness*.55)
+        crown_offset=min(.18,R*.006)
+        ring("crown",concrete,H-crown_h,H,crown_r+crown_offset,crown_offset+p.thickness*.65)
         # Keep the inlet rhythm legible from far away without retaining all Near beams.
         count=p.bays if idx<2 else max(12,p.bays//2)
         for j in range(count):
@@ -315,7 +316,8 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         ring("footing",concrete,0.,foot_h,R*1.008,max(.08,R*.12),n)
         lip_h=min(.35,H*.007)
         lip_r=rs[-1][1]
-        ring("crown",role,H-lip_h,H,lip_r+min(.10,R*.035),max(.025,p.thickness*.65),n)
+        lip_offset=min(.10,R*.035)
+        ring("crown",role,H-lip_h,H,lip_r+lip_offset,lip_offset+p.thickness*.65,n)
         if s.family=="CH02":
             for k in range(p.levels):
                 if idx==2 and k not in (0,p.levels-1): continue
