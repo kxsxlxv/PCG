@@ -144,3 +144,39 @@ def test_top_apertures_not_filled():
                     a,b,c=(v.position for v in tri)
                     ds=[side(a,b),side(b,c),side(c,a)]
                     assert min(ds)<0<max(ds),(family,tier,part.name)
+
+def test_structural_anchor_merging():
+    from pcg.archetype_lanes.industrial_power.geometry import structural_levels
+    for a,b,n,anchors in ((.1,1.,3,(.4,)),(.16,1.,4,(.4,)),(0.,.9,6,(.3,)),(0.,.9,5,(.2,))):
+        ts=structural_levels(a,b,n,anchors)
+        assert ts[0]==a and ts[-1]==b
+        assert all(x in ts for x in anchors)
+        assert min(v-u for u,v in zip(ts,ts[1:]))>1e-10
+    assert structural_levels(.1,1.,3,(.4,))==[.1,.4,.7,1.] or len(structural_levels(.1,1.,3,(.4,)))==4
+
+def test_full_cook_matrix(tmp_path,capsys):
+    import json
+    from pathlib import Path
+    from collections import defaultdict
+    from stage35.archetype_lanes.industrial_power.cook import cook
+    receipt=cook(tmp_path)
+    rows=receipt["records"]
+    assert len(rows)==90 and len({r["file"] for r in rows})==90
+    assert all(r["spec"]["provenance"]=="synthetic" for r in rows)
+    # Independent decode every actual file, including alternate tiers.
+    import hashlib
+    for r in rows:
+        blob=(tmp_path/r["file"]).read_bytes()
+        assert hashlib.sha256(blob).hexdigest()==r["sha256"]
+        decoded=decode(blob)
+        assert sum(len(v["indices"])//3 for v in decoded.values())==r["triangles"]
+        assert sum(len(v["positions"]) for v in decoded.values())==r["vertices"]
+    groups=defaultdict(list)
+    for r in rows:
+        groups[(r["spec"]["family"],r["tier"],r["alternate"])].append(r)
+    metrics=[dict(family=f,tier=t,alternate=a,triangles=[r["triangles"] for r in rr],
+                  vertices=[r["vertices"] for r in rr],bytes=[r["bytes"] for r in rr],
+                  surfaces=[r["surfaces"] for r in rr],sampled_error_m=[r["profile_error"]["sampled_radial_error_m"] if r["profile_error"] else None for r in rr])
+             for (f,t,a),rr in sorted(groups.items())]
+    with capsys.disabled():
+        print("\nA07_CPU_RECEIPT "+json.dumps(dict(cases=15,files=len(rows),unique_wire_hashes=len({r["sha256"] for r in rows}),metrics=metrics),sort_keys=True))

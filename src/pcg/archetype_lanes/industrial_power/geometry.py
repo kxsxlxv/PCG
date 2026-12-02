@@ -217,6 +217,20 @@ def sample_profile(p, tier, alternate=False):
     return tuple((t*p.spec.height,*radius_slope(p,t)) for t in ts)
 
 
+def structural_levels(a,b,count,anchors):
+    """Snap numerical duplicates to exact architectural anchors, not beam culling."""
+    if not a<b or count<1 or any(not a<=x<=b for x in anchors):
+        raise ValueError("structural levels")
+    fixed=tuple(sorted(set((a,b,*anchors))))
+    if any(v-u<1e-10 for u,v in zip(fixed,fixed[1:])):
+        raise ValueError("conflicting mandatory anchors")
+    candidates=[a+(b-a)*i/count for i in range(1,count)]
+    levels=sorted((*fixed,*(x for x in candidates if all(abs(x-y)>1e-10 for y in fixed))))
+    if any(v-u<1e-10 for u,v in zip(levels,levels[1:])):
+        raise ValueError("degenerate level interval")
+    return levels
+
+
 def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
     if tier not in TIERS: raise ValueError("tier")
     if type(alternate) is not bool: raise ValueError("alternate")
@@ -251,7 +265,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         add_shell("cladding",clad,rs,p.thickness,N)
         collar_h=H*p.intake*.12
         ring("basin",concrete,0.,collar_h,R,R*.04,N)
-        ts=sorted(set([p.intake+(1-p.intake)*i/p.levels for i in range(p.levels+1)]+[.4,1.]))
+        ts=structural_levels(p.intake,1.,p.levels,(.4,))
         # ring vertices inset from maximum footprint; braces overlap node joints only.
         w=R*.023
         def node(t,j):
@@ -291,7 +305,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         N=4
         w=R*.075
         top=H*.90
-        ts=sorted(set([.90*i/p.levels for i in range(p.levels+1)]+[.20]))
+        ts=structural_levels(0.,.90,p.levels,(.20,))
         def node(t,j): return polar(radius_slope(p,t)[0],TAU*(j%N)/N,H*t)
         for j in range(N):
             for k,(a,b) in enumerate(zip(ts,ts[1:])):
