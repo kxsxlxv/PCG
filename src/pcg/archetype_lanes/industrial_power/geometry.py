@@ -271,7 +271,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
             # Axis-aligned lower face and upper face kept at exact z with vertical piers;
             # staggered V option deferred until tilted end clipping can be audited.
             r=rs[0][1]-p.thickness*.5
-            bar(f"pier/{j}",concrete,polar(r,angle,0.),polar(r,angle,H*p.intake),R*.054)
+            bar(f"pier/{j}",concrete,polar(r,angle,0.),polar(r,angle,H*p.intake),R*.043)
     elif s.family=="CT02":
         # Cladding is polygonal and coincides with canonical structural bays.
         N=p.bays
