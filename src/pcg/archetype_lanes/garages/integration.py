@@ -8,6 +8,7 @@ from pcg.adler import AdlerArchetype, BY_ID
 from . import design
 from shapely.geometry import Polygon
 import math
+from dataclasses import replace
 
 
 def _design(spec, footprint):
@@ -26,6 +27,28 @@ def _design(spec, footprint):
     return d
 
 
+# Private, coordinator-approved experiment. No default dispatch, no GIS tag
+# mutation. Restrict exact two audited footprint/party/height/edge contracts.
+_PAIR_FRONT = {
+    "osm:way:1264980545": ("54bfb22af45ab136f25aeb9e570f525cd0526bda6836876f699441a35f34e697", (0,1), ((0,0),(0,3))),
+    "osm:way:1264980546": ("ca7e7d0c6c734b3e5f8f0f35aea15b3caffccefcdafe714c48e4bbb95f1eb0cf", (0,3), ((0,0),(0,1))),
+}
+def _paired_front(spec, footprint):
+    if "a05_paired_front_v1" not in spec:
+        return None
+    pin=_PAIR_FRONT.get(spec["building_id"])
+    if pin is None:
+        raise ValueError("A05 paired front outside approved scope")
+    digest,edge,party=pin
+    if (spec["a05_paired_front_v1"] != {"audit":46839178896,"edge":list(edge)}
+        or footprint.digest()!=digest or spec.get("use")!="garage"
+        or spec.get("floors")!=1 or spec.get("roof")!="flat"
+        or spec.get("eave_m")!=2.7 or spec.get("top_m")!=2.7
+        or tuple(sorted(map(tuple,spec.get("party_edges",()))))!=party
+        or (spec.get("geo") or {}).get("observations_osm")!={"building":"garages","building:levels":"1"}):
+        raise ValueError("A05 paired front exact audited input mismatch")
+    return edge
+
 def resolve(spec, footprint):
     d=_design(spec,footprint)
     a=BY_ID.get(spec["archetype"])
@@ -36,12 +59,23 @@ def resolve(spec, footprint):
 
 def plan(spec, footprint, archetype, party):
     d=_design(spec,footprint)
-    return design.plan(footprint,d,spec["floors"],spec["eave_m"],party,spec["seed"])
+    layout,front,overrides=design.plan(footprint,d,spec["floors"],spec["eave_m"],party,spec["seed"])
+    selected=_paired_front(spec,footprint)
+    if selected is not None:
+        if any(fc.openings for fc in layout.facades):
+            raise ValueError("A05 paired front must preserve blank shell")
+        front=selected
+    return layout,front,overrides
 
 
 def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacles):
     d=_design(spec,footprint)
     year=(spec.get("geo") or {}).get("construction_year")
+    selected=_paired_front(spec,footprint)
+    if selected is not None:
+        if front!=selected:
+            raise ValueError("A05 paired front mismatch")
+        d=replace(d,subtype="garage_single")
     gates=design.gates(footprint,layout,front,d,spec["seed"],year)
     modules=design.attachments(footprint,layout,front,d,spec["seed"],actual_roof,
                                spec["eave_m"],spec["observed_height"],obstacles,year)

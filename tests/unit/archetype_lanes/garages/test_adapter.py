@@ -70,6 +70,19 @@ class AdapterTests(unittest.TestCase):
                 self.assertLessEqual(shell_cost+sum(m["tris"] for m in b["modules"]),600)
                 self.assertLessEqual(shell_cost+sum(m["tris"] for m in b["lite_modules"]),200)
 
+    def test_paired_front_no_default_and_wrong_scope(self):
+        spec=json.loads(CASES.read_text(encoding="utf-8"))[0]
+        fp=Footprint(spec["building_id"],spec["footprint"]["exterior"],spec["footprint"]["holes"])
+        self.assertIsNone(integration._paired_front(spec,fp))
+        original=export_plan(spec)
+        self.assertEqual(original,export_plan(spec))
+        spec["a05_paired_front_v1"]={"audit":46839178896,"edge":[0,1]}
+        with self.assertRaisesRegex(ValueError,"outside approved scope"):
+            export_plan(spec)
+        spec["building_id"]="osm:way:1264980545"
+        with self.assertRaisesRegex(ValueError,"exact audited input mismatch"):
+            export_plan(spec)
+
     def test_parking_cannot_use_solid_shell(self):
         spec=json.loads(CASES.read_text(encoding="utf-8"))[0]
         for tags in ({"building":"parking","parking":"multi-storey"},{"building":"garage","parking":"surface"},{"building":"garage","building:part":"yes"}):
