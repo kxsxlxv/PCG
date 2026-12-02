@@ -241,5 +241,7 @@ def test_centered_lattice_pedestals():
             for j in range(4):
                 def center(name):
                     pts=[v.position for q in m.primitives if q.name==name for tri in q.triangles for v in tri]
-                    return tuple((min(x[k] for x in pts)+max(x[k] for x in pts))*.5 for k in (0,1))
+                    z0=min(x[2] for x in pts)
+                    cap={x for x in pts if abs(x[2]-z0)<1e-8}
+                    return tuple(sum(x[k] for x in cap)/len(cap) for k in (0,1))
                 assert center(f"pedestal/{j}")==pytest.approx(center(f"shoe/{j}"),abs=1e-8)
