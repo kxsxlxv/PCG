@@ -24,6 +24,20 @@ class OfficePlan(unittest.TestCase):
         self.assertGreater(plan["planned_triangles"]["Near"],plan["planned_triangles"]["Far"])
         self.assertLessEqual(max(v[2] for v in plan["shell"]["vertices"]),spec["top_m"])
         self.assertTrue(all(m["Z"]<=spec["top_m"] for m in plan["modules"]))
+    def test_serialized_party_edges_preserve_plan(self):
+        import json
+        spec=self.spec("modern_ribbon")
+        serialized=json.loads(json.dumps(spec))
+        original=json.dumps(serialized,sort_keys=True)
+        a=compile_plan(spec)
+        b=compile_plan(serialized)
+        self.assertEqual(json.loads(json.dumps(a)),json.loads(json.dumps(b)))
+        self.assertEqual(original,json.dumps(serialized,sort_keys=True))
+        for key in ("facades","lite_facades","far_facades"):
+            party=[f for f in b[key] if f["party"]]
+            self.assertEqual(len(party),1)
+            self.assertEqual(party[0]["id"],spec["building_id"]+":facade:0:1")
+            self.assertFalse(party[0]["openings"])
     def test_adapter_direct_and_control(self):
         from stage35.adler_plan import export_adler
         from stage35.plan_export import skeleton_roof_shell
