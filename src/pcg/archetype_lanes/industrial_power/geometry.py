@@ -231,6 +231,14 @@ def structural_levels(a,b,count,anchors):
     return levels
 
 
+def panel_levels(a,kink,b,count):
+    """Allocate whole bays to each straight profile section; no extra sliver bay."""
+    if not a<kink<b or count<2: raise ValueError("panel levels")
+    low=max(1,min(count-1,round(count*(kink-a)/(b-a))))
+    high=count-low
+    return [a+(kink-a)*i/low for i in range(low)]+[kink+(b-kink)*i/high for i in range(high)]+[b]
+
+
 def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
     if tier not in TIERS: raise ValueError("tier")
     if type(alternate) is not bool: raise ValueError("alternate")
@@ -249,23 +257,32 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         rs=sample_profile(p,tier,alternate)
         add_shell("body",concrete,rs,p.thickness)
         # collar around basin; open intake between collar and shell
-        collar_h=H*p.intake*.14
-        ring("basin",concrete,0.,collar_h,R,max(.18,R*.035))
-        count=p.bays if idx<2 else p.bays//2
+        collar_h=H*p.intake*.25
+        ring("basin",concrete,0.,collar_h,R,max(.18,R*.055))
+        # Raised external crown band follows the upper silhouette and leaves the bore open.
+        crown_h=min(.48,H*.008)
+        crown_r=rs[-1][1]
+        ring("crown",concrete,H-crown_h,H,crown_r+min(.18,R*.006),p.thickness*.55)
+        # Keep the inlet rhythm legible from far away without retaining all Near beams.
+        count=p.bays if idx<2 else max(12,p.bays//2)
         for j in range(count):
             angle=TAU*j/count
             # Axis-aligned lower face and upper face kept at exact z with vertical piers;
             # staggered V option deferred until tilted end clipping can be audited.
             r=rs[0][1]-p.thickness*.5
-            bar(f"pier/{j}",concrete,polar(r,angle,0.),polar(r,angle,H*p.intake),R*.043)
+            bar(f"pier/{j}",concrete,polar(r,angle,0.),polar(r,angle,H*p.intake),R*.054)
     elif s.family=="CT02":
         # Cladding is polygonal and coincides with canonical structural bays.
         N=p.bays
         rs=sample_profile(p,tier,alternate)
         add_shell("cladding",clad,rs,p.thickness,N)
-        collar_h=H*p.intake*.12
-        ring("basin",concrete,0.,collar_h,R,R*.04,N)
-        ts=structural_levels(p.intake,1.,p.levels,(.4,))
+        collar_h=H*p.intake*.27
+        ring("basin",concrete,0.,collar_h,R,R*.055,N)
+        # Crown flashing and base band are polygonal like the actual cladding.
+        top_r=rs[-1][1]
+        ring("crown",clad,H-min(.35,H*.007),H,top_r+R*.009,R*.018,N)
+        level_count=p.levels if idx<2 or alternate else max(3,p.levels-2)
+        ts=panel_levels(p.intake,.4,1.,level_count)
         # ring vertices inset from maximum footprint; braces overlap node joints only.
         w=R*.023
         def node(t,j):
@@ -275,7 +292,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
             # vertical segment at ground to maintain exact bbox, then structural ribs
             q=node(p.intake,j)
             a=(q[0],q[1],0.)
-            bar(f"support/{j}",steel,a,q,w)
+            bar(f"support/{j}",steel,a,q,w*1.35)
             for k,(t,u) in enumerate(zip(ts,ts[1:])):
                 bar(f"rib/{j}/{k}",steel,node(t,j),node(u,j),w)
                 bar(f"brace/{j}/{k}",steel,node(t,j),node(u,j+1),w*.60)
@@ -293,6 +310,12 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         # Real annular lip, inside aligned with body bore; avoid coincident inner wall.
         # Add separate raised collars outside the continuous shaft with a small radial gap
         # only for visual flange geometry. Lip geometry itself is body rim.
+        # Low annular plinth stays inside original footprint, with shaft embedded.
+        foot_h=min(.65,H*.012)
+        ring("footing",concrete,0.,foot_h,R*1.008,max(.08,R*.12),n)
+        lip_h=min(.35,H*.007)
+        lip_r=rs[-1][1]
+        ring("crown",role,H-lip_h,H,lip_r+min(.10,R*.035),max(.025,p.thickness*.65),n)
         if s.family=="CH02":
             for k in range(p.levels):
                 if idx==2 and k not in (0,p.levels-1): continue
@@ -315,6 +338,9 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
                     z=min(y[2]*.25,w)
                     shoe=(x[0],x[1],z)
                     bar(f"shoe/{j}",steel,x,shoe,w)
+                    # Visible pedestal at each leg, contained in the surveyed envelope.
+                    pad=polar(R*.90,TAU*j/N,0.)
+                    bar(f"pedestal/{j}",concrete,pad,(pad[0],pad[1],min(.35,H*.01)),w*1.6,4)
                     x=shoe
                 bar(f"leg/{j}/{k}",steel,x,y,w)
                 bar(f"brace/{j}/{k}",steel,(x[0],x[1],x[2]+(w if k==0 else 0.)),node(b,j+1),w*.45)

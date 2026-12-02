@@ -180,3 +180,25 @@ def test_full_cook_matrix(tmp_path,capsys):
              for (f,t,a),rr in sorted(groups.items())]
     with capsys.disabled():
         print("\nA07_CPU_RECEIPT "+json.dumps(dict(cases=15,files=len(rows),unique_wire_hashes=len({r["sha256"] for r in rows}),metrics=metrics),sort_keys=True))
+
+def test_reference_structure_bays_and_crowns():
+    from pcg.archetype_lanes.industrial_power.geometry import panel_levels
+    for a in (.12,.16,.19):
+        for count in (3,4,5,6):
+            ts=panel_levels(a,.4,1.,count)
+            assert len(ts)==count+1 and .4 in ts and ts[0]==a and ts[-1]==1.
+            assert min(v-u for u,v in zip(ts,ts[1:]))>.07
+    for family in CASES:
+        h,d=CASES[family][1]
+        p=canonical_plan(ComponentSpec("reference-upgrade",family,h,d,5))
+        for tier in TIERS:
+            m=generate(p,tier)
+            names={part.name for part in m.primitives}
+            if family!="CH03":
+                assert {"crown/outer","crown/inner","crown/rim"}<=names
+            if family.startswith("CH") and family!="CH03":
+                assert {"footing/outer","footing/inner","footing/rim"}<=names
+            if family=="CH03":
+                assert sum(n.startswith("pedestal/") for n in names)==4
+            # Keep fixture guard rather than growing the native triangle limit.
+            assert m.triangles<=6000
