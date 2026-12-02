@@ -206,6 +206,22 @@ def beam(name,role,a,b,width,n=4):
     return Primitive(role,name,tuple(tris))
 
 
+def box(name,role,center,size):
+    """Metric rectangular solid, 12 triangles, independent face UV bases."""
+    if any(v<=0 for v in size): raise ValueError("box size")
+    x,y,z=center; a,b,c=(v/2 for v in size)
+    pts=((x-a,y-b,z-c),(x+a,y-b,z-c),(x+a,y+b,z-c),(x-a,y+b,z-c),
+         (x-a,y-b,z+c),(x+a,y-b,z+c),(x+a,y+b,z+c),(x-a,y+b,z+c))
+    tris=[]
+    for ids in ((3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)):
+        ps=[pts[i] for i in ids]
+        u=unit(sub(ps[1],ps[0])); nn=unit(cross(sub(ps[1],ps[0]),sub(ps[2],ps[0])))
+        v=cross(nn,u)
+        q=[Vertex(p,nn,(dot(sub(p,ps[0]),u),dot(sub(p,ps[0]),v))) for p in ps]
+        tris.extend(((q[0],q[1],q[2]),(q[0],q[2],q[3])))
+    return Primitive(role,name,tuple(tris))
+
+
 def sample_profile(p, tier, alternate=False):
     """Retain every anchor. CT01 split around throat, others keep section breaks."""
     spans=({"Near":(7,4),"Lite":(4,2),"Far":(2,1)} if p.spec.family=="CT01" else {"Near":(1,)*3,"Lite":(1,)*3,"Far":(1,)*3})[tier]
@@ -253,6 +269,20 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         add_shell(name,role,((z0,r,0.),(z1,r,0.)),thick,N,role)
     def bar(name,role,a,b,w,N=None):
         prim.append(beam(name,role,a,b,w,(4 if idx<2 or alternate else 3) if N is None else N))
+    def fill_deck(N):
+        # Visual fill-pack surrogate, not a structural or thermodynamic model:
+        # spaced slats on an annular support inside the intake, never cap the mouth.
+        rr=R*.78
+        z=H*p.intake*.72
+        depth=min(.38,H*.007)
+        count=(16,10,5)[idx]
+        ring("fill_perimeter",inner,z-depth*.5,z+depth*.5,rr+R*.012,rr*.08,N)
+        pitch=2*rr/count
+        width=pitch*.76
+        for j in range(count):
+            y=-rr+pitch*(j+.5)
+            half=math.sqrt(max(0.,rr*rr-(abs(y)+width*.5)**2))
+            prim.append(box(f"fill_slats/{j}",inner,(0.,y,z),(2*half,width,depth*.72)))
     if s.family=="CT01":
         rs=sample_profile(p,tier,alternate)
         add_shell("body",concrete,rs,p.thickness)
@@ -272,6 +302,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
             # staggered V option deferred until tilted end clipping can be audited.
             r=rs[0][1]-p.thickness*.5
             bar(f"pier/{j}",concrete,polar(r,angle,0.),polar(r,angle,H*p.intake),R*.043)
+        fill_deck(n)
     elif s.family=="CT02":
         # Cladding is polygonal and coincides with canonical structural bays.
         N=p.bays
@@ -304,6 +335,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
                 # (final output clips below in bounded helper; centerline envelope preserved).
                 if idx==2 and not alternate and k not in (0,len(ts)-1) and k%2: continue
                 bar(f"belt/{j}/{k}",steel,node(t,j),node(t,j+1),w*.85)
+        fill_deck(N)
     elif s.family in ("CH01","CH02"):
         role=concrete if s.family=="CH01" else steel
         rs=sample_profile(p,tier,alternate)
@@ -341,8 +373,9 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
                     shoe=(x[0],x[1],z)
                     bar(f"shoe/{j}",steel,x,shoe,w)
                     # Visible pedestal at each leg, contained in the surveyed envelope.
-                    pad=polar(R*.90,TAU*j/N,0.)
-                    bar(f"pedestal/{j}",concrete,pad,(pad[0],pad[1],min(.35,H*.01)),w*1.6,4)
+                    pad_h=min(.35,H*.01)
+                    sx,sy=(R*.10,R*.15) if j%2==0 else (R*.15,R*.10)
+                    prim.append(box(f"pedestal/{j}",concrete,(x[0],x[1],pad_h*.5),(sx,sy,pad_h)))
                     x=shoe
                 bar(f"leg/{j}/{k}",steel,x,y,w)
                 bar(f"brace/{j}/{k}",steel,(x[0],x[1],x[2]+(w if k==0 else 0.)),node(b,j+1),w*.45)

@@ -215,3 +215,31 @@ def test_crown_contact_at_top():
                     return [math.hypot(*v.position[:2]) for part in m.primitives if part.name==name+"/rim" for tri in part.triangles for v in tri if abs(v.position[2]-top)<1e-7]
                 shell_r,collar_r=radii(body_name),radii("crown")
                 assert min(shell_r)<min(collar_r)<max(shell_r)<max(collar_r)
+
+@pytest.mark.parametrize("family",("CT01","CT02"))
+def test_fill_deck_porosity_and_clear_mouth(family):
+    for i,(h,d) in enumerate(CASES[family]):
+        p=canonical_plan(ComponentSpec(f"fill/{i}",family,h,d,i))
+        for tier,count in zip(TIERS,(16,10,5)):
+            m=generate(p,tier)
+            slats=[q for q in m.primitives if q.name.startswith("fill_slats/")]
+            assert len(slats)==count
+            intervals=[]
+            for q in slats:
+                pts=[v.position for tri in q.triangles for v in tri]
+                assert max(z for x,y,z in pts)<h*p.intake
+                assert max(math.hypot(x,y) for x,y,z in pts)<=d*.39+1e-8
+                intervals.append((min(y for x,y,z in pts),max(y for x,y,z in pts)))
+            assert all(b<c for (a,b),(c,d) in zip(intervals,intervals[1:]))
+            assert sum(b-a for a,b in intervals)/(p.spec.diameter*.78)==pytest.approx(.76)
+
+def test_centered_lattice_pedestals():
+    for i,(h,d) in enumerate(CASES["CH03"]):
+        p=canonical_plan(ComponentSpec(f"pads/{i}","CH03",h,d,i))
+        for tier in TIERS:
+            m=generate(p,tier)
+            for j in range(4):
+                def center(name):
+                    pts=[v.position for q in m.primitives if q.name==name for tri in q.triangles for v in tri]
+                    return tuple((min(x[k] for x in pts)+max(x[k] for x in pts))*.5 for k in (0,1))
+                assert center(f"pedestal/{j}")==pytest.approx(center(f"shoe/{j}"),abs=1e-8)
