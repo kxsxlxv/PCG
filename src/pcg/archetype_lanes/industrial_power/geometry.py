@@ -263,7 +263,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         crown_h=min(.48,H*.008)
         crown_r=rs[-1][1]
         crown_offset=min(.18,R*.006)
-        ring("crown",concrete,H-crown_h,H,crown_r+crown_offset,crown_offset+p.thickness*.65)
+        ring("crown",concrete,H-crown_h,H-.015,crown_r+crown_offset,crown_offset+p.thickness*.65)
         # Keep the inlet rhythm legible from far away without retaining all Near beams.
         count=p.bays if idx<2 else max(12,p.bays//2)
         for j in range(count):
@@ -281,7 +281,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         ring("basin",concrete,0.,collar_h,R,R*.055,N)
         # Crown flashing and base band are polygonal like the actual cladding.
         top_r=rs[-1][1]
-        ring("crown",clad,H-min(.35,H*.007),H,top_r+R*.009,R*.018,N)
+        ring("crown",clad,H-min(.35,H*.007),H-.015,top_r+R*.009,R*.009+p.thickness*.65,N)
         level_count=p.levels if idx<2 or alternate else max(3,p.levels-2)
         ts=panel_levels(p.intake,.4,1.,level_count)
         # ring vertices inset from maximum footprint; braces overlap node joints only.
@@ -317,7 +317,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
         lip_h=min(.35,H*.007)
         lip_r=rs[-1][1]
         lip_offset=min(.10,R*.035)
-        ring("crown",role,H-lip_h,H,lip_r+lip_offset,lip_offset+p.thickness*.65,n)
+        ring("crown",role,H-lip_h,H-.015,lip_r+lip_offset,lip_offset+p.thickness*.65,n)
         if s.family=="CH02":
             for k in range(p.levels):
                 if idx==2 and k not in (0,p.levels-1): continue

@@ -211,6 +211,7 @@ def test_crown_contact_at_top():
                 m=generate(p,tier)
                 body_name="body" if family=="CT01" else "cladding" if family=="CT02" else "shaft"
                 def radii(name):
-                    return [math.hypot(*v.position[:2]) for part in m.primitives if part.name==name+"/rim" for tri in part.triangles for v in tri if abs(v.position[2]-h)<1e-7]
+                    top=h-.015 if name=="crown" else h
+                    return [math.hypot(*v.position[:2]) for part in m.primitives if part.name==name+"/rim" for tri in part.triangles for v in tri if abs(v.position[2]-top)<1e-7]
                 shell_r,collar_r=radii(body_name),radii("crown")
                 assert min(shell_r)<min(collar_r)<max(shell_r)<max(collar_r)
