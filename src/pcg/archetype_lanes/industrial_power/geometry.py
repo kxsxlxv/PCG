@@ -191,16 +191,18 @@ def beam(name,role,a,b,width,n=4):
     rad=width/math.sqrt(2) if n==4 else width/math.sqrt(3)
     rings=[tuple(add(c,add(mul(u,rad*math.cos(TAU*i/n)),mul(v,rad*math.sin(TAU*i/n)))) for i in range(n)) for c in (a,b)]
     tris=[]
-    def face(x,y,z):
+    def face(points):
+        # Shared UV basis for both triangles of a quad or a cap fan.
+        x,y,z=points[:3]
         nn=unit(cross(sub(y,x),sub(z,x)))
-        # planar metric UV derived from face basis, not degenerate constant UV.
         tangent=unit(sub(y,x)); bitan=cross(nn,tangent)
-        return tuple(Vertex(q,nn,(dot(sub(q,x),tangent),dot(sub(q,x),bitan))) for q in (x,y,z))
+        verts=[Vertex(q,nn,(dot(sub(q,x),tangent),dot(sub(q,x),bitan))) for q in points]
+        return [(verts[0],verts[i],verts[i+1]) for i in range(1,len(verts)-1)]
     for i in range(n):
-        j=(i+1)%n; x,y,z,w=rings[0][i],rings[0][j],rings[1][j],rings[1][i]
-        tris.extend((face(x,y,z),face(x,z,w)))
-    for i in range(1,n-1):
-        tris.extend((face(rings[0][0],rings[0][i+1],rings[0][i]),face(rings[1][0],rings[1][i],rings[1][i+1])))
+        j=(i+1)%n
+        tris.extend(face((rings[0][i],rings[0][j],rings[1][j],rings[1][i])))
+    tris.extend(face(tuple(reversed(rings[0]))))
+    tris.extend(face(rings[1]))
     return Primitive(role,name,tuple(tris))
 
 
@@ -228,7 +230,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
     def ring(name,role,z0,z1,r,thick,N=n):
         add_shell(name,role,((z0,r,0.),(z1,r,0.)),thick,N,role)
     def bar(name,role,a,b,w,N=None):
-        prim.append(beam(name,role,a,b,w,(4 if idx<2 else 3) if N is None else N))
+        prim.append(beam(name,role,a,b,w,(4 if idx<2 or alternate else 3) if N is None else N))
     if s.family=="CT01":
         rs=sample_profile(p,tier,alternate)
         add_shell("body",concrete,rs,p.thickness)
@@ -240,7 +242,7 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
             angle=TAU*j/count
             # Axis-aligned lower face and upper face kept at exact z with vertical piers;
             # staggered V option deferred until tilted end clipping can be audited.
-            r=R*.94
+            r=rs[0][1]-p.thickness*.5
             bar(f"pier/{j}",concrete,polar(r,angle,0.),polar(r,angle,H*p.intake),R*.043)
     elif s.family=="CT02":
         # Cladding is polygonal and coincides with canonical structural bays.
@@ -263,12 +265,12 @@ def generate(p:Plan,tier:str, *, alternate=False) -> Mesh:
             for k,(t,u) in enumerate(zip(ts,ts[1:])):
                 bar(f"rib/{j}/{k}",steel,node(t,j),node(u,j),w)
                 bar(f"brace/{j}/{k}",steel,node(t,j),node(u,j+1),w*.60)
-                if idx==0:
+                if idx==0 or (alternate and idx==1):
                     bar(f"cross/{j}/{k}",steel,node(t,j+1),node(u,j),w*.60)
             for k,t in enumerate(ts):
                 # move top ring/brace centers below height so end cross sections never protrude
                 # (final output clips below in bounded helper; centerline envelope preserved).
-                if idx==2 and k not in (0,len(ts)-1) and k%2: continue
+                if idx==2 and not alternate and k not in (0,len(ts)-1) and k%2: continue
                 bar(f"belt/{j}/{k}",steel,node(t,j),node(t,j+1),w*.85)
     elif s.family in ("CH01","CH02"):
         role=concrete if s.family=="CH01" else steel

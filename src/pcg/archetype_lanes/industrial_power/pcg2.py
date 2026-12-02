@@ -56,6 +56,15 @@ def decode(data:bytes):
         if any(i<0 or i>=vc for i in inds): raise ValueError("index")
         for a,b,c in zip(inds[::3],inds[1::3],inds[2::3]):
             if len({a,b,c})!=3: raise ValueError("degenerate index")
+            A,B,C=pos[a],pos[b],pos[c]
+            u=tuple(B[j]-A[j] for j in range(3)); v=tuple(C[j]-A[j] for j in range(3))
+            normal=(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
+            if sum(x*x for x in normal)<=1e-16: raise ValueError("degenerate wire triangle")
+            if any(sum(x*y for x,y in zip(normal,normals[k]))<=0 for k in (a,b,c)):
+                raise ValueError("wire normal orientation")
+            a0,b0,c0=uv[a],uv[b],uv[c]
+            area=(b0[0]-a0[0])*(c0[1]-a0[1])-(b0[1]-a0[1])*(c0[0]-a0[0])
+            if abs(area)<=1e-12: raise ValueError("degenerate wire UV")
         rows[name]={"positions":pos,"normals":normals,"uv":uv,"layout":layout,"indices":inds}
     if cursor!=len(data): raise ValueError("trailing bytes")
     return rows

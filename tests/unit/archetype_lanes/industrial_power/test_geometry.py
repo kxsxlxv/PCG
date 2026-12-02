@@ -96,3 +96,51 @@ def test_decoder_corruption():
     b=encode(generate(canonical_plan(s),"Far"))
     for data in (b[:5],b[:-1],b+b"x",b"PCG1"+b[4:]):
         with pytest.raises(ValueError): decode(data)
+
+def test_ct01_support_contact_and_lod_error():
+    from pcg.archetype_lanes.industrial_power.audit import rotational_error
+    for i,(h,d) in enumerate(CASES["CT01"]):
+        p=canonical_plan(ComponentSpec(f"synthetic/contact/{i}","CT01",h,d,i))
+        R=p.profile[0][1]; inner=R-p.thickness; top=h*p.intake
+        prev=0.
+        for tier in TIERS:
+            m=generate(p,tier)
+            # every pier reaches the body lip and spans its radial centerline.
+            for part in m.primitives:
+                if not part.name.startswith("pier/"): continue
+                pts={key(v.position) for tri in part.triangles for v in tri if abs(v.position[2]-top)<1e-7}
+                assert len(pts)>=3
+                r=math.hypot(sum(x[0] for x in pts)/len(pts),sum(x[1] for x in pts)/len(pts))
+                assert inner < r < R
+                assert min(math.hypot(x[0],x[1]) for x in pts)<R
+                assert max(math.hypot(x[0],x[1]) for x in pts)>inner
+            e=rotational_error(p,tier)["sampled_radial_error_m"]
+            assert e>=prev
+            prev=e
+            assert rotational_error(p,tier,True)["sampled_radial_error_m"]<=e+1e-9
+
+@pytest.mark.parametrize("family",CASES)
+def test_alternate_mesh_is_distinct(family):
+    h,d=CASES[family][1]
+    p=canonical_plan(ComponentSpec("alternate",family,h,d,4))
+    m=generate(p,"Far"); a=generate(p,"Far",alternate=True)
+    assert encode(m)!=encode(a)
+    assert a.triangles>m.triangles
+
+def test_top_apertures_not_filled():
+    for family,ds in CASES.items():
+        h,d=ds[1]; p=canonical_plan(ComponentSpec("aperture",family,h,d,5))
+        for tier in TIERS:
+            m=generate(p,tier)
+            for part in m.primitives:
+                if not (part.name in ("body/rim","cladding/rim","shaft/rim") or
+                       (part.name.startswith("flue/") and part.name.endswith("/rim"))): continue
+                tris=[tri for tri in part.triangles if all(abs(v.position[2]-h)<1e-7 for v in tri)]
+                pts=set(key(v.position) for tri in tris for v in tri)
+                center=tuple(sum(v[i] for v in pts)/len(pts) for i in (0,1))
+                def side(a,b):
+                    return (b[0]-a[0])*(center[1]-a[1])-(b[1]-a[1])*(center[0]-a[0])
+                for tri in tris:
+                    a,b,c=(v.position for v in tri)
+                    ds=[side(a,b),side(b,c),side(c,a)]
+                    assert min(ds)<0<max(ds),(family,tier,part.name)
