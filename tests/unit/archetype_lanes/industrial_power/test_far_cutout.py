@@ -1,0 +1,53 @@
+import hashlib,math,struct,json
+import pytest
+from pcg.archetype_lanes.industrial_power import ComponentSpec,canonical_plan,generate,encode,decode
+from pcg.archetype_lanes.industrial_power.far_cutout import far_candidate,mask_base,mip_chain,coverage,dds,ROLE,MODES,SIZE,mask_at
+CASES={"CT02":((28,32),(55,44),(85,55)),"CH03":((30,5),(65,10),(110,18))}
+
+@pytest.mark.parametrize("family",CASES)
+def test_cutout_geometry(family):
+    for i,(h,d) in enumerate(CASES[family]):
+        p=canonical_plan(ComponentSpec(f"synthetic/{family}/{i}",family,h,d,i))
+        base=generate(p,"Far")
+        for mode in MODES:
+            r=far_candidate(p,mode)
+            blob=encode(r.mesh); decoded=decode(blob)
+            assert blob==encode(far_candidate(p,mode).mesh)
+            assert r.mesh.triangles<base.triangles
+            assert r.mesh.triangles==base.triangles-r.removed_triangles+2*r.cards
+            assert len(decoded[ROLE]["indices"])==6*r.cards
+            assert set(r.mesh.roles)==set(base.roles)|{ROLE}
+            lo,hi=r.mesh.bounds
+            assert abs(lo[2])<1e-7 and abs(hi[2]-h)<1e-7
+            assert max(abs(lo[0]),abs(lo[1]),abs(hi[0]),abs(hi[1]))<=d*.505
+            original={q.name:q for q in base.primitives}
+            assert all(q==original[q.name] for q in r.mesh.primitives if q.role!=ROLE)
+            for q in r.mesh.primitives:
+                if q.role!=ROLE:continue
+                a,b,c=q.triangles[0]; aa,cc,dd=q.triangles[1]
+                assert a==aa and c==cc
+                assert (a.uv,b.uv,c.uv,dd.uv)==((0.,0.),(1.,0.),(1.,1.),(0.,1.))
+            print("A07_CUTOUT_RECEIPT "+json.dumps(dict(family=family,case=i,mode=mode,baseline=base.triangles,candidate=r.mesh.triangles,cards=r.cards,removed=r.removed_triangles,bytes=len(blob),baseline_bytes=len(encode(base)),sha256=hashlib.sha256(blob).hexdigest())))
+
+@pytest.mark.parametrize("mode",MODES)
+def test_shared_mask_and_dds(mode):
+    base=mask_base(mode); levels=mip_chain(base,SIZE)
+    target=coverage(base)
+    assert .04<target<.20
+    assert mask_at(.5,.5,mode) and not mask_at(.6,.2,mode)
+    for i,level in enumerate(levels):
+        n=SIZE>>i
+        assert len(level)==n*n
+        if n>=32: assert abs(coverage(level)-target)<.035
+    blob=dds(levels,SIZE)
+    assert blob[:4]==b"DDS "
+    h=struct.unpack_from("<31I",blob,4)
+    assert h[0]==124 and h[2]==SIZE and h[3]==SIZE and h[6]==len(levels)
+    offset=128
+    for i,level in enumerate(levels):
+        n=SIZE>>i; size=4*n*n
+        actual=blob[offset:offset+size][3::4]
+        assert actual==b"".join(level[y*n:(y+1)*n] for y in range(n-1,-1,-1))
+        offset+=size
+    assert offset==len(blob)
+    print("A07_MASK_RECEIPT "+json.dumps(dict(mode=mode,coverage=[coverage(x) for x in levels],sha256=hashlib.sha256(blob).hexdigest(),bytes=len(blob))))
