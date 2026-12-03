@@ -199,7 +199,13 @@ def far(m,f,s):
         m.front(-x+.22,-.30,-y-.002,.92,2.29,"glass_far","glass",((0,0),(.5,0),(.5,1),(0,1)))
         m.front(.30,x-.22,-y-.002,.92,2.29,"glass_far","glass",((.5,0),(1,0),(1,1),(.5,1)))
         m.box(-1.51,1.51,-1.52,-1.485,2.705,2.725,"k01_frame","hardware")
-        m.front(-.27,.27,-y-.004,.92,2.29,"k01_frame","hatch")
+        # Match fixed Near/Lite center rhythm at distance without separate parts.
+        m.front(-.30,.30,-y-.004,.92,2.29,"k01_frame","frame")
+        for z0,z1,mat in ((.97,1.345,"door_glass"),(1.41,1.81,"interior"),(1.865,2.24,"door_glass")):
+            m.front(-.245,.245,-y-.007,z0,z1,mat,"hatch")
+        for z0,z1 in ((.92,.97),(2.24,2.29)):
+            m.front(-1.48,-.30,-y-.006,z0,z1,"k01_frame","frame")
+            m.front(.30,1.48,-y-.006,z0,z1,"k01_frame","frame")
         m.front(-x+.22,x-.22,-y-.004,2.29,2.38,"silver","shutter")
     else:
         roof(m,s,"k02_panel",2.68,2.86,inset=.07)
@@ -207,8 +213,18 @@ def far(m,f,s):
         m.box(-1.64,1.64,-y-.42,-y,2.29,2.34,"k02_panel","awning")
         m.front(-1.58,-.37,-y-.002,.25,2.29,"glass_far","glass",((0,0),(.5,0),(.5,1),(0,1)))
         m.front(.37,1.58,-y-.002,.25,2.29,"glass_far","glass",((.5,0),(1,0),(1,1),(.5,1)))
-        m.front(-.34,.34,-y-.004,.25,2.29,"k02_frame","hatch")
-        m.front(-1.58,1.58,-y-.004,.25,.47,"k02_frame","frame")
+        # The old facade has a framed service hatch, not a white center slab.
+        # Explicit non-coplanar panes on the existing pale backing preserve the
+        # dark hatch and transom; side and horizontal rails are inexpensive quads.
+        m.front(-.37,.37,-y-.004,.25,2.29,"k02_frame","frame")
+        for z0,z1,mat in ((.305,.57,"door_glass"),(.63,1.035,"door_glass"),
+                          (1.10,1.50,"interior"),(1.555,2.235,"door_glass")):
+            m.front(-.325,.325,-y-.008,z0,z1,mat,"hatch")
+        for z0,z1 in ((.25,.305),(.57,.63),(2.235,2.29)):
+            for a,b in ((-1.58,-.37),(.37,1.58)):
+                m.front(a,b,-y-.006,z0,z1,"k02_frame","frame")
+        for a,b in ((-1.58,-1.525),(1.525,1.58)):
+            m.front(a,b,-y-.008,.305,2.235,"k02_frame","frame")
     m.box(-x+.035,x-.035,-y+.04,y-.04,0,.04,"skid","base")
     sign(m,s)
 

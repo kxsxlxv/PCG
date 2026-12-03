@@ -41,6 +41,18 @@ class Grammar(unittest.TestCase):
             self.assertLessEqual(counts[2],150)
         self.assertEqual(len(hashes),6)
 
+    def test_far_facade_rhythm(self):
+        # Keep the dark center openings and visible frames of the reference
+        # instead of replacing the entire kiosk center with a light solid bar.
+        for family in FAMILIES:
+            faces=build(family,"Far")
+            hatch=[q for q in faces if q.role=="hatch"]
+            self.assertEqual(sum(q.material=="interior" for q in hatch),2)
+            self.assertEqual(sum(q.material=="door_glass" for q in hatch),4 if family=="K01" else 6)
+            self.assertTrue(all(q.normal[1]<-.99 for q in hatch))
+            self.assertTrue(all(abs(p[0])<=.325 for q in hatch for p in q.points))
+            self.assertLessEqual(len(faces),150)
+
     def test_chamfer_closed(self):
         mesh=Mesh();mesh.bevel_box(-1,1,-2,2,0,3,"k01_casing","body",.01)
         edges=Counter(tuple(sorted((tuple(a),tuple(b)))) for tri in mesh.tris for a,b in zip(tri.points,tri.points[1:]+tri.points[:1]))

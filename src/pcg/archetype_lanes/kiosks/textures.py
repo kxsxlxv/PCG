@@ -107,4 +107,6 @@ def paint(material,size=256):
 def far_glass():
     im=display()
     tint=Image.new("RGB",im.size,(68,83,87))
-    return Image.blend(im,tint,.73).filter(ImageFilter.GaussianBlur(1.2))
+    # The native R5 matched-camera matrix showed a severe brightness jump
+    # from Near/Lite to Far. Retain the same display and lighter glass veil.
+    return Image.blend(im,tint,.25).filter(ImageFilter.GaussianBlur(1.2))
