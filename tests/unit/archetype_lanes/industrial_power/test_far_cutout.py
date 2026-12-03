@@ -57,7 +57,7 @@ def test_shared_mask_and_dds(mode,capsys):
 def test_cutout_cook_actual_files(tmp_path):
     from stage35.archetype_lanes.industrial_power.cook_cutout import cook
     receipt=cook(tmp_path)
-    assert len(receipt["records"])==18 and len(receipt["masks"])==2
+    assert len(receipt["records"])==24 and len(receipt["masks"])==4
     for row in receipt["records"]:
         data=(tmp_path/row["file"]).read_bytes()
         assert hashlib.sha256(data).hexdigest()==row["sha256"]
