@@ -10,6 +10,7 @@ from pcg.archetype_lanes.kiosks.codec import decode
 from pcg.archetype_lanes.kiosks.signs import SIGNS, mip_chain, sign_mask, SIZE
 from pcg.archetype_lanes.kiosks.sign_mesh import mesh as extruded_sign
 from pcg.archetype_lanes.kiosks.textures import wood, display, paint, far_glass
+from pcg.archetype_lanes.kiosks.roof_finish import bake as bake_roof
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 def dds_rgba(mips):
@@ -41,7 +42,14 @@ def cook(out):
         # Linear HDR emissive strengths, controlled by day/dusk in owned native fixture.
         row["emission_day"],row["emission_dusk"]={"lamp":(.18,2.5),"display":(.035,.6),
             "glass_far":(.025,.45),"sign_face":(.06,1.8),"sign":(.06,1.8)}.get(key,(0.,0.))
-        if key in ("k01_wood","display","glass_far") or key.startswith(("k01_","k02_")):
+        if key in ("k01_roof","k02_roof"):
+            im,surface=bake_roof(key[:3].upper())
+            name=f"{key}.png";im.save(out/name)
+            data=f"{key}-surface.png";surface.save(out/data)
+            row.update(texture=name,texture_sha256=sha((out/name).read_bytes()),
+                       surface=data,surface_sha256=sha((out/data).read_bytes()),
+                       surface_encoding="linear RGB signed tangent normal; A linear roughness")
+        elif key in ("k01_wood","display","glass_far") or key.startswith(("k01_","k02_")):
             im=wood() if key=="k01_wood" else display() if key=="display" else far_glass() if key=="glass_far" else paint(key)
             name=f"{key}.png";im.save(out/name)
             row.update(texture=name,texture_sha256=sha((out/name).read_bytes()))
@@ -72,7 +80,7 @@ def cook(out):
     result=dict(schema="A08-kiosks-lane-v2",binary="PCG2",scope="lane local; no PCS1 shared semantic dispatch",base=base,records=records,
                 sign_textures=sign_records,sign_meshes=sign_meshes,materials=materials,
                 sign_binding="four shared extruded letter assets Near/Lite; four unchanged alpha DDS Far; fixed family translation, no per-label body change",
-                texture_color_space="albedo sRGB; sign alpha linear coverage",glyph_source="Liberation Sans Bold (OFL 1.1), original TTF not distributed")
+                texture_color_space="albedo sRGB; sign alpha linear coverage; roof normal RGB + roughness A all linear",glyph_source="Liberation Sans Bold (OFL 1.1), original TTF not distributed")
     (out/"manifest.json").write_text(json.dumps(result,ensure_ascii=False,sort_keys=True,indent=2),encoding="utf8")
     return result
 
@@ -81,3 +89,4 @@ if __name__=="__main__":
     r=cook(p.parse_args().output)
     print("A08_CPU_EXPORT",len(r["base"]),len(r["records"]))
     for q in r["base"]:print(q["family"],q["tier"],q["triangles"],q["surfaces"],q["mesh_sha256"])
+

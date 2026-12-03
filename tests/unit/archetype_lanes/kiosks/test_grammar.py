@@ -5,7 +5,8 @@ from pathlib import Path
 from collections import Counter
 import tempfile
 import unittest
-from PIL import Image
+from PIL import Image, ImageStat
+from pcg.archetype_lanes.kiosks.roof_finish import bake, SIZE as ROOF_SIZE
 from pcg.archetype_lanes.kiosks.geometry import FAMILIES, TIERS, build, encode_pcg2, ROLE_INDEX, SPECS, MATERIALS, Mesh
 from pcg.archetype_lanes.kiosks.codec import decode
 from pcg.archetype_lanes.kiosks.signs import SIGNS, sign_mask, sign_rgba, mip_chain, canonical_text, SIZE, PADDING
@@ -44,6 +45,19 @@ class Grammar(unittest.TestCase):
             self.assertGreater(counts[0],counts[1]);self.assertGreater(counts[1],counts[2])
             self.assertLessEqual(counts[2],150)
         self.assertEqual(len(hashes),6)
+
+    def test_fixed_roof_uv_and_maps(self):
+        for f in FAMILIES:
+            for tier in TIERS:
+                t=[q for q in build(f,tier) if q.material==f.lower()+"_roof"]
+                self.assertEqual(len(t),2)
+                self.assertTrue(all(q.normal[2]>.99 for q in t))
+                self.assertEqual(set(uv for q in t for uv in q.uv),{(0,0),(1,0),(0,1),(1,1)})
+            a,n=bake(f,(128,96));aa,nn=bake(f,(128,96))
+            self.assertEqual(a.tobytes(),aa.tobytes());self.assertEqual(n.tobytes(),nn.tobytes())
+            self.assertEqual(n.mode,"RGBA")
+            self.assertGreater(ImageStat.Stat(n).stddev[3],4)
+        self.assertNotEqual(bake("K01",(64,48))[0].tobytes(),bake("K02",(64,48))[0].tobytes())
 
     def test_frozen_near_product_relief(self):
         items=layout()
@@ -150,6 +164,18 @@ class Grammar(unittest.TestCase):
                 with Image.open(path) as im:
                     self.assertEqual(im.size,(1024,512))
                     self.assertEqual(im.convert("RGB").tobytes(),generate().tobytes())
+            for key in ("k01_roof","k02_roof"):
+                row=r["materials"][key]
+                for typ,mode in (("texture","RGB"),("surface","RGBA")):
+                    path=p/row[typ]
+                    self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),row[typ+"_sha256"])
+                    with Image.open(path) as im:
+                        self.assertEqual(im.size,ROOF_SIZE);self.assertEqual(im.mode,mode)
+                        if typ=="surface":
+                            st=ImageStat.Stat(im);self.assertGreater(st.stddev[0],3);self.assertGreater(st.stddev[1],3)
+                            self.assertGreater(st.stddev[3],4)
+                            for rgb in list(im.getdata())[::311]:
+                                self.assertAlmostEqual(sum((v/127.5-1)**2 for v in rgb[:3]),1,delta=.016)
             for t in r["sign_textures"]:
                 data=(p/t["file"]).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(),t["sha256"])
@@ -162,3 +188,4 @@ class Grammar(unittest.TestCase):
                     self.assertEqual(im.convert("RGBA").tobytes(),sign_rgba(t["text"]).tobytes())
 
 if __name__=="__main__":unittest.main()
+

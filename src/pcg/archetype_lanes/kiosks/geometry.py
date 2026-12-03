@@ -38,7 +38,8 @@ MATERIALS = {
     "k02_panel": ("999b97",.59,0.), "k02_rail": ("41454a",.49,0.),
     "k02_frame": ("c7c7be",.46,0.),"k02_base": ("777b78",.67,0.),
     "rubber": ("252628",.83,0.), "skid": ("353739",.7,0.),
-    "roof_membrane": ("494b4b",.80,0.), "silver": ("acb0ad",.42,.56),
+    "k01_roof": ("515253",.79,0.), "k02_roof": ("4c4946",.86,0.),
+    "k01_flashing": ("727b80",.53,.42), "k02_flashing": ("686762",.69,.20), "silver": ("acb0ad",.42,.56),
     "glass": ("9aa79f",.13,0.), "glass_far": ("46565a",.29,0.), "door_glass": ("46565a",.23,0.),
     "display": ("b6b3a0",.48,0.), "interior": ("55504a",.8,0.),
     "lamp": ("eee7d6",.35,0.), "light_housing": ("807d77",.42,.4),
@@ -69,6 +70,16 @@ class Mesh:
             # Metric UV, U along first edge; V along last edge.
             u=math.dist(p[0],p[1]); v=math.dist(p[0],p[3])
             uv=((0,0),(u,0),(u,v),(0,v))
+        # Unique normalized face UVs for painted external panels. V follows
+        # gravity, so the lower edge dirt, drips and scratches are grounded.
+        if mat in {"k01_casing","k01_apron","k01_frame","k02_panel","k02_rail","k02_frame","k02_base"} and role in {"body","corner","panel","fascia","base","awning","door","frame","joint"}:
+            n=unit(cross(sub(p[1],p[0]),sub(p[2],p[0])))
+            z0,z1=min(a[2] for a in p),max(a[2] for a in p)
+            if abs(n[2])<.20 and z1-z0>.075:
+                axis=0 if abs(n[1])>abs(n[0]) else 1
+                u0,u1=min(a[axis] for a in p),max(a[axis] for a in p)
+                if u1-u0>.035:
+                    uv=tuple(((a[axis]-u0)/(u1-u0),(a[2]-z0)/(z1-z0)) for a in p)
         for inds in ((0,1,2),(0,2,3)):
             self.triangle([p[i] for i in inds],[uv[i] for i in inds],mat,role)
     def box(self,x0,x1,y0,y1,z0,z1,mat,role):
@@ -131,6 +142,30 @@ def sign(m,s):
 def roof(m,s,mat,z0,z1,role="fascia",inset=0,bevel=False):
     x=s.roof_width/2-inset;y=s.roof_depth/2-inset
     (m.bevel_box if bevel else m.box)(-x,x,s.roof_center_y-y,s.roof_center_y+y,z0,z1,mat,role)
+
+def roof_finish(m,s,f,far_only=False):
+    """Fixed low-profile membrane and perimeter folded flashing.
+    UV covers whole roof once; no per-instance changes or tiling.
+    """
+    modern=f=="K01"; inset=.045 if modern else .10
+    a=s.roof_width/2-inset; b=s.roof_depth/2-inset
+    y0=s.roof_center_y-b; y1=s.roof_center_y+b
+    z=s.height+.008
+    mat="k01_roof" if modern else "k02_roof"
+    trim="k01_flashing" if modern else "k02_flashing"
+    m.quad(((-a,y0,z),(a,y0,z),(a,y1,z),(-a,y1,z)),mat,"roof",((0,0),(1,0),(1,1),(0,1)))
+    if far_only:return
+    # Four nonoverlapping folded-profile cap runs; no excessive parapet
+    # or invented rooftop machinery. The outer roof size stays fixed.
+    w=.045 if modern else .055
+    top=z+.023 if modern else z+.028
+    for x0,x1,lo,hi in ((-a,a,y0,y0+w),(-a,a,y1-w,y1),
+                         (-a,-a+w,y0+w,y1-w),(a-w,a,y0+w,y1-w)):
+        m.box(x0,x1,lo,hi,s.height,top,trim,"roof")
+    # Rear low-profile drainage outlet/cover (inferred, not claimed observed).
+    # The sloped dark drainage mark and screws are baked in the roof atlas.
+    x=.96 if modern else -1.04
+    m.box(x-.065,x+.065,y1-.12,y1-.055,z,z+.018,trim,"roof")
 
 def shell(m,s,mat,front_z,front_top,side_door=True):
     x=s.width/2;y=s.depth/2
@@ -226,6 +261,7 @@ def far(m,f,s):
             m.front(a,b,-y-.008,.305,2.235,"k02_frame","frame")
         for a,b in ((-x,-1.65),(1.65,x)):
             m.front(a,b,-y-.008,.23,2.35,"k02_rail","corner")
+    roof_finish(m,s,f,True)
     m.box(-x+.035,x-.035,-y+.04,y-.04,0,.04,"skid","base")
     sign(m,s)
 
@@ -249,10 +285,8 @@ def modern(m,s,near):
     roof(m,s,"k01_casing",2.50,2.70,bevel=near)
     # Continuous soffit inset under projecting fascia; top membrane seam.
     m.box(-1.86,1.86,-1.52,1.20,2.482,2.50,"k01_wood","soffit")
-    roof(m,s,"roof_membrane",2.700,2.708,"roof",.045)
+    roof_finish(m,s,"K01")
     if near:
-        for xx in (-.95,.95):
-            m.box(xx-.005,xx+.005,-1.48,1.21,2.708,2.711,"roof_membrane","joint")
         for i in range(4):
             xx=-1.33+i*.887
             m.disc_down(xx,-1.34,2.480,.055,"light_housing","lamp")
@@ -283,7 +317,7 @@ def older(m,s,near):
     roof(m,s,"k02_rail",2.47,2.555,bevel=near)
     roof(m,s,"k02_rail",2.59,2.675,bevel=near)
     roof(m,s,"k02_panel",2.675,2.86,inset=.065,bevel=near)
-    roof(m,s,"roof_membrane",2.86,2.868,"roof",.10)
+    roof_finish(m,s,"K02")
     m.box(-1.65,1.65,-y-.42,-y+.02,2.28,2.325,"k02_frame","awning")
     m.box(-1.65,1.65,-y-.427,-y-.41,2.26,2.33,"k02_base","awning")
     # Door on right; steel face, knob and actual threshold.
@@ -291,8 +325,6 @@ def older(m,s,near):
     m.box(x-.017,x+.018,.29,.325,1.02,1.15,"silver","hardware")
     m.box(x-.07,x+.055,-.41,.42,.23,.27,"k02_frame","door")
     if near:
-        for xx in (-.90,.90):
-            m.box(xx-.005,xx+.005,-1.20,1.20,2.868,2.872,"roof_membrane","joint")
         # Recess seams on fabricated cassettes, not random tiled checkerboards.
         for yy in (-.70,.65):
             m.quad(((x-.013,yy-.004,.24),(x-.013,yy+.004,.24),(x-.013,yy+.004,2.29),(x-.013,yy-.004,2.29)),"k02_rail","joint")
@@ -331,3 +363,4 @@ def encode_pcg2(tris):
             out+=struct.pack(f"<{n*w}f",*(x for row in rows for x in row[i]))
         out+=struct.pack(f"<{n}i",*range(n))
     return bytes(out)
+

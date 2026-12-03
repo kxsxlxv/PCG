@@ -162,26 +162,40 @@ def paint(material,size=256):
     hexcolor=MATERIALS[material][0];base=tuple(int(hexcolor[i:i+2],16) for i in (0,2,4))
     rng=Random(80213+sum(map(ord,material)));im=Image.new("RGB",(size,size));px=im.load()
     old=material.startswith("k02")
-    # Seeded irregular corrosion and vertical water streaks. Interpolated
-    # stochastic fields replace the visibly periodic sine grid in R7.
+    # Baked, fixed face maps. Vertical exterior faces have normalized
+    # UVs with gravity-aligned V; contact dirt is localized at the bottom
+    # and at actual left/right panel edges. Small trim uses the same family.
     def noise(w,h,blur=0):
         field=Image.new("L",(w,h));field.putdata([rng.randrange(256) for _ in range(w*h)])
         field=field.resize((size,size),Image.Resampling.BICUBIC)
         return field.filter(ImageFilter.GaussianBlur(blur)) if blur else field
     broad=noise(7,5,2).load();detail=noise(24,18,1).load()
-    drip=noise(48,5,1).load();speck=noise(110,90,.35).load()
+    drip=noise(38,5,1).load();speck=noise(110,90,.35).load()
+    chips=noise(70,68,.1).load()
+    from math import exp
+    trim=material.endswith("flashing")
     for x in range(size):
+        u=x/(size-1)
         for y in range(size):
+            v=y/(size-1)
             cloud=(broad[x,y]-128)/128
             small=(detail[x,y]-128)/128
             streak=(drip[x,y]-128)/128
             grit=(speck[x,y]-128)/128
-            # The UV uses upper-left image convention, gravity stains grow lower.
-            low=(y/(size-1))**5
-            grime=(max(0,cloud+.15)*6+max(0,streak+.14)*4+low*3) if old else max(0,cloud)*2
-            if material=="k02_base":grime*=1.65
-            delta=rng.uniform(-1.6,1.6)+(cloud*2.2+small*1.8+grit*.9)*(1.0 if old else .45)-grime
-            px[x,y]=tuple(clamp(c+delta+(grime*.17 if i==0 else -grime*.13 if i==2 else 0)) for i,c in enumerate(base))
+            side=min(u,1-u);edge=min(side,v,1-v)
+            vertical=exp(-side/.075)*(0.55+.45*max(0,cloud))
+            contact=v**8*(.6+.6*max(0,small))
+            run=max(0,streak+.17)*(.35+.65*v)*(.35+.65*max(0,cloud+.3))
+            grime=(19*contact+12*vertical+14*run+5*max(0,cloud)) if old else (8*contact+5*vertical+6*run+2*max(0,cloud))
+            if material.endswith("base"):grime*=1.25
+            if trim:grime*=.65
+            # Sparse small edge chips; never uniform full-length white lines.
+            wear=0
+            if edge<.038 and chips[x,y]> (184 if old else 220):
+                wear=(19 if old else 13)*(1-edge/.038)*(chips[x,y]-160)/95
+            delta=rng.uniform(-1.2,1.2)+(cloud*5+small*3.5+grit*2)*(1 if old else .65)-grime+wear
+            px[x,y]=tuple(clamp(c+delta+(grime*.19 if i==0 else -grime*.15 if i==2 else 0)) for i,c in enumerate(base))
+
     return im
 
 
@@ -191,3 +205,4 @@ def far_glass():
     # The native R5 matched-camera matrix showed a severe brightness jump
     # from Near/Lite to Far. Retain the same display and lighter glass veil.
     return Image.blend(im,tint,.32).filter(ImageFilter.GaussianBlur(1.2))
+
