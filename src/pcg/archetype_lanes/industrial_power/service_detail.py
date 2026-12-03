@@ -9,7 +9,7 @@ from .far_cutout import card,ROLE,SIZE,mip_chain,dds
 from .compact_far import section
 
 FAMILIES=("CT02","CH01","CH02")
-STEEL="a07_ind_steel"
+STEEL="a07_ind_service"
 
 def service_candidate(p,tier):
     if p.spec.family not in FAMILIES or tier not in ("Near","Lite"):

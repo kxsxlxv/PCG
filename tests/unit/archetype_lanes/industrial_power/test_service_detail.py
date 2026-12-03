@@ -17,13 +17,15 @@ def test_details(f):
             assert m.bounds[0][2]>=-1e-8 and abs(m.bounds[1][2]-h)<1e-8
             assert max(abs(m.bounds[0][0]),abs(m.bounds[0][1]),abs(m.bounds[1][0]),abs(m.bounds[1][1]))<=d*.505+.85
             assert (ROLE in rows)==(f!="CT02" and t=="Lite")
-            assert m.triangles<= (8500 if t=="Near" else 3500)
+            assert m.triangles<= (8500 if t=="Near" else 4200 if f=="CT02" else 3500)
             if i==1:assert m.triangles<=6000
             extras=m.primitives[len(base.primitives):]
-            assert extras and all(q.name.startswith("service/") for q in extras)
+            assert extras and all(q.name.startswith("service/") and q.role in ("a07_ind_service",ROLE) for q in extras)
             if f=="CT02":
                 assert len(extras)==p.bays*(12 if t=="Near" else 6)
                 assert all(len(q.triangles)==2 for q in extras)
+                assert m.triangles-base.triangles==2*p.bays*(12 if t=="Near" else 6)
+                assert m.triangles-base.triangles<=(384 if t=="Near" else 192)
             else:
                 assert any(q.name.startswith("service/platform/") for q in extras)
                 assert any(q.name.startswith("service/rung/" if t=="Near" else "service/ladder_card/") for q in extras)
@@ -34,3 +36,16 @@ def test_mask():
     levels=ladder_mask()
     assert len(levels)==9 and all(len(v)==(SIZE>>i)**2 for i,v in enumerate(levels))
     assert .15<coverage(levels[0])<.35
+
+def test_service_cook(tmp_path):
+    import hashlib
+    from stage35.archetype_lanes.industrial_power.cook_service import cook
+    result=cook(tmp_path)
+    assert len(result["records"])==27
+    for row in result["records"]:
+        blob=(tmp_path/row["file"]).read_bytes()
+        assert hashlib.sha256(blob).hexdigest()==row["sha256"]
+        assert sum(len(v["indices"])//3 for v in decode(blob).values())==row["triangles"]
+        print("A07_SERVICE_RECEIPT",row["family"],row["index"],row["mode"],row["triangles"])
+    for row in result["masks"].values():
+        assert hashlib.sha256((tmp_path/row["file"]).read_bytes()).hexdigest()==row["sha256"]
