@@ -10,6 +10,7 @@ from pcg.archetype_lanes.kiosks.geometry import FAMILIES, TIERS, build, encode_p
 from pcg.archetype_lanes.kiosks.codec import decode
 from pcg.archetype_lanes.kiosks.signs import SIGNS, sign_mask, sign_rgba, mip_chain, canonical_text, SIZE, PADDING
 from stage35.archetype_lanes.kiosks.cook import cook, dds_rgba
+from pcg.archetype_lanes.kiosks.textures import display, far_glass
 
 class Grammar(unittest.TestCase):
     def test_geometry_and_uv(self):
@@ -86,6 +87,13 @@ class Grammar(unittest.TestCase):
                 data=(p/b["file"]).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(),b["mesh_sha256"])
                 self.assertEqual(sum(len(v["indices"])//3 for v in decode(data).values()),b["triangles"])
+            # Same whole shared atlas for every text and deterministic independent generation.
+            for key,generate in (("display",display),("glass_far",far_glass)):
+                row=r["materials"][key];path=p/row["texture"]
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),row["texture_sha256"])
+                with Image.open(path) as im:
+                    self.assertEqual(im.size,(1024,512))
+                    self.assertEqual(im.convert("RGB").tobytes(),generate().tobytes())
             for t in r["sign_textures"]:
                 data=(p/t["file"]).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(),t["sha256"])
