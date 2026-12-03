@@ -1,0 +1,36 @@
+import pytest
+from pcg.archetype_lanes.industrial_power import ComponentSpec,canonical_plan,generate,encode,decode
+from pcg.archetype_lanes.industrial_power.service_detail import service_candidate,ladder_mask,FAMILIES
+from pcg.archetype_lanes.industrial_power.far_cutout import ROLE,coverage,SIZE
+from stage35.archetype_lanes.industrial_power.cook import CASES
+
+@pytest.mark.parametrize("f",FAMILIES)
+def test_details(f):
+    for i,(h,d) in enumerate(CASES[f]):
+        p=canonical_plan(ComponentSpec(f"synthetic/{f}/{i}",f,h,d,i))
+        a,b=[service_candidate(p,t) for t in ("Near","Lite")]
+        for m,t in ((a,"Near"),(b,"Lite")):
+            base=generate(p,t)
+            assert m.primitives[:len(base.primitives)]==base.primitives
+            assert encode(m)==encode(service_candidate(p,t))
+            rows=decode(encode(m));assert len(rows)<=5
+            assert m.bounds[0][2]>=-1e-8 and abs(m.bounds[1][2]-h)<1e-8
+            assert max(abs(m.bounds[0][0]),abs(m.bounds[0][1]),abs(m.bounds[1][0]),abs(m.bounds[1][1]))<=d*.505+.85
+            assert (ROLE in rows)==(f!="CT02" and t=="Lite")
+            assert m.triangles<= (8500 if t=="Near" else 3500)
+            if i==1:assert m.triangles<=6000
+            extras=m.primitives[len(base.primitives):]
+            assert extras and all(q.name.startswith("service/") for q in extras)
+            if f=="CT02":
+                assert len(extras)==p.bays*(12 if t=="Near" else 6)
+                assert all(len(q.triangles)==2 for q in extras)
+            else:
+                assert any(q.name.startswith("service/platform/") for q in extras)
+                assert any(q.name.startswith("service/rung/" if t=="Near" else "service/ladder_card/") for q in extras)
+        assert a.triangles>b.triangles
+        print(f"A07_SERVICE {f} {i} {a.triangles} {b.triangles}")
+
+def test_mask():
+    levels=ladder_mask()
+    assert len(levels)==9 and all(len(v)==(SIZE>>i)**2 for i,v in enumerate(levels))
+    assert .15<coverage(levels[0])<.35
