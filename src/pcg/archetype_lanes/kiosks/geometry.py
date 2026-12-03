@@ -1,4 +1,4 @@
-"""Metric, Z-up reference-derived fixed grammars. No RNG/text in geometry.
+"""Metric, Z-up reference-derived fixed grammars. No per-instance RNG/text in geometry; frozen layout seed shared with atlas.
 
 Face records are split render vertices; indices and UV0 follow existing PCG2.
 Semantic UV1.x is an exact local role index, not a new shared ABI.
@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import math
 import struct
 from collections import defaultdict
+from .merchandise import layout, PROFILES, WIDTH, HEIGHT
 
 FAMILIES = ("K01", "K02")
 TIERS = ("Near", "Lite", "Far")
@@ -40,7 +41,7 @@ MATERIALS = {
     "rubber": ("252628",.83,0.), "skid": ("353739",.7,0.),
     "roof_membrane": ("494b4b",.80,0.), "silver": ("acb0ad",.42,.56),
     "glass": ("9aa79f",.13,0.), "glass_far": ("46565a",.29,0.), "door_glass": ("46565a",.23,0.),
-    "display": ("b6b3a0",.7,0.), "interior": ("55504a",.8,0.),
+    "display": ("b6b3a0",.48,0.), "interior": ("55504a",.8,0.),
     "lamp": ("eee7d6",.35,0.), "light_housing": ("807d77",.42,.4),
     "sign": ("f4f2e8",.36,0.),
 }
@@ -148,6 +149,38 @@ def shell(m,s,mat,front_z,front_top,side_door=True):
     for a,b in ((-x+.02,-x+jamb),(x-jamb,x-.02)):
         m.box(a,b,-y+.005,-y+.085,front_z,front_top,mat,"body")
 
+def merchandise_relief(m,bay,x0,x1,y,z0,z1):
+    """Visible closed-front products, no unnecessary hidden rear/bottom faces.
+    Exact UV crop from the fixed atlas. All depths/layouts independent of sign.
+    """
+    def pos(px,py,depth):
+        return (x0+(x1-x0)*(px-bay*WIDTH/2)/(WIDTH/2), y+depth,
+                z0+(z1-z0)*(1-py/HEIGHT))
+    def uv(px,py):
+        return (px/WIDTH, 1-py/HEIGHT)
+    for q in layout():
+        if q.bay!=bay:continue
+        levels=[]
+        for h,w in PROFILES[q.kind]:
+            xx=q.x+q.width*.5;half=q.width*.5*w
+            py=q.bottom-q.height*h
+            l,r=xx-half,xx+half
+            # inset half a texel to avoid dark outline bleeding from silhouette.
+            u0,u1=l+.8,r-.8;v=py
+            levels.append((pos(l,py,q.setback),pos(r,py,q.setback),
+                           pos(l,py,q.setback+q.depth),pos(r,py,q.setback+q.depth),
+                           uv(u0,v),uv(u1,v)))
+        for a,b in zip(levels,levels[1:]):
+            fl,fr,bl,br,ul,ur=a;tl,tr,rl,rr,vl,vr=b
+            m.quad((fl,fr,tr,tl),"display","display",(ul,ur,vr,vl))
+            # UV narrow cropped edge strip; per-face non-degenerate UV.
+            dl=max(.001,(ur[0]-ul[0])*.14);dt=max(.001,(vr[0]-vl[0])*.14)
+            m.quad((fr,br,rr,tr),"display","display",(ur,(ur[0]-dl,ur[1]),(vr[0]-dt,vr[1]),vr))
+            m.quad((bl,fl,tl,rl),"display","display",((ul[0]+dl,ul[1]),ul,vl,(vl[0]+dt,vl[1])))
+        fl,fr,bl,br,ul,ur=levels[-1]
+        dv=min(.004,q.height/HEIGHT*.08)
+        m.quad((fl,fr,br,bl),"display","display",(ul,ur,(ur[0],ur[1]-dv),(ul[0],ul[1]-dv)))
+
 def front_frame(m,x0,x1,y,z0,z1,mat,modern,near):
     mid=.27 if modern else .36
     frame=.05 if modern else .055
@@ -181,11 +214,16 @@ def front_frame(m,x0,x1,y,z0,z1,mat,modern,near):
         # Generic frozen display texture behind each outer glass pane; center
         # transom has no merchandise. Variable sign never changes display.
         if i<2:
-            m.front(a+.02,b-.02,y+.19,c+.02,d-.02,"display","display",((i*.5,0),((i+1)*.5,0),((i+1)*.5,1),(i*.5,1)))
             if near:
-                for j in range(1,4):
-                    z=c+(d-c)*j/4
-                    m.box(a+.02,b-.02,y+.10,y+.20,z-.014,z+.014,"silver","shelf")
+                # Real shelf backs, four physical ledges and separate 3D products.
+                xa,xb,za,zb=a+.02,b-.02,c+.02,d-.02
+                m.front(xa,xb,y+.194,za,zb,"interior","display")
+                merchandise_relief(m,i,xa,xb,y,za,zb)
+                for row in range(4):
+                    z=za+(zb-za)*(1-((row+1)*HEIGHT/4-22)/HEIGHT)
+                    m.box(xa,xb,y+.044,y+.195,z-.022,z,"silver","shelf")
+            else:
+                m.front(a+.02,b-.02,y+.19,c+.02,d-.02,"display","display",((i*.5,0),((i+1)*.5,0),((i+1)*.5,1),(i*.5,1)))
     m.box(x0-.025,x1+.025,y-.09,y+.06,z0-.045,z0,mat,"frame")
 
 def far(m,f,s):
@@ -225,6 +263,8 @@ def far(m,f,s):
                 m.front(a,b,-y-.006,z0,z1,"k02_frame","frame")
         for a,b in ((-1.58,-1.525),(1.525,1.58)):
             m.front(a,b,-y-.008,.305,2.235,"k02_frame","frame")
+        for a,b in ((-x,-1.65),(1.65,x)):
+            m.front(a,b,-y-.008,.23,2.35,"k02_rail","corner")
     m.box(-x+.035,x-.035,-y+.04,y-.04,0,.04,"skid","base")
     sign(m,s)
 
@@ -273,8 +313,8 @@ def older(m,s,near):
     m.box(-x+.04,x-.04,-y+.045,y-.045,0,.08,"skid","base")
     m.box(-x,x,-y-.012,y+.012,.08,.23,"k02_base","base")
     for xx in (-x,x-.15):
-        (m.bevel_box if near else m.box)(xx,xx+.15,-y-.02,-y+.16,.23,2.41,"k02_panel","corner")
-        (m.bevel_box if near else m.box)(xx,xx+.15,y-.15,y+.016,.23,2.41,"k02_panel","corner")
+        (m.bevel_box if near else m.box)(xx,xx+.15,-y-.02,-y+.16,.23,2.41,"k02_rail","corner")
+        (m.bevel_box if near else m.box)(xx,xx+.15,y-.15,y+.016,.23,2.41,"k02_rail","corner")
     front_frame(m,-1.58,1.58,-y+.045,.25,2.29,"k02_frame",False,near)
     m.box(-1.6,1.6,-y+.008,-y+.10,2.29,2.37,"k02_frame","shutter")
     # Three recessed fascia slots; fixed shallow canopy at front.

@@ -3,110 +3,156 @@ from PIL import Image,ImageDraw,ImageFilter
 from random import Random
 from math import sin,pi
 from .geometry import MATERIALS
+from .merchandise import layout, PROFILES, WIDTH, HEIGHT
 
 def wood(size=512):
     rng=Random(80211)
     im=Image.new("RGB",(size,size));pix=im.load()
     # Six slats per metric repeat; long grain runs along V. No high-contrast noise.
-    boards=[rng.uniform(-12,9) for _ in range(6)]
+    boards=[rng.uniform(-20,14) for _ in range(6)]
     phases=[rng.uniform(0,2*pi) for _ in range(18)]
     for x in range(size):
         board=min(5,x*6//size);seam=(x*6)%size
-        fine=sin(x*.41+phases[x%18])*2
+        fine=sin(x*.41+phases[x%18])*3.5
         for y in range(size):
-            val=boards[board]+fine+3*sin(x*.13+1.5*sin(y*.018))+rng.uniform(-2,2)
-            if seam<9: val-=18
-            pix[x,y]=tuple(int(max(0,min(255,c+val))) for c in (134,91,64))
+            val=boards[board]+fine+6*sin(x*.13+1.5*sin(y*.018))+3*sin(x*.73+sin(y*.01))+rng.uniform(-2,2)
+            if seam<12: val-=28
+            pix[x,y]=tuple(int(max(0,min(255,c+val))) for c in (154,104,71))
     return im
 
 def clamp(v): return max(0,min(255,round(v)))
 def mix(c,d,a):return tuple(clamp(x*(1-a)+y*a) for x,y in zip(c,d))
 def shade(c,k):return tuple(clamp(x*k) for x in c)
 def display(size=512):
-    rng=Random(80212);scale=2;W,H=size*2*scale,size*scale
+    """One original atlas for Near relief, Lite front and Far proxy.
+    Artwork is synthetic non-brand graphic, with fixed product placement.
+    """
+    W,H=WIDTH,HEIGHT
+    rng=Random(8021221)
     im=Image.new("RGB",(W,H));px=im.load()
     for y in range(H):
-        yy=y%(H//4);v=.55+.4*min(1,yy/(H//4*.90))
+        yy=y%(H//4);v=.48+.48*min(1,yy/(H//4*.90))
         for x in range(W):
-            val=rng.uniform(-1.8,1.8)+1.4*sin(x*.008)
-            px[x,y]=tuple(clamp(k*v+val) for k in (46,42,37))
+            n=rng.uniform(-2.3,2.3)+2*sin(x*.008)
+            px[x,y]=tuple(clamp(k*v+n) for k in (48,43,37))
     d=ImageDraw.Draw(im)
-    colors=((209,205,175),(224,192,82),(158,55,41),(63,125,76),(43,100,145),(192,137,73),(215,205,189),(152,72,94),(107,149,164),(121,73,41))
-    for shelf in range(4):
-        y=(shelf+1)*H//4-26
-        # Slight shelf depth: rear surface, front fascia, paper price tags.
-        d.rectangle((0,y+4,W,y+14),fill=(85,79,70))
-        d.rectangle((0,y+15,W,y+21),fill=(113,109,97))
-        d.line((0,y+15,W,y+15),fill=(151,146,131),width=2)
-        x=13
-        while x<W-28:
-            kind=rng.choice(("box","box","bottle","bottle","bag","can"))
-            w=rng.randrange(35,85);h=rng.randrange(95,190)
-            if kind=="can":h=rng.randrange(72,117);w=rng.randrange(34,53)
-            if kind=="bottle":w=rng.randrange(26,48);h=rng.randrange(120,191)
-            if kind=="bag":w=rng.randrange(48,98);h=rng.randrange(85,164)
-            c=rng.choice(colors)
-            n=rng.choice((1,1,2,2,3))
-            for k in range(n):
-                if x+w>W-10:break
-                y0=y-h; x1=x+w
-                # Contact shadow and slight vertical shading on product.
-                d.ellipse((x-4,y-6,x1+7,y+4),fill=(23,22,20))
-                mask=Image.new("L",(w,h));m=ImageDraw.Draw(mask)
-                if kind=="bottle":
-                    nw=max(8,w//3); cap=h//10; body=h//4
-                    m.polygon([(w//2-nw//2,cap),(w//2+nw//2,cap),(w//2+nw//2,body//2),(w-2,body),(w-2,h-3),(2,h-3),(2,body),(w//2-nw//2,body//2)],fill=255)
-                    m.rounded_rectangle((w//2-nw//2,0,w//2+nw//2,cap+2),radius=2,fill=255)
-                elif kind=="bag":
-                    m.polygon([(2,3),(w-3,0),(w-8,h//7),(w-1,h-9),(w-6,h-1),(4,h-1),(0,h-10),(6,h//6)],fill=255)
-                elif kind=="can":m.rounded_rectangle((1,1,w-2,h-2),radius=6,fill=255)
-                else:m.rectangle((0,0,w-1,h-1),fill=255)
-                p=Image.new("RGB",(w,h));a=p.load()
-                for iy in range(h):
-                    for ix in range(w):
-                        edge=0.68+.35*sin(pi*ix/max(1,w-1))
-                        if kind=="box":edge=.96 if ix>w*.16 else .69
-                        if kind=="bag":edge+=.06*sin(ix*.3+iy*.055)
-                        if kind=="bottle" and iy<h*.11:base=shade(c,.52)
-                        elif kind=="bottle" and (iy<h*.37 or iy>h*.89):base=mix(c,(54,66,64),.5)
-                        else:base=c
-                        a[ix,iy]=shade(base,edge+.015*rng.uniform(-1,1))
-                pd=ImageDraw.Draw(p)
-                if kind=="can":
-                    pd.ellipse((1,1,w-2,9),fill=(156,151,141));pd.rectangle((2,h-6,w-3,h-2),fill=(122,119,112))
-                # Label graphics, tiny lines and block markings rather than logos.
-                ly=int(h*(.42 if kind=="bottle" else .16));lh=max(21,int(h*.42))
-                contrast=mix(c,(242,230,198),.64);dark=shade(c,.4)
-                pad=max(4,w//9);pw=w-2*pad
-                pd.rectangle((pad,ly,pad+pw,ly+lh),fill=contrast)
-                pd.rectangle((pad,ly,pad+pw,ly+max(4,lh//5)),fill=dark)
-                pd.ellipse((pad+pw*.15,ly+lh*.31,pad+pw*.66,ly+lh*.71),fill=mix(c,contrast,.23))
-                for j in range(3):
-                    start=pad+int(pw*.12);end=start+int(pw*rng.uniform(.36,.78))
-                    pd.line((start,ly+int(lh*.75)+j*3,end,ly+int(lh*.75)+j*3),fill=shade(contrast,.56),width=1)
-                if kind=="bag":pd.line((3,5,w-4,5),fill=shade(c,1.15),width=2)
-                # Thin specular seam on plastic/foil, not a baked glass reflection.
-                if kind in ("bottle","can","bag"):pd.line((max(3,w//8),int(h*.17),max(3,w//8),int(h*.79)),fill=shade(c,1.25),width=2)
-                im.paste(p,(x,y0),mask)
-                d.rectangle((x+3,y+16,min(x+w-3,x+26),y+20),fill=(221,217,199))
-                x+=w+rng.randrange(3,9)
-            x+=rng.randrange(3,15)
+    for row in range(4):
+        y=(row+1)*H//4-22
+        d.rectangle((0,y+1,W,y+11),fill=(78,72,63))
+        d.rectangle((0,y+11,W,y+20),fill=(115,109,94))
+        d.line((0,y+11,W,y+11),fill=(160,153,135),width=2)
+    glyphs={
+        "A":("01110","10001","10001","11111","10001","10001","10001"),
+        "C":("01111","10000","10000","10000","10000","10000","01111"),
+        "D":("11110","10001","10001","10001","10001","10001","11110"),
+        "E":("11111","10000","10000","11110","10000","10000","11111"),
+        "I":("111","010","010","010","010","010","111"),
+        "J":("00111","00010","00010","00010","10010","10010","01100"),
+        "K":("10001","10010","10100","11000","10100","10010","10001"),
+        "N":("10001","11001","10101","10011","10001","10001","10001"),
+        "O":("01110","10001","10001","10001","10001","10001","01110"),
+        "S":("01111","10000","10000","01110","00001","00001","11110"),
+        "T":("11111","00100","00100","00100","00100","00100","00100"),
+        "U":("10001","10001","10001","10001","10001","10001","01110"),
+    }
+    def tiny_text(draw,xy,text,color):
+        x,y=xy
+        for letter in text:
+            glyph=glyphs[letter]
+            for j,line in enumerate(glyph):
+                for i,pixel in enumerate(line):
+                    if pixel=="1":draw.point((x+i,y+j),fill=color)
+            x+=len(glyph[0])+1
+    for q in layout():
+        x,y,w,h=q.x,q.bottom,q.width,q.height
+        color=q.color;kind=q.kind
+        rr=Random(9917+q.serial)
+        mask=Image.new("L",(w,h));md=ImageDraw.Draw(mask)
+        shape=PROFILES[kind]
+        left=[(round((w-1)*(1-wide)*.5),round((h-1)*(1-t))) for t,wide in shape]
+        right=[(round((w-1)*(1+wide)*.5),round((h-1)*(1-t))) for t,wide in reversed(shape)]
+        md.polygon(left+right,fill=255)
+        p=Image.new("RGB",(w,h));pix=p.load()
+        for j in range(h):
+            for i in range(w):
+                lateral=.78+.23*sin(pi*(i+.5)/w)
+                if kind=="box":lateral=.92+.06*sin(i*.13)
+                if kind=="bag":lateral+=.065*sin(i*.27+j*.049)+.025*sin(i*.62-j*.16)
+                if kind=="bottle" and j<h*.16:base=shade(color,.56)
+                elif kind=="bottle" and (j<h*.31 or j>h*.90):base=mix(color,(48,65,69),.44)
+                else:base=color
+                pix[i,j]=shade(base,lateral+rr.uniform(-.018,.018))
+        pd=ImageDraw.Draw(p)
+        pad=max(3,w//13);c1=shade(color,.46);c2=mix(color,(241,231,200),.69)
+        ly=int(h*(.36 if kind=="bottle" else .13));lh=max(20,int(h*(.47 if kind=="bottle" else .68)))
+        bw=w-2*pad
+        # Distinct generic package designs: stripes, cream label, colored field,
+        # diagonal motif or photographic-like clustered produce shapes.
+        if q.style==0:
+            pd.rectangle((pad,ly,w-pad,ly+lh),fill=c2)
+            pd.rectangle((pad,ly,w-pad,ly+lh//4),fill=c1)
+            pd.ellipse((pad+bw*.15,ly+lh*.32,pad+bw*.78,ly+lh*.66),fill=color)
+        elif q.style==1:
+            pd.rectangle((pad,ly,w-pad,ly+lh),fill=c1)
+            pd.polygon([(pad,ly+lh*.49),(w-pad,ly+lh*.18),(w-pad,ly+lh*.38),(pad,ly+lh*.69)],fill=c2)
+            pd.ellipse((w*.25,ly+lh*.38,w*.73,ly+lh*.70),fill=color)
+        elif q.style==2:
+            pd.rounded_rectangle((pad,ly,w-pad,ly+lh),radius=max(2,w//8),fill=c2)
+            for _ in range(5):
+                xx=rr.uniform(.21,.75)*w;yy=ly+rr.uniform(.34,.66)*lh;r=rr.uniform(.09,.18)*w
+                pd.ellipse((xx-r,yy-r,xx+r,yy+r),fill=shade(color,rr.uniform(.66,1.1)))
+            pd.rectangle((pad,ly,w-pad,ly+lh*.17),fill=c1)
+        elif q.style==3:
+            pd.rectangle((pad,ly,w-pad,ly+lh),fill=color)
+            pd.rectangle((pad,ly+lh*.18,w-pad,ly+lh*.40),fill=c2)
+            for k in range(3):
+                pd.line((pad,ly+lh*(.48+k*.06),w-pad,ly+lh*(.48+k*.06)),fill=c1,width=2)
+        else:
+            pd.rectangle((pad,ly,w-pad,ly+lh),fill=c2)
+            pd.polygon([(pad,ly),(w-pad,ly),(w-pad,ly+lh*.54),(pad,ly+lh*.29)],fill=color)
+            pd.rectangle((pad+2,ly+lh*.53,w-pad-2,ly+lh*.69),fill=c1)
+        # Generic product typography/weight and fine faux information marks.
+        title=("TEA","JUICE","SNACK","SODA","OATS")[q.style]
+        tiny_text(pd,(pad+2,ly+3),title,(238,229,206) if q.style in (1,3) else c1)
+        for line in range(4):
+            yy=ly+int(lh*.79)+line*3
+            if yy<h-4:pd.line((pad+2,yy,pad+max(4,int(bw*rr.uniform(.30,.78))),yy),fill=shade(c2,.64),width=1)
+        if kind=="can":
+            pd.line((w*.12,3,w*.88,3),fill=(189,184,173),width=3)
+            pd.line((w*.12,h-4,w*.88,h-4),fill=(133,129,121),width=3)
+        elif kind=="bag":
+            pd.line((w*.1,4,w*.9,4),fill=shade(color,1.16),width=2)
+            pd.line((w*.12,h-4,w*.88,h-4),fill=shade(color,.55),width=2)
+        elif kind=="bottle":
+            pd.rectangle((w*.32,0,w*.68,h*.10),fill=shade(color,.71))
+        if kind!="box":
+            pd.line((max(3,w//8),int(h*.17),max(3,w//8),int(h*.78)),fill=shade(color,1.26),width=2)
+        # Shelf contact and small paper price card, no real product artwork.
+        d.ellipse((x-3,y-4,x+w+3,y+5),fill=(24,22,19))
+        im.paste(p,(x,y-h),mask)
+        d.rectangle((x+3,y+12,min(x+w-4,x+36),y+18),fill=(228,223,201))
+        d.line((x+6,y+14,min(x+w-7,x+25),y+14),fill=(88,82,72))
     return im.resize((size*2,size),Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(.12))
 
 def paint(material,size=256):
     hexcolor=MATERIALS[material][0];base=tuple(int(hexcolor[i:i+2],16) for i in (0,2,4))
     rng=Random(80213+sum(map(ord,material)));im=Image.new("RGB",(size,size));px=im.load()
+    old=material.startswith("k02")
     for x in range(size):
-        streak=sin(x*.16)+.5*sin(x*.043)
+        streak=sin(x*.16)+.5*sin(x*.043)+.4*sin(x*.47)
         for y in range(size):
-            delta=rng.uniform(-2,2)+streak*(1.8 if material.startswith("k02") else .7)
-            px[x,y]=tuple(round(max(0,min(255,c+delta))) for c in base)
+            cloud=sin(x*.039+y*.043)*sin(x*.027-y*.058)
+            grime=max(0,cloud+.28)*(7 if old else 2.0)
+            if material=="k02_base":grime*=2.5
+            delta=rng.uniform(-2.6,2.6)+streak*(2.3 if old else 1.1)-grime
+            # Subtle fixed warm dust/oxidation, stronger on old low trims.
+            px[x,y]=tuple(clamp(c+delta+(grime*.20 if i==0 else -grime*.08 if i==2 else 0)) for i,c in enumerate(base))
     return im
 
 
 def far_glass():
     im=display()
-    tint=Image.new("RGB",im.size,(68,83,87))
+    tint=Image.new("RGB",im.size,(111,130,132))
     # The native R5 matched-camera matrix showed a severe brightness jump
     # from Near/Lite to Far. Retain the same display and lighter glass veil.
-    return Image.blend(im,tint,.25).filter(ImageFilter.GaussianBlur(1.2))
+    return Image.blend(im,tint,.32).filter(ImageFilter.GaussianBlur(1.2))

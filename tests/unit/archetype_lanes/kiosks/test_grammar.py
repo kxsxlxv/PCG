@@ -11,6 +11,7 @@ from pcg.archetype_lanes.kiosks.codec import decode
 from pcg.archetype_lanes.kiosks.signs import SIGNS, sign_mask, sign_rgba, mip_chain, canonical_text, SIZE, PADDING
 from stage35.archetype_lanes.kiosks.cook import cook, dds_rgba
 from pcg.archetype_lanes.kiosks.textures import display, far_glass
+from pcg.archetype_lanes.kiosks.merchandise import layout, WIDTH, HEIGHT, PROFILES
 
 class Grammar(unittest.TestCase):
     def test_geometry_and_uv(self):
@@ -41,6 +42,29 @@ class Grammar(unittest.TestCase):
             self.assertLessEqual(counts[2],150)
         self.assertEqual(len(hashes),6)
 
+    def test_frozen_near_product_relief(self):
+        items=layout()
+        self.assertEqual(items,layout())
+        self.assertEqual(len(items),80)
+        for bay in range(2):
+            for row in range(4):
+                group=[i for i in items if i.bay==bay and i.row==row]
+                self.assertEqual(len(group),10)
+                self.assertTrue(all(bay*WIDTH/2<i.x<i.x+i.width<(bay+1)*WIDTH/2 for i in group))
+                self.assertTrue(all(i.bottom-i.height>=row*HEIGHT/4 and i.setback>=.05 and i.setback+i.depth<.194 for i in group))
+                self.assertTrue(all(a.x+a.width<b.x for a,b in zip(group,group[1:])))
+        self.assertEqual(set(i.kind for i in items),set(PROFILES))
+        expected=sum(6*(len(PROFILES[i.kind])-1)+2 for i in items)
+        for family in FAMILIES:
+            near=build(family,"Near")
+            goods=[q for q in near if q.role=="display" and q.material=="display"]
+            self.assertEqual(len(goods),expected)
+            self.assertTrue(any(abs(q.normal[0])>.8 for q in goods))
+            self.assertTrue(any(q.normal[2]>.8 for q in goods))
+            self.assertTrue(all(0<=u<=1 and 0<=v<=1 for q in goods for u,v in q.uv))
+            self.assertLessEqual(len(near),3000)
+            self.assertEqual(sum(q.role=="display" and q.material=="display" for q in build(family,"Lite")),4)
+ 
     def test_far_facade_rhythm(self):
         # Keep the dark center openings and visible frames of the reference
         # instead of replacing the entire kiosk center with a light solid bar.
