@@ -38,3 +38,24 @@ def test_compact_masks():
     assert len(ct)==len(ch)==9 and ct[0]==ch[0]
     assert all(len(a)==(SIZE>>i)**2 for i,a in enumerate(ch))
     assert coverage(ch[6])<coverage(ct[6])
+
+@pytest.mark.parametrize("family",CASES)
+def test_refined_candidate(family):
+    for i,(h,d) in enumerate(CASES[family]):
+        p=canonical_plan(ComponentSpec(f"synthetic/{family}/{i}",family,h,d,i))
+        a=compact_candidate(p);b=compact_candidate(p,refined=True)
+        data=encode(b);decode(data)
+        assert data==encode(compact_candidate(p,refined=True))
+        if family=="CH03":
+            assert encode(a)==data
+        else:
+            assert b.primitives[:len(a.primitives)]==a.primitives
+            assert b.triangles==a.triangles+2*p.bays<=852
+            for q in b.primitives[len(a.primitives):]:
+                assert q.name.startswith("intake_belt/")
+                assert len(q.triangles)==2
+                assert all(abs(v.position[2]-h*p.intake)<d*.01 for tri in q.triangles for v in tri)
+    if family=="CH03":
+        old=compact_mask(family);new=compact_mask(family,refined=True)
+        assert old[:6]==new[:6] and old[7:]==new[7:]
+        assert coverage(old[6])<coverage(new[6])<coverage(compact_mask("CT02")[6])

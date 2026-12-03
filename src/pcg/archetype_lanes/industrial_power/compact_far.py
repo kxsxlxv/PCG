@@ -21,7 +21,7 @@ def section(name,a,b,c,d,repeats):
     return Primitive(ROLE,name,tuple(tuple(Vertex(v.position,v.normal,(v.uv[0],v.uv[1]*repeats))
                                 for v in tri) for tri in q.triangles))
 
-def compact_candidate(p):
+def compact_candidate(p, *, refined=False):
     f=p.spec.family; H=p.spec.height; R=p.spec.diameter/2
     if f not in ("CT02","CH03"):raise ValueError("compact family")
     base=generate(p,"Far"); steel="a07_ind_steel"
@@ -57,9 +57,18 @@ def compact_candidate(p):
             count=sum(a-1e-10<=t<b-1e-10 for t in ts)
             if count<1:raise AssertionError("section bays")
             prim.append(section(f"compact_card/{j}/{k}",lo,right,hi_right,hi,count))
+    if refined and f=="CT02":
+        # Lightweight outward-facing skirt at the intake edge. No aperture cap.
+        # Maintain the original lower belt centreline and width.
+        for j in range(N):
+            a,b=node(p.intake,j),node(p.intake,j+1)
+            dz=w*.425
+            q=card(f"intake_belt/{j}",add(a,(0.,0.,-dz)),add(b,(0.,0.,-dz)),
+                   add(b,(0.,0.,dz)),add(a,(0.,0.,dz)))
+            prim.append(Primitive(steel,q.name,q.triangles))
     return Mesh(f,"Far",tuple(prim))
 
-def compact_mask(f):
+def compact_mask(f, *, refined=False):
     if f not in ("CT02","CH03"):raise ValueError("compact mask family")
     # Repeat along V; the upper belt becomes the adjacent lower belt at seams.
     # CT02 uses proven V2 coverage and its native opacity boost. CH03 limits
@@ -72,4 +81,10 @@ def compact_mask(f):
         if n in (16,8):
             levels[i]=bytes(max(level[y*n+x],200 if min(abs(x-y),n-1-y)==0 else 0)
                             for y in range(n) for x in range(n))
+    if refined:
+        # Intermediate 4px footprint: retain the diagonal, not an opaque
+        # horizontal knot. Keep the 8/16px levels and the base unchanged.
+        i=6;n=SIZE>>i
+        levels[i]=bytes(max(levels[i][y*n+x],175 if x==y else 96 if y==n-1 else 0)
+                        for y in range(n) for x in range(n))
     return tuple(levels)
