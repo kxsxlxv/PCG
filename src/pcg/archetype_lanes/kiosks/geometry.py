@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import math
 import struct
 from collections import defaultdict
-from .merchandise import layout, PROFILES, WIDTH, HEIGHT
 
 FAMILIES = ("K01", "K02")
 TIERS = ("Near", "Lite", "Far")
@@ -44,6 +43,7 @@ MATERIALS = {
     "display": ("b6b3a0",.48,0.), "interior": ("55504a",.8,0.),
     "lamp": ("eee7d6",.35,0.), "light_housing": ("807d77",.42,.4),
     "sign": ("f4f2e8",.36,0.),
+    "sign_face": ("f4f2e8",.35,0.), "sign_body": ("62676b",.48,.05),
 }
 @dataclass(frozen=True)
 class Tri:
@@ -149,38 +149,6 @@ def shell(m,s,mat,front_z,front_top,side_door=True):
     for a,b in ((-x+.02,-x+jamb),(x-jamb,x-.02)):
         m.box(a,b,-y+.005,-y+.085,front_z,front_top,mat,"body")
 
-def merchandise_relief(m,bay,x0,x1,y,z0,z1):
-    """Visible closed-front products, no unnecessary hidden rear/bottom faces.
-    Exact UV crop from the fixed atlas. All depths/layouts independent of sign.
-    """
-    def pos(px,py,depth):
-        return (x0+(x1-x0)*(px-bay*WIDTH/2)/(WIDTH/2), y+depth,
-                z0+(z1-z0)*(1-py/HEIGHT))
-    def uv(px,py):
-        return (px/WIDTH, 1-py/HEIGHT)
-    for q in layout():
-        if q.bay!=bay:continue
-        levels=[]
-        for h,w in PROFILES[q.kind]:
-            xx=q.x+q.width*.5;half=q.width*.5*w
-            py=q.bottom-q.height*h
-            l,r=xx-half,xx+half
-            # inset half a texel to avoid dark outline bleeding from silhouette.
-            u0,u1=l+.8,r-.8;v=py
-            levels.append((pos(l,py,q.setback),pos(r,py,q.setback),
-                           pos(l,py,q.setback+q.depth),pos(r,py,q.setback+q.depth),
-                           uv(u0,v),uv(u1,v)))
-        for a,b in zip(levels,levels[1:]):
-            fl,fr,bl,br,ul,ur=a;tl,tr,rl,rr,vl,vr=b
-            m.quad((fl,fr,tr,tl),"display","display",(ul,ur,vr,vl))
-            # UV narrow cropped edge strip; per-face non-degenerate UV.
-            dl=max(.001,(ur[0]-ul[0])*.14);dt=max(.001,(vr[0]-vl[0])*.14)
-            m.quad((fr,br,rr,tr),"display","display",(ur,(ur[0]-dl,ur[1]),(vr[0]-dt,vr[1]),vr))
-            m.quad((bl,fl,tl,rl),"display","display",((ul[0]+dl,ul[1]),ul,vl,(vl[0]+dt,vl[1])))
-        fl,fr,bl,br,ul,ur=levels[-1]
-        dv=min(.004,q.height/HEIGHT*.08)
-        m.quad((fl,fr,br,bl),"display","display",(ul,ur,(ur[0],ur[1]-dv),(ul[0],ul[1]-dv)))
-
 def front_frame(m,x0,x1,y,z0,z1,mat,modern,near):
     mid=.27 if modern else .36
     frame=.05 if modern else .055
@@ -214,22 +182,9 @@ def front_frame(m,x0,x1,y,z0,z1,mat,modern,near):
         # Generic frozen display texture behind each outer glass pane; center
         # transom has no merchandise. Variable sign never changes display.
         if i<2:
-            if near:
-                # Real shelf backs, four physical ledges and separate 3D products.
-                xa,xb,za,zb=a+.02,b-.02,c+.02,d-.02
-                m.front(xa,xb,y+.194,za,zb,"interior","display")
-                merchandise_relief(m,i,xa,xb,y,za,zb)
-                for row in range(4):
-                    z=za+(zb-za)*(1-((row+1)*HEIGHT/4-22)/HEIGHT)
-                    m.box(xa,xb,y+.044,y+.195,z-.022,z,"silver","shelf")
-                    # Fixed shelf front price strip reuses the same original atlas.
-                    top=(row+1)*HEIGHT/4-22+11
-                    u0,u1=i/2,(i+1)/2
-                    v0,v1=1-(top+9)/HEIGHT,1-top/HEIGHT
-                    m.front(xa,xb,y+.043,z-.020,z-.003,"display","shelf",
-                            ((u0,v0),(u1,v0),(u1,v1),(u0,v1)))
-            else:
-                m.front(a+.02,b-.02,y+.19,c+.02,d-.02,"display","display",((i*.5,0),((i+1)*.5,0),((i+1)*.5,1),(i*.5,1)))
+            # From aircraft altitude display relief is not resolved; retain the
+            # fixed detailed R8 atlas including shelf strips, on a recessed plane.
+            m.front(a+.02,b-.02,y+.19,c+.02,d-.02,"display","display",((i*.5,0),((i+1)*.5,0),((i+1)*.5,1),(i*.5,1)))
     m.box(x0-.025,x1+.025,y-.09,y+.06,z0-.045,z0,mat,"frame")
 
 def far(m,f,s):
@@ -311,7 +266,7 @@ def modern(m,s,near):
         for z in (1.99,2.04,2.09,2.14):
             m.box(-.35,.35,y-.01,y+.025,z,z+.015,"rubber","vent")
     m.box(-1.51,1.51,-1.52,-1.485,2.705,2.725,"k01_frame","hardware")
-    sign(m,s)
+    # Near/Lite lettering is a distinct reusable mesh, not part of the body.
 
 def older(m,s,near):
     x=s.width/2;y=s.depth/2
@@ -352,7 +307,7 @@ def older(m,s,near):
             m.box(-.30,.30,y-.01,y+.025,z,z+.014,"k02_rail","vent")
         for xx in (-1.45,1.45):
             m.box(xx-.024,xx+.024,-y-.23,-y+.03,2.23,2.28,"silver","hardware")
-    sign(m,s)
+    # Near/Lite lettering is a distinct reusable mesh, not part of the body.
 
 def build(family,tier):
     if family not in FAMILIES or tier not in TIERS: raise ValueError("unknown family/tier")

@@ -11,6 +11,7 @@ from pcg.archetype_lanes.kiosks.codec import decode
 from pcg.archetype_lanes.kiosks.signs import SIGNS, sign_mask, sign_rgba, mip_chain, canonical_text, SIZE, PADDING
 from stage35.archetype_lanes.kiosks.cook import cook, dds_rgba
 from pcg.archetype_lanes.kiosks.textures import display, far_glass
+from pcg.archetype_lanes.kiosks.sign_mesh import mesh as letters, vectors, DEPTH
 from pcg.archetype_lanes.kiosks.merchandise import layout, WIDTH, HEIGHT, PROFILES
 
 class Grammar(unittest.TestCase):
@@ -32,9 +33,11 @@ class Grammar(unittest.TestCase):
                     for i in range(0,len(g["indices"]),3):
                         a,b,c=[g["uv0"][j] for j in g["indices"][i:i+3]]
                         self.assertGreater(abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])),1e-12)
-                sign=groups["sign"]
-                self.assertEqual(len(sign["indices"]),6)
-                self.assertEqual(set(sign["uv0"]),{(0.,0.),(1.,0.),(1.,1.),(0.,1.)})
+                if tier=="Far":
+                    sign=groups["sign"]
+                    self.assertEqual(len(sign["indices"]),6)
+                    self.assertEqual(set(sign["uv0"]),{(0.,0.),(1.,0.),(1.,1.),(0.,1.)})
+                else:self.assertNotIn("sign",groups)
                 pts=[p for g in groups.values() for p in g["positions"]]
                 self.assertEqual(min(p[2] for p in pts),0)
                 self.assertAlmostEqual(max(p[0] for p in pts)-min(p[0] for p in pts),SPECS[family].roof_width,places=5)
@@ -54,20 +57,26 @@ class Grammar(unittest.TestCase):
                 self.assertTrue(all(i.bottom-i.height>=row*HEIGHT/4 and i.setback>=.05 and i.setback+i.depth<.194 for i in group))
                 self.assertTrue(all(a.x+a.width<b.x for a,b in zip(group,group[1:])))
         self.assertEqual(set(i.kind for i in items),set(PROFILES))
-        expected=sum(6*(len(PROFILES[i.kind])-1)+2 for i in items)
         for family in FAMILIES:
-            near=build(family,"Near")
-            goods=[q for q in near if q.role=="display" and q.material=="display"]
-            self.assertEqual(len(goods),expected)
-            self.assertTrue(any(abs(q.normal[0])>.8 for q in goods))
-            self.assertTrue(any(q.normal[2]>.8 for q in goods))
-            self.assertTrue(all(0<=u<=1 and 0<=v<=1 for q in goods for u,v in q.uv))
-            strips=[q for q in near if q.role=="shelf" and q.material=="display"]
-            self.assertEqual(len(strips),16)
-            self.assertTrue(all(q.normal[1]<-.99 for q in strips))
-            self.assertLessEqual(len(near),3000)
-            self.assertEqual(sum(q.role=="display" and q.material=="display" for q in build(family,"Lite")),4)
- 
+            for tier in ("Near","Lite"):
+                goods=[q for q in build(family,tier) if q.role=="display" and q.material=="display"]
+                self.assertEqual(len(goods),4)
+                self.assertTrue(all(q.normal[1]<-.99 for q in goods))
+
+    def test_extrusion_closed_and_bounded(self):
+        for text in (*vectors()["glyphs"],*SIGNS,"ЁЖ И ЙОД"):
+            t=letters(text);groups=decode(encode_pcg2(t))
+            self.assertEqual(set(groups),{"sign_face","sign_body"})
+            self.assertTrue(all(q.normal[1]<-.999 for q in t if q.material=="sign_face"))
+            e=Counter(tuple(sorted((a,b))) for q in t for a,b in zip(q.points,q.points[1:]+q.points[:1]))
+            self.assertEqual(set(e.values()),{2},text)
+            p=[p for q in t for p in q.points]
+            self.assertAlmostEqual(max(q[1] for q in p)-min(q[1] for q in p),DEPTH)
+            self.assertTrue(all(abs(q[0])<1.575 and abs(q[2])<.14 for q in p))
+            self.assertEqual(encode_pcg2(t),encode_pcg2(letters(text)))
+            if text in SIGNS:
+                for f in FAMILIES:self.assertLessEqual(len(build(f,"Near"))+len(t),3000)
+
     def test_far_facade_rhythm(self):
         # Keep the dark center openings and visible frames of the reference
         # instead of replacing the entire kiosk center with a light solid bar.
@@ -117,12 +126,20 @@ class Grammar(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d);r=cook(p)
             self.assertEqual(len(r["records"]),24);self.assertEqual(len(r["base"]),6)
-            self.assertEqual(len(list(p.glob("*.pcgm"))),6)
+            self.assertEqual(len(list(p.glob("*.pcgm"))),10)
             for b in r["base"]:
                 q=[x for x in r["records"] if x["family"]==b["family"] and x["tier"]==b["tier"]]
                 self.assertEqual({x["sign"] for x in q},set(SIGNS))
                 for row in q:
-                    self.assertEqual({k:v for k,v in row.items() if k not in ("sign_id","sign","sign_sha256")},b)
+                    self.assertEqual({k:v for k,v in row.items() if k not in ("sign_id","sign","sign_sha256","sign_mesh_sha256","sign_translation","combined_triangles")},b)
+                    self.assertEqual(row["sign_mesh_sha256"],None if b["tier"]=="Far" else r["sign_meshes"][row["sign_id"]]["mesh_sha256"])
+                    self.assertLessEqual(row["combined_triangles"],3000)
+            for g in r["sign_meshes"]:
+                data=(p/g["file"]).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(),g["mesh_sha256"])
+                self.assertEqual(sum(len(v["indices"])//3 for v in decode(data).values()),g["triangles"])
+            self.assertEqual({k for k,v in r["materials"].items() if v["emission_dusk"]>0},{"lamp","display","glass_far","sign_face","sign"})
+            for b in r["base"]:
                 data=(p/b["file"]).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(),b["mesh_sha256"])
                 self.assertEqual(sum(len(v["indices"])//3 for v in decode(data).values()),b["triangles"])
