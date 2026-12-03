@@ -1,0 +1,100 @@
+import hashlib
+import math
+import struct
+from pathlib import Path
+from collections import Counter
+import tempfile
+import unittest
+from PIL import Image
+from pcg.archetype_lanes.kiosks.geometry import FAMILIES, TIERS, build, encode_pcg2, ROLE_INDEX, SPECS, MATERIALS, Mesh
+from pcg.archetype_lanes.kiosks.codec import decode
+from pcg.archetype_lanes.kiosks.signs import SIGNS, sign_mask, sign_rgba, mip_chain, canonical_text, SIZE, PADDING
+from stage35.archetype_lanes.kiosks.cook import cook, dds_rgba
+
+class Grammar(unittest.TestCase):
+    def test_geometry_and_uv(self):
+        hashes=set()
+        for family in FAMILIES:
+            counts=[]
+            for tier in TIERS:
+                t=build(family,tier);data=encode_pcg2(t)
+                faces=[tuple(sorted(tuple(round(c,7) for c in p) for p in q.points)) for q in t]
+                self.assertEqual(len(faces),len(set(faces)))
+                h=hashlib.sha256(data).hexdigest();hashes.add(h);counts.append(len(t))
+                self.assertEqual(data,encode_pcg2(build(family,tier)))
+                groups=decode(data);self.assertEqual(set(groups),set(x.material for x in t))
+                self.assertTrue(set(groups)<=set(MATERIALS))
+                for g in groups.values():
+                    self.assertTrue(all(row[0] in ROLE_INDEX.values() and row[1]==0 for row in g["uv1"]))
+                    self.assertTrue(all(math.isfinite(x) for row in g["positions"] for x in row))
+                    for i in range(0,len(g["indices"]),3):
+                        a,b,c=[g["uv0"][j] for j in g["indices"][i:i+3]]
+                        self.assertGreater(abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])),1e-12)
+                sign=groups["sign"]
+                self.assertEqual(len(sign["indices"]),6)
+                self.assertEqual(set(sign["uv0"]),{(0.,0.),(1.,0.),(1.,1.),(0.,1.)})
+                pts=[p for g in groups.values() for p in g["positions"]]
+                self.assertEqual(min(p[2] for p in pts),0)
+                self.assertAlmostEqual(max(p[0] for p in pts)-min(p[0] for p in pts),SPECS[family].roof_width,places=5)
+            self.assertGreater(counts[0],counts[1]);self.assertGreater(counts[1],counts[2])
+            self.assertLessEqual(counts[2],150)
+        self.assertEqual(len(hashes),6)
+
+    def test_chamfer_closed(self):
+        mesh=Mesh();mesh.bevel_box(-1,1,-2,2,0,3,"k01_casing","body",.01)
+        edges=Counter(tuple(sorted((tuple(a),tuple(b)))) for tri in mesh.tris for a,b in zip(tri.points,tri.points[1:]+tri.points[:1]))
+        self.assertEqual(set(edges.values()),{2})
+
+    def test_wire_fail_closed(self):
+        data=encode_pcg2(build("K01","Far"))
+        for bad in (b"BAD!"+data[4:],data[:-1],data+b"x",data[:8]):
+            with self.assertRaises(ValueError):decode(bad)
+
+    def test_text_masks(self):
+        prev=set()
+        for sign in SIGNS+("ЁЖ И ЙОД","  хлеб  ","ЦВЕТЫ"):
+            mask=sign_mask(sign);self.assertEqual(mask.size,SIZE)
+            x0,y0,x1,y1=mask.getbbox()
+            self.assertGreaterEqual(x0,PADDING[0]);self.assertGreaterEqual(y0,PADDING[1])
+            self.assertLessEqual(x1,SIZE[0]-PADDING[0]);self.assertLessEqual(y1,SIZE[1]-PADDING[1])
+            self.assertLessEqual(abs(x0+x1-SIZE[0]),3)
+            self.assertLessEqual(abs(y0+y1-SIZE[1]),3)
+            self.assertEqual(mask.tobytes(),sign_mask(sign).tobytes())
+            if sign in SIGNS:prev.add(hashlib.sha256(mask.tobytes()).hexdigest())
+            self.assertEqual(sign_rgba(sign).getpixel((0,0)),(244,242,232,0))
+            mips=list(mip_chain(sign));self.assertEqual(mips[-1].size,(1,1))
+            for i,(a,b) in enumerate(zip(mips,mips[1:])):
+                self.assertEqual(b.size,tuple(max(1,x//2) for x in a.size))
+                self.assertEqual(b.getpixel((0,0))[:3],(244,242,232))
+        self.assertEqual(len(prev),4)
+        self.assertEqual(canonical_text("  хлеб  "),"ХЛЕБ")
+        self.assertNotEqual(sign_mask("Ё").tobytes(),sign_mask("Е").tobytes())
+        self.assertNotEqual(sign_mask("Й").tobytes(),sign_mask("И").tobytes())
+        for bad in ("","   ","LATIN","ХЛЕБ🙂","ХЛЕБ\nХЛЕБ","П"*25,"Щ"*24,None):
+            with self.assertRaises(ValueError):sign_mask(bad)
+
+    def test_export_readback_and_invariants(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);r=cook(p)
+            self.assertEqual(len(r["records"]),24);self.assertEqual(len(r["base"]),6)
+            self.assertEqual(len(list(p.glob("*.pcgm"))),6)
+            for b in r["base"]:
+                q=[x for x in r["records"] if x["family"]==b["family"] and x["tier"]==b["tier"]]
+                self.assertEqual({x["sign"] for x in q},set(SIGNS))
+                for row in q:
+                    self.assertEqual({k:v for k,v in row.items() if k not in ("sign_id","sign","sign_sha256")},b)
+                data=(p/b["file"]).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(),b["mesh_sha256"])
+                self.assertEqual(sum(len(v["indices"])//3 for v in decode(data).values()),b["triangles"])
+            for t in r["sign_textures"]:
+                data=(p/t["file"]).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(),t["sha256"])
+                self.assertEqual(data[:4],b"DDS ")
+                header=struct.unpack_from("<31I",data,4)
+                self.assertEqual((header[3],header[2]),SIZE)
+                self.assertEqual(header[6],t["mips"])
+                self.assertEqual(len(data),128+sum(im.width*im.height*4 for im in mip_chain(t["text"])))
+                with Image.open(p/t["file"]) as im:
+                    self.assertEqual(im.convert("RGBA").tobytes(),sign_rgba(t["text"]).tobytes())
+
+if __name__=="__main__":unittest.main()
