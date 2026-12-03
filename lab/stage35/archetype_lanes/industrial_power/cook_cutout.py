@@ -8,7 +8,7 @@ from pcg.archetype_lanes.industrial_power.far_cutout import far_candidate,mask_b
 def cook(out):
     out.mkdir(parents=True,exist_ok=True); records=[]; masks={}
     for mode in MODES:
-        levels=mip_chain(mask_base(mode),SIZE)
+        levels=mip_chain(mask_base(mode),SIZE,mode=mode)
         data=dds(levels,SIZE); name=f"a07_cutout_{mode}.dds"
         (out/name).write_bytes(data)
         masks[mode]=dict(file=name,bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),coverage=[coverage(x) for x in levels])
@@ -24,7 +24,7 @@ def cook(out):
                 records.append(dict(family=f,index=i,height=h,diameter=d,mode=mode,file=name,
                     triangles=m.triangles,surfaces=len(rows),vertices=sum(len(v["positions"]) for v in rows.values()),
                     bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),cards=0 if r is None else r.cards))
-    receipt=dict(schema="a07.far-cutout.cpu.v1",native=False,masks=masks,records=records)
+    receipt=dict(schema="a07.far-cutout.cpu.v2",native=False,masks=masks,records=records)
     (out/"cutout_receipt.json").write_text(json.dumps(receipt,indent=2),encoding="utf-8")
     return receipt
 if __name__=="__main__":

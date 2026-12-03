@@ -32,7 +32,7 @@ def test_cutout_geometry(family,capsys):
 
 @pytest.mark.parametrize("mode",MODES)
 def test_shared_mask_and_dds(mode,capsys):
-    base=mask_base(mode); levels=mip_chain(base,SIZE)
+    base=mask_base(mode); levels=mip_chain(base,SIZE,mode=mode)
     target=coverage(base)
     assert .04<target<.20
     assert mask_at(.5,.5,mode) and not mask_at(.6,.2,mode)
@@ -48,7 +48,7 @@ def test_shared_mask_and_dds(mode,capsys):
     for i,level in enumerate(levels):
         n=SIZE>>i; size=4*n*n
         actual=blob[offset:offset+size][3::4]
-        assert actual==b"".join(level[y*n:(y+1)*n] for y in range(n-1,-1,-1))
+        assert actual==level
         offset+=size
     assert offset==len(blob)
     with capsys.disabled():
@@ -64,3 +64,19 @@ def test_cutout_cook_actual_files(tmp_path):
         assert sum(len(v["indices"])//3 for v in decode(data).values())==row["triangles"]
     for row in receipt["masks"].values():
         assert hashlib.sha256((tmp_path/row["file"]).read_bytes()).hexdigest()==row["sha256"]
+
+@pytest.mark.parametrize("mode",MODES)
+def test_native_v2_coarse_centerlines(mode):
+    levels=mip_chain(mask_base(mode),SIZE,mode=mode)
+    for i,level in enumerate(levels):
+        n=SIZE>>i
+        if 4<=n<=16:
+            assert all(level[j*n+j]==255 for j in range(n))
+            assert all(level[(n-1)*n+j]==255 for j in range(n))
+            for j in range(n-1):
+                assert sum(level[y*n+x] for y in (j,j+1) for x in (j,j+1))/4>=160
+            if mode=="panel":
+                assert all(level[j*n]==level[j*n+n-1]==255 for j in range(n))
+            assert coverage(level)<1.0
+    assert levels[0][(SIZE-1)*SIZE+SIZE//2]>=128
+    assert levels[0][SIZE//2]<128
