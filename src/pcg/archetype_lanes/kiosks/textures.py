@@ -55,17 +55,17 @@ def display(size=512):
         "T":("11111","00100","00100","00100","00100","00100","00100"),
         "U":("10001","10001","10001","10001","10001","10001","01110"),
     }
-    def tiny_text(draw,xy,text,color):
+    def tiny_text(draw,xy,text,color,scale=1):
         x,y=xy
         for letter in text:
             glyph=glyphs[letter]
             for j,line in enumerate(glyph):
                 for i,pixel in enumerate(line):
-                    if pixel=="1":draw.point((x+i,y+j),fill=color)
-            x+=len(glyph[0])+1
+                    if pixel=="1":draw.rectangle((x+i*scale,y+j*scale,x+(i+1)*scale-1,y+(j+1)*scale-1),fill=color)
+            x+=(len(glyph[0])+1)*scale
     for q in layout():
         x,y,w,h=q.x,q.bottom,q.width,q.height
-        color=q.color;kind=q.kind
+        color=mix(q.color,(147,139,127),.12);kind=q.kind
         rr=Random(9917+q.serial)
         mask=Image.new("L",(w,h));md=ImageDraw.Draw(mask)
         shape=PROFILES[kind]
@@ -84,7 +84,7 @@ def display(size=512):
                 pix[i,j]=shade(base,lateral+rr.uniform(-.018,.018))
         pd=ImageDraw.Draw(p)
         pad=max(3,w//13);c1=shade(color,.46);c2=mix(color,(241,231,200),.69)
-        ly=int(h*(.36 if kind=="bottle" else .13));lh=max(20,int(h*(.47 if kind=="bottle" else .68)))
+        ly=int(h*(.35 if kind=="bottle" else .12));lh=max(20,int(h*(.48 if kind=="bottle" else .73)))
         bw=w-2*pad
         # Distinct generic package designs: stripes, cream label, colored field,
         # diagonal motif or photographic-like clustered produce shapes.
@@ -111,12 +111,36 @@ def display(size=512):
             pd.rectangle((pad,ly,w-pad,ly+lh),fill=c2)
             pd.polygon([(pad,ly),(w-pad,ly),(w-pad,ly+lh*.54),(pad,ly+lh*.29)],fill=color)
             pd.rectangle((pad+2,ly+lh*.53,w-pad-2,ly+lh*.69),fill=c1)
-        # Generic product typography/weight and fine faux information marks.
+        # Printed packaging ornament: small typography, illustrations,
+        # serial information and realistic highlight/shadow, never source logos.
         title=("TEA","JUICE","SNACK","SODA","OATS")[q.style]
-        tiny_text(pd,(pad+2,ly+3),title,(238,229,206) if q.style in (1,3) else c1)
-        for line in range(4):
-            yy=ly+int(lh*.79)+line*3
-            if yy<h-4:pd.line((pad+2,yy,pad+max(4,int(bw*rr.uniform(.30,.78))),yy),fill=shade(c2,.64),width=1)
+        ink=(240,234,217) if q.style in (1,3) else c1
+        title_width=sum(len(glyphs[c][0])+1 for c in title)
+        scale=2 if title_width*2<bw-3 else 1
+        tiny_text(pd,(max(pad+1,(w-title_width*scale)//2),ly+3),title,ink,scale)
+        # Secondary paper ribbon and fine ingredient illustration, rather than
+        # large uniformly colored geometric icons.
+        oy=ly+int(lh*.50);oh=max(8,int(lh*.22))
+        if q.style in (0,2,4):
+            fruit=mix(color,(206,177,95),.40)
+            for k in range(3):
+                cx=pad+bw*(.22+.23*k);cy=oy+oh*.42+rr.uniform(-2,2);r=min(bw*.18,oh*.45)
+                pd.ellipse((cx-r,cy-r,cx+r,cy+r),fill=shade(fruit,.75))
+                pd.ellipse((cx-r*.78,cy-r*.86,cx+r*.65,cy+r*.62),fill=shade(fruit,1.10+rr.uniform(-.10,.10)))
+                pd.ellipse((cx-r*.42,cy-r*.54,cx-r*.1,cy-r*.22),fill=mix(fruit,(251,241,211),.56))
+                pd.line((cx,cy-r*.7,cx+r*.3,cy-r*1.1),fill=(71,102,55),width=2)
+        else:
+            for k in range(5):
+                x0=pad+2+k*bw*.15
+                pd.line((x0,oy,x0+bw*.10,oy+oh),fill=mix(color,c2,rr.uniform(.30,.60)),width=2)
+        for line in range(5):
+            yy=ly+int(lh*.77)+line*3
+            if yy<h-4:pd.line((pad+2,yy,pad+max(4,int(bw*rr.uniform(.30,.78))),yy),fill=shade(c2,.57),width=1)
+        if kind in ("box","bag") and h>90:
+            by=h-14;bx=pad+2
+            pd.rectangle((bx,by,bx+max(8,bw//3),by+8),fill=(226,222,207))
+            for i in range(1,max(8,bw//3),2):
+                pd.line((bx+i,by+1,bx+i,by+7),fill=(57,56,51),width=1)
         if kind=="can":
             pd.line((w*.12,3,w*.88,3),fill=(189,184,173),width=3)
             pd.line((w*.12,h-4,w*.88,h-4),fill=(133,129,121),width=3)
@@ -138,15 +162,26 @@ def paint(material,size=256):
     hexcolor=MATERIALS[material][0];base=tuple(int(hexcolor[i:i+2],16) for i in (0,2,4))
     rng=Random(80213+sum(map(ord,material)));im=Image.new("RGB",(size,size));px=im.load()
     old=material.startswith("k02")
+    # Seeded irregular corrosion and vertical water streaks. Interpolated
+    # stochastic fields replace the visibly periodic sine grid in R7.
+    def noise(w,h,blur=0):
+        field=Image.new("L",(w,h));field.putdata([rng.randrange(256) for _ in range(w*h)])
+        field=field.resize((size,size),Image.Resampling.BICUBIC)
+        return field.filter(ImageFilter.GaussianBlur(blur)) if blur else field
+    broad=noise(7,5,2).load();detail=noise(24,18,1).load()
+    drip=noise(48,5,1).load();speck=noise(110,90,.35).load()
     for x in range(size):
-        streak=sin(x*.16)+.5*sin(x*.043)+.4*sin(x*.47)
         for y in range(size):
-            cloud=sin(x*.039+y*.043)*sin(x*.027-y*.058)
-            grime=max(0,cloud+.28)*(7 if old else 2.0)
-            if material=="k02_base":grime*=2.5
-            delta=rng.uniform(-2.6,2.6)+streak*(2.3 if old else 1.1)-grime
-            # Subtle fixed warm dust/oxidation, stronger on old low trims.
-            px[x,y]=tuple(clamp(c+delta+(grime*.20 if i==0 else -grime*.08 if i==2 else 0)) for i,c in enumerate(base))
+            cloud=(broad[x,y]-128)/128
+            small=(detail[x,y]-128)/128
+            streak=(drip[x,y]-128)/128
+            grit=(speck[x,y]-128)/128
+            # The UV uses upper-left image convention, gravity stains grow lower.
+            low=(y/(size-1))**5
+            grime=(max(0,cloud+.15)*6+max(0,streak+.14)*4+low*3) if old else max(0,cloud)*2
+            if material=="k02_base":grime*=1.65
+            delta=rng.uniform(-1.6,1.6)+(cloud*2.2+small*1.8+grit*.9)*(1.0 if old else .45)-grime
+            px[x,y]=tuple(clamp(c+delta+(grime*.17 if i==0 else -grime*.13 if i==2 else 0)) for i,c in enumerate(base))
     return im
 
 

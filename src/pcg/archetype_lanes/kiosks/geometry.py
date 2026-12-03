@@ -222,6 +222,12 @@ def front_frame(m,x0,x1,y,z0,z1,mat,modern,near):
                 for row in range(4):
                     z=za+(zb-za)*(1-((row+1)*HEIGHT/4-22)/HEIGHT)
                     m.box(xa,xb,y+.044,y+.195,z-.022,z,"silver","shelf")
+                    # Fixed shelf front price strip reuses the same original atlas.
+                    top=(row+1)*HEIGHT/4-22+11
+                    u0,u1=i/2,(i+1)/2
+                    v0,v1=1-(top+9)/HEIGHT,1-top/HEIGHT
+                    m.front(xa,xb,y+.043,z-.020,z-.003,"display","shelf",
+                            ((u0,v0),(u1,v0),(u1,v1),(u0,v1)))
             else:
                 m.front(a+.02,b-.02,y+.19,c+.02,d-.02,"display","display",((i*.5,0),((i+1)*.5,0),((i+1)*.5,1),(i*.5,1)))
     m.box(x0-.025,x1+.025,y-.09,y+.06,z0-.045,z0,mat,"frame")

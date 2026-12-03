@@ -35,14 +35,14 @@ def layout():
         for row in range(4):
             # Dense but irregular groups of different packaging silhouettes.
             specs=[]
-            for group in range(6):
+            for group in range(7):
                 kind=rng.choice(("box","box","can","bottle","bottle","bag"))
                 w=rng.randint(59,89) if kind in ("box","bag") else rng.randint(40,63)
-                h=rng.randint(112,201) if kind in ("box","bag") else rng.randint(82,126) if kind=="can" else rng.randint(145,211)
+                h=rng.randint(88,192) if kind in ("box","bag") else rng.randint(82,126) if kind=="can" else rng.randint(120,202)
                 color=rng.choice(COLORS);style=rng.randrange(5);n=1 if group in (1,4) else 2
                 for j in range(n):
                     specs.append((kind,w,h,color,style))
-            span=WIDTH//2;gap=7
+            span=WIDTH//2;gap=5
             scale=(span-30-gap*(len(specs)-1))/sum(q[1] for q in specs)
             x=bay*span+15
             for kind,w,h,color,style in specs:

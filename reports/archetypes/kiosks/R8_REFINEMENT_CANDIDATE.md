@@ -1,0 +1,11 @@
+# A08 R8 — fixed detail refinement
+
+R7 is frozen native-pass fallback: PCG 7dde07f9ddbe3cfe1a24c336a3a30144a5584a15 / UNIGINE 18e53edac1893f7bfd4a65957eefb7812fb59736 / run 47162460344, report c333e88a81f7e1bd2f695b1c6200033fa46ba3c7.
+
+Reference #4/5 show a dense variety of products at modest scale, small print/price cards and weathered steel; #10/13 show irregular aging rather than a repeating checker texture. R7 actual native frames showed too large/flat product graphics, periodic old paint, and a second dark mirrored-looking image on the roof. R8 changes only owned components under the coordinator's R7 disposition and R7 issue update 7386707721.
+
+- 96 identical across-label SKU-free packages, 12 per bay shelf, reduced average height/more heterogeneity, original generic tiny type, ingredient illustration, barcode and label markings. Same atlas dimensions, no additional materials/texture bindings. 16 extra fixed triangles for price strips at shelf fronts; existing shared display texture/material. Real product relief only in Near; four shared Lite/Far geometry hashes unchanged.
+- Near 2788/2968 triangles, Lite 414/484, Far 72/120. All ≤ native caps; near K02 retains 32 triangles margin. No sign mesh/UV/texture changes, all four DDS records exact R7.
+- Seeded multiscale interpolated irregular paint, faint vertical runoff and base soil replacing sinusoidal repeating grid; no new texture. Off-line generated atlas inspection confirms density/print and less regular panel coloring. Original private source images not embedded.
+- Local native companion: explicit sign world shadow off in owned material + strict isCastWorldShadow readback (non-world cast shadow already false); distinguishes front vs rear through screen-UV determinant, preserving exact alpha, no geometry change and no new texture. See https://developer.unigine.com/en/docs/2.22/code/formats/materials_formats/user_material_format . Roof artifact source not yet established (could be SSR instead of world shadow); native proof required.
+- Local CPU 7/7 tests PASS, independent cook confirms 6 meshes/24 records and exact four shared sign DDS hashes. Native gates unchanged: full 43 FHD, text-only A/A and A/B masks, 16-object GPU A/B/A, exact source pair, private serialized lab/registered retention. No production/default dispatch, ABI/common shader/GIS/main changes.

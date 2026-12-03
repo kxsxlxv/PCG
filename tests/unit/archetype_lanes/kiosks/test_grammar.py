@@ -45,11 +45,11 @@ class Grammar(unittest.TestCase):
     def test_frozen_near_product_relief(self):
         items=layout()
         self.assertEqual(items,layout())
-        self.assertEqual(len(items),80)
+        self.assertEqual(len(items),96)
         for bay in range(2):
             for row in range(4):
                 group=[i for i in items if i.bay==bay and i.row==row]
-                self.assertEqual(len(group),10)
+                self.assertEqual(len(group),12)
                 self.assertTrue(all(bay*WIDTH/2<i.x<i.x+i.width<(bay+1)*WIDTH/2 for i in group))
                 self.assertTrue(all(i.bottom-i.height>=row*HEIGHT/4 and i.setback>=.05 and i.setback+i.depth<.194 for i in group))
                 self.assertTrue(all(a.x+a.width<b.x for a,b in zip(group,group[1:])))
@@ -62,6 +62,9 @@ class Grammar(unittest.TestCase):
             self.assertTrue(any(abs(q.normal[0])>.8 for q in goods))
             self.assertTrue(any(q.normal[2]>.8 for q in goods))
             self.assertTrue(all(0<=u<=1 and 0<=v<=1 for q in goods for u,v in q.uv))
+            strips=[q for q in near if q.role=="shelf" and q.material=="display"]
+            self.assertEqual(len(strips),16)
+            self.assertTrue(all(q.normal[1]<-.99 for q in strips))
             self.assertLessEqual(len(near),3000)
             self.assertEqual(sum(q.role=="display" and q.material=="display" for q in build(family,"Lite")),4)
  
