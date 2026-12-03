@@ -11,7 +11,7 @@ from .compact_far import section
 FAMILIES=("CT02","CH01","CH02")
 STEEL="a07_ind_service"
 
-def service_candidate(p,tier):
+def service_candidate(p,tier, *, refined=False):
     if p.spec.family not in FAMILIES or tier not in ("Near","Lite"):
         raise ValueError("service family/tier")
     base=generate(p,tier);H=p.spec.height;R=p.spec.diameter/2
@@ -40,14 +40,21 @@ def service_candidate(p,tier):
                 ((z-.09,outer,0.),(z,outer,0.)),platform_n,outer-inner,R))
             rr=outer-.045
             gap=max(1,math.ceil(.27/(rr*TAU/rail_n)))
-            for j in range(gap,rail_n-gap+1):
-                a=TAU*j/rail_n
-                if j%2==0 or j in (gap,rail_n-gap):
-                    bar(f"post/{k}/{j}",polar(rr,a,z),polar(rr,a,z+.95),.045)
-                if j<rail_n-gap:
-                    b=TAU*(j+1)/rail_n
+            if refined:
+                # A fixed .62 m chord opening, independent of the rail tessellation.
+                alpha=math.asin(min(.95,.31/rr))
+                angles=[alpha+(TAU-2*alpha)*j/rail_n for j in range(rail_n+1)]
+            else:
+                angles=[TAU*j/rail_n for j in range(gap,rail_n-gap+1)]
+            for j,a in enumerate(angles):
+                # V1 keeps the original parity; V2 always has posts at both ends.
+                parity=j if refined else j+gap
+                if parity%2==0 or j in (0,len(angles)-1):
+                    bar(f"post/{k}/{j if refined else j+gap}",polar(rr,a,z),polar(rr,a,z+.95),.045)
+                if j+1<len(angles):
+                    b=angles[j+1]
                     for i,dz in enumerate((.95,.49) if near else (.95,)):
-                        bar(f"rail/{k}/{j}/{i}",polar(rr,a,z+dz),polar(rr,b,z+dz),.035)
+                        bar(f"rail/{k}/{j if refined else j+gap}/{i}",polar(rr,a,z+dz),polar(rr,b,z+dz),.035)
             for j in range(8 if near else 4):
                 a=TAU*(j+.5)/(8 if near else 4)
                 bar(f"bracket/{k}/{j}",polar(radius(z-.65)-.01,a,z-.65),
@@ -59,7 +66,31 @@ def service_candidate(p,tier):
         spans=sorted({start,end,*(H*t for t,r in p.profile if start<H*t<end)})
         width=.46;offset=.73
         def pos(z,y):return (radius(z)+offset,y,z)
-        if near:
+        if near and refined:
+            # Segment at real profile breaks, then split only on rung-cell
+            # boundaries. UV and solid rung centres share the same pitch.
+            for k,(a,b) in enumerate(zip(spans,spans[1:])):
+                count=max(1,math.ceil((b-a)/.35))
+                pitch=(b-a)/count
+                def solid_cell(i):
+                    z=a+(i+.5)*pitch
+                    return z<=12. or any(abs(z-H*t)<=3. for t in levels)
+                i=0
+                while i<count:
+                    solid=solid_cell(i);j=i+1
+                    while j<count and solid_cell(j)==solid:j+=1
+                    lo,hi=a+i*pitch,a+j*pitch
+                    if solid:
+                        for side,y in enumerate((-width/2,width/2)):
+                            bar(f"ladder_rail/{k}/{i}/{side}",pos(lo,y),pos(hi,y),.045)
+                        for q in range(i,j):
+                            z=a+(q+.5)*pitch
+                            bar(f"rung/{k}/{q}",pos(z,-width/2),pos(z,width/2),.032)
+                    else:
+                        parts.append(section(f"service/ladder_card/{k}/{i}",pos(lo,-.27),pos(lo,.27),
+                            pos(hi,.27),pos(hi,-.27),j-i))
+                    i=j
+        elif near:
             for k,(a,b) in enumerate(zip(spans,spans[1:])):
                 for j,y in enumerate((-width/2,width/2)):
                     bar(f"ladder_rail/{k}/{j}",pos(a,y),pos(b,y),.045)
