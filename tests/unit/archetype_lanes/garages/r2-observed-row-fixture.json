@@ -1,0 +1,586 @@
+{
+  "source_sha256": "106ef6741a40d2831feabf63625b90c65185eb01ca6adf8818dbcfe62648e9db",
+  "evidence_run": 46767933508,
+  "groups": [
+    {
+      "category": "all_observed_one",
+      "ids": [
+        "osm:way:1264980383",
+        "osm:way:1264980384",
+        "osm:way:1264980385",
+        "osm:way:1264980386",
+        "osm:way:1264980387",
+        "osm:way:1264980388",
+        "osm:way:1264980389",
+        "osm:way:1264980390",
+        "osm:way:1264980391",
+        "osm:way:1264980392",
+        "osm:way:1264980393",
+        "osm:way:1264980394"
+      ],
+      "signature": "72fd108ef05c07bdb807ce6ef15f37b25911e1d31dfca6f8571eec2ad858316f",
+      "units": [
+        {
+          "id": "osm:way:1264980383",
+          "area_m2": 40.07464179721279,
+          "centroid": [
+            574462.2795027224,
+            4809745.981536882
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980384",
+          "area_m2": 41.78624072868262,
+          "centroid": [
+            574457.4983972515,
+            4809748.939243979
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980385",
+          "area_m2": 40.769399754056394,
+          "centroid": [
+            574452.6924648753,
+            4809751.946644096
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980386",
+          "area_m2": 41.761841911059236,
+          "centroid": [
+            574447.8852633645,
+            4809754.953127875
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980387",
+          "area_m2": 39.969622894893334,
+          "centroid": [
+            574443.0830472219,
+            4809757.86333012
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980388",
+          "area_m2": 41.80360233999737,
+          "centroid": [
+            574438.2812033823,
+            4809760.769562964
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980389",
+          "area_m2": 40.79521286644315,
+          "centroid": [
+            574433.4663181595,
+            4809763.770131331
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980390",
+          "area_m2": 41.79542845173665,
+          "centroid": [
+            574428.6647005824,
+            4809766.789718799
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980391",
+          "area_m2": 42.21568234708636,
+          "centroid": [
+            574423.7579161328,
+            4809769.819824632
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980392",
+          "area_m2": 40.66571599907659,
+          "centroid": [
+            574418.9684580166,
+            4809772.865889066
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980393",
+          "area_m2": 31.60054205896933,
+          "centroid": [
+            574414.8855699205,
+            4809775.575780899
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980394",
+          "area_m2": 45.35587635656658,
+          "centroid": [
+            574410.55451661,
+            4809778.460641764
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        }
+      ]
+    },
+    {
+      "category": "all_observed_one",
+      "ids": [
+        "osm:way:1273414856",
+        "osm:way:1273414857",
+        "osm:way:1273414858",
+        "osm:way:1273414861",
+        "osm:way:1273414859",
+        "osm:way:1273414860",
+        "osm:way:1273414867",
+        "osm:way:1273414866",
+        "osm:way:1273414865",
+        "osm:way:1273414864",
+        "osm:way:1273414863",
+        "osm:way:1273414862"
+      ],
+      "signature": "6683374f6edb3c3fa75915ac688e61aaed4b69d546c62fcd9d15d9c9c17eed3f",
+      "units": [
+        {
+          "id": "osm:way:1273414856",
+          "area_m2": 31.31069227341695,
+          "centroid": [
+            574500.7224353203,
+            4809838.374881903
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414857",
+          "area_m2": 33.19315522313437,
+          "centroid": [
+            574497.9702328771,
+            4809840.253682105
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414858",
+          "area_m2": 35.6883791827779,
+          "centroid": [
+            574495.1236822347,
+            4809842.260177489
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414861",
+          "area_m2": 38.767374520260006,
+          "centroid": [
+            574492.1048453416,
+            4809844.366139438
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414859",
+          "area_m2": 34.92570481521423,
+          "centroid": [
+            574489.1519302466,
+            4809846.463503751
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414860",
+          "area_m2": 45.72810108549075,
+          "centroid": [
+            574485.943857696,
+            4809848.72278275
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414867",
+          "area_m2": 36.12958776086272,
+          "centroid": [
+            574482.7169840563,
+            4809850.979712965
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414866",
+          "area_m2": 35.41636523777525,
+          "centroid": [
+            574479.9257848724,
+            4809852.95921217
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414865",
+          "area_m2": 39.30650148862701,
+          "centroid": [
+            574477.00296975,
+            4809854.951921872
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414864",
+          "area_m2": 41.28161907709661,
+          "centroid": [
+            574473.8642719819,
+            4809857.044202015
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414863",
+          "area_m2": 31.281698552003824,
+          "centroid": [
+            574469.7501935476,
+            4809858.058221133
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1273414862",
+          "area_m2": 30.735488164194273,
+          "centroid": [
+            574466.365052262,
+            4809860.089432833
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        }
+      ]
+    },
+    {
+      "category": "all_observed_one",
+      "ids": [
+        "osm:way:1264980566",
+        "osm:way:1264980564",
+        "osm:way:1264980560",
+        "osm:way:1264980561",
+        "osm:way:1264980557",
+        "osm:way:1264980556",
+        "osm:way:1264980552",
+        "osm:way:1264980554",
+        "osm:way:1264980550",
+        "osm:way:1264980548",
+        "osm:way:1264980545"
+      ],
+      "signature": "b945b00e82f2398688f1c51cae4d9460dc2d8a00ea33c02c27b782b4fd2ff218",
+      "units": [
+        {
+          "id": "osm:way:1264980566",
+          "area_m2": 25.238009150171514,
+          "centroid": [
+            574329.3906324111,
+            4809713.383907532
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980564",
+          "area_m2": 23.282909998187737,
+          "centroid": [
+            574331.5406844177,
+            4809716.2431473695
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980560",
+          "area_m2": 24.60804584180453,
+          "centroid": [
+            574333.6385249381,
+            4809719.10025402
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980561",
+          "area_m2": 24.849836914528016,
+          "centroid": [
+            574335.7660358548,
+            4809722.087735385
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980557",
+          "area_m2": 24.086623542452273,
+          "centroid": [
+            574337.8362152867,
+            4809725.07491275
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980556",
+          "area_m2": 24.2740768754743,
+          "centroid": [
+            574339.8857955851,
+            4809728.001783387
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980552",
+          "area_m2": 24.108446352278463,
+          "centroid": [
+            574341.9520090448,
+            4809730.913572026
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980554",
+          "area_m2": 24.312259316461436,
+          "centroid": [
+            574344.0069552609,
+            4809733.842738447
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980550",
+          "area_m2": 24.121864432880507,
+          "centroid": [
+            574346.0181353366,
+            4809736.8151004305
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980548",
+          "area_m2": 24.112281131204075,
+          "centroid": [
+            574348.0341317871,
+            4809739.7594300285
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1264980545",
+          "area_m2": 23.772671119319643,
+          "centroid": [
+            574350.0391541347,
+            4809742.667258081
+          ],
+          "observed_levels": 1,
+          "roof": null,
+          "material": null
+        }
+      ]
+    },
+    {
+      "category": "all_observed_upper",
+      "ids": [
+        "osm:way:1284902609",
+        "osm:way:1284902601",
+        "osm:way:1284902602",
+        "osm:way:1284902603",
+        "osm:way:1284902604",
+        "osm:way:1284902605"
+      ],
+      "signature": "dff1847ef5ba1bd10b5179eefae586036bb8469f8ca7ab70ed325fe7042867c8",
+      "units": [
+        {
+          "id": "osm:way:1284902609",
+          "area_m2": 59.065482031882176,
+          "centroid": [
+            577692.8667684927,
+            4808118.001113167
+          ],
+          "observed_levels": 3,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1284902601",
+          "area_m2": 59.57096342751967,
+          "centroid": [
+            577699.4736014905,
+            4808118.5968129365
+          ],
+          "observed_levels": 3,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1284902602",
+          "area_m2": 59.505280475868034,
+          "centroid": [
+            577706.1061651014,
+            4808119.113736778
+          ],
+          "observed_levels": 3,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1284902603",
+          "area_m2": 59.58062433865461,
+          "centroid": [
+            577712.7432840234,
+            4808119.622058408
+          ],
+          "observed_levels": 3,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1284902604",
+          "area_m2": 59.55760491579878,
+          "centroid": [
+            577719.4011156047,
+            4808120.100570253
+          ],
+          "observed_levels": 3,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:1284902605",
+          "area_m2": 59.00473514304177,
+          "centroid": [
+            577726.0407156184,
+            4808120.567140713
+          ],
+          "observed_levels": 3,
+          "roof": null,
+          "material": null
+        }
+      ]
+    },
+    {
+      "category": "all_observed_upper",
+      "ids": [
+        "osm:way:98471688",
+        "osm:way:98471735",
+        "osm:way:98471672",
+        "osm:way:98471691"
+      ],
+      "signature": "61156bffe30a27d7d41ca7817703231cd40f439e6a0bdde75934d7cc9b13ce08",
+      "units": [
+        {
+          "id": "osm:way:98471688",
+          "area_m2": 59.56964201877575,
+          "centroid": [
+            577642.6764961998,
+            4808108.191727486
+          ],
+          "observed_levels": 2,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:98471735",
+          "area_m2": 59.51637599026906,
+          "centroid": [
+            577647.510015405,
+            4808112.7457734225
+          ],
+          "observed_levels": 2,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:98471672",
+          "area_m2": 59.58705062358656,
+          "centroid": [
+            577652.342661022,
+            4808117.300814096
+          ],
+          "observed_levels": 2,
+          "roof": null,
+          "material": null
+        },
+        {
+          "id": "osm:way:98471691",
+          "area_m2": 59.56112071983724,
+          "centroid": [
+            577657.1797640306,
+            4808121.853646951
+          ],
+          "observed_levels": 2,
+          "roof": null,
+          "material": null
+        }
+      ]
+    }
+  ]
+}
