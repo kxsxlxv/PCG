@@ -1,0 +1,9 @@
+# A01 first native gate: technical evidence and candidate 02
+
+Run 46517061117 on PCG 6a46d2c and UNIGINE 54a3bfd: 11/11 real GIS cases each side strict geometry pass, 66/66 semantic/mesh validation pass. Failure before GPU: lane build-output guard missed CMake's element-scoped OutDir condition. Native correction 3e4924c handles both forms; not native retested. Transaction restored, evidence published. No A01 native frames exist for this run.
+
+Observed cooked triangles: baseline Near/Lite/Far 8056/4912/952, candidate 16990/6130/952. Actual landmark_fins Near had 92 stagger and 1 fin, stacked_frame 94 stagger and 1 pier, brick_deep_bays 99 stagger and 0 piers; horizontal_terraces 88 galleries without crown. Cause: common allocator processes all explicit balcony assemblies before non-assembly primary details; deck envelopes generated before signature relief can also reject fins.
+
+Candidate 02 (this change) reserves at most 12 full-height signature fins/piers on sufficiently long, non-party faces before generating decks; adds explicit stable assembly priorities for signature, entry, complete crown group, then paired decks. Existing shared cost, safety, observed GIS constraints, semantic ABI and LOD budgets unchanged. No claim of photo-realism or native visual acceptance; candidate 01 remains pinned for first visual comparison. Test checks actual shared exported Near/Lite signature relief, crown and balcony presence on stressed rectangular fixtures. Must repeat real 11-case cook, semantic and native image gate before accepting candidate 02. Far geometry remains the canonical shell; finish intents and actual step volumes not yet shared ABI.
+
+Disk capacity: A04 copy manifest 12,700,274,688 bytes (11.83 GiB) remaining; A02 run 46517123464 failed preflight Insufficient disk space D:. Shared minimum 15 GiB. No deletion, no bypass, no duplicate jobs. Preserve all archives until coordinator/user resolves capacity.
