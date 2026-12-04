@@ -68,7 +68,7 @@ def plan(spec, footprint, archetype, party):
     return layout,front,overrides
 
 
-def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacles):
+def gate_bundle(spec, footprint, layout, front, archetype, actual_roof, obstacles):
     d=_design(spec,footprint)
     year=(spec.get("geo") or {}).get("construction_year")
     selected=_paired_front(spec,footprint)
@@ -83,7 +83,14 @@ def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacle
     # not a silently accepted blank garage facade.
     if not gates or sum(m["kind"]=="garage_row" for m in modules)!=len(gates):
         raise ValueError("No complete unobstructed A05 gate arrangement")
-    return modules
+    if "a05_gate_lintel_v1" in spec:
+        from . import gate_lintel
+        return gate_lintel.apply(spec, footprint, layout, front, d, actual_roof, gates, modules)
+    return gates, modules
+
+
+def attachments(spec, footprint, layout, front, archetype, actual_roof, obstacles):
+    return gate_bundle(spec, footprint, layout, front, archetype, actual_roof, obstacles)[1]
 
 
 def roof_modules(spec, footprint, layout, archetype, shell, actual_roof, obstacles):
