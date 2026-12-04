@@ -6,13 +6,13 @@ from pcg.archetype_lanes.offices.ordinary_plinth_v1 import prepare
 
 def fixture():
     f = dict(id="synthetic:facade:0:0", start=[0,0], end=[12,0], outward=[0,-1],
-             length=12., Z=3.6, party=False, courtyard=False, openings=[
+             length=12., party=False, courtyard=False, openings=[
                  dict(id="w1",role="window",floor=0,u=.5,width=3,z=.30,height=2.7),
                  dict(id="d",role="door",floor=0,u=5,width=2,z=0,height=2.6),
                  dict(id="w2",role="window",floor=0,u=8,width=3,z=.30,height=2.7)])
     return dict(use="office", archetype="office_glass_pavilion",
                 footprint=dict(exterior=[[0,0],[12,0],[12,8],[0,8]],holes=[]),
-                obstacles=[], facades=[f], lite_facades=[deepcopy(f)], far_facades=[deepcopy(f)],
+                obstacles=[], floor_levels=[0.,3.6], facades=[f], lite_facades=[deepcopy(f)], far_facades=[deepcopy(f)],
                 shell=dict(surfaces=[dict(verts=[0,1,2,3]) for _ in range(6)]),
                 modules=[], lite_modules=[], planned_triangles=dict(Near=12,Lite=12,Far=12))
 
@@ -93,3 +93,25 @@ def test_group_not_partially_allocated():
         corners=[[1,1],[2,1],[2,2],[1,2]],z=3.6,Z=4.2,tris=12) for i in range(59)]
     p["planned_triangles"]=dict(Near=720,Lite=720,Far=12)
     assert prepare(p)[0]==p
+
+@pytest.mark.parametrize("kind,floors", [("office_glass_pavilion",1),("glass_grid",4),("modern_ribbon",4)])
+def test_actual_stage35_adapter_plan(kind,floors):
+    from stage35.archetype_lanes.offices.prepare import compile_plan
+    spec=dict(building_id="synthetic:p20:"+kind, seed=71, archetype=kind, use="office",
+              footprint=dict(exterior=[(0,0),(24,0),(24,16),(0,16)],holes=[]),
+              floors=floors,eave_m=floors*3.6,top_m=floors*3.6,roof="flat",
+              observed_roof=True,observed_height=True,party_edges=[(0,1)],obstacles=[],
+              geo=dict(construction_year=2005))
+    p=compile_plan(spec)
+    old=deepcopy(p)
+    assert all("Z" not in f for f in p["facades"])
+    q,r=prepare(p)
+    assert p==old and r["decision"]=="candidate" and r["added"]
+    assert prepare(p)==(q,r)
+    for k in old.keys()-{"modules","lite_modules","planned_triangles"}:
+        assert q[k]==old[k]
+    assert all(m["facade"]!=spec["building_id"]+":facade:0:1" for m in r["added"])
+    for k in ("modules","lite_modules"):
+        assert q[k][:len(p[k])]==p[k]
+        assert q[k][len(p[k]):]==r["added"]
+    assert q["planned_triangles"]["Far"]==p["planned_triangles"]["Far"]

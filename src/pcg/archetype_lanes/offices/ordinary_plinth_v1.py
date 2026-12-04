@@ -74,6 +74,9 @@ def prepare(plan):
     fs = plan["facades"]
     if fs != plan["lite_facades"] or fs != plan["far_facades"]:
         raise ValueError("aperture tier drift")
+    levels = plan["floor_levels"]
+    if len(levels) < 2 or not all(isfinite(x) for x in levels) or levels[0] != 0 or any(b <= a for a,b in zip(levels, levels[1:])):
+        raise ValueError("invalid floor levels")
     byid = {f["id"]: f for f in fs}
     if len(byid) != len(fs):
         raise ValueError("duplicate facade")
@@ -102,7 +105,7 @@ def prepare(plan):
         if not windows:
             continue
         z = .025
-        Z = min(.34, min(o["z"] for o in windows)-CLEARANCE, f["Z"]-.04)
+        Z = min(.34, min(o["z"] for o in windows)-CLEARANCE, levels[1]-.04)
         if Z-z < .08:
             continue
         depth = .16 if plan["archetype"]=="modern_ribbon" else .13
