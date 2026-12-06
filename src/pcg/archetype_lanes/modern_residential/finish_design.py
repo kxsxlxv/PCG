@@ -56,12 +56,15 @@ def _style(family, hexrgb, condition, reference):
                 metallic=0.,condition=condition,
                 provenance=dict(kind="reference_prior",reference=reference))
 
-def author(layout, archetype_id, seed, construction_year=None, reference_year=2026):
+def author(layout, archetype_id, seed, construction_year=None, reference_year=2026, *,
+           palette_index=None, macro_phase=None):
     """Return canonical bounded intent + stable identity, independent of LOD.
 
     Construction year conditions an inferred prior, not measured degradation.
     Zone boundaries are snapped to floor levels and actual bay midpoints.
     No window optics or glazing material is authored.
+    Explicit palette_index and macro_phase are Showcase-only finish choices;
+    they leave the input layout, seed and all existing default calls unchanged.
     """
     s=PROFILES[archetype_id]
     if construction_year is not None and not 1990<=int(construction_year)<=reference_year:
@@ -69,7 +72,11 @@ def author(layout, archetype_id, seed, construction_year=None, reference_year=20
     age=reference_year-int(construction_year) if construction_year is not None else 12
     condition=min(.34,.045+age*.007)
     palettes=PALETTES[archetype_id]
-    palette=palettes[stable(layout.building_id,seed,"a01-opaque-palette")%len(palettes)]
+    if palette_index is None:
+        palette_index=stable(layout.building_id,seed,"a01-opaque-palette")%len(palettes)
+    if type(palette_index) is not int or not 0<=palette_index<len(palettes):
+        raise ValueError("A01 incompatible palette index")
+    palette=palettes[palette_index]
     ref="A01 modern residential photo reference prior: "+archetype_id
     styles={key:_style(family,color,condition,ref)
             for key,(family,color) in zip(("body","accent","base","crown"),palette)}
@@ -92,7 +99,11 @@ def author(layout, archetype_id, seed, construction_year=None, reference_year=20
         axis=(-axis[0],-axis[1])
     def projection(p):return p[0]*axis[0]+p[1]*axis[1]
     lo,hi=min(map(projection,points)),max(map(projection,points))
-    block_phase=stable(layout.building_id,seed,"a01-macro-field")%2
+    if macro_phase is None:
+        macro_phase=stable(layout.building_id,seed,"a01-macro-field")%2
+    if type(macro_phase) is not int or macro_phase not in (0,1):
+        raise ValueError("A01 incompatible macro phase")
+    block_phase=macro_phase
     low,high=(.14,.42) if block_phase==0 else (.58,.86)
     rows={}
     for f in layout.facades:
