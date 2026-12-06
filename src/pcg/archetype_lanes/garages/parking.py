@@ -207,8 +207,13 @@ def structure(footprint, levels, party=(), *, envelope, tier="Near", roof="cover
     occupied=spans if roof=="covered" else spans[:-1]
     if any(b-a<2.4 for a,b in occupied):
         raise ValueError("insufficient parking storey height")
-    if roof=="open_top" and not .8<=levels[-1]-levels[-2]<=1.5:
-        raise ValueError("open top requires explicit barrier height of .8–1.5 m")
+    if roof=="open_top":
+        barrier=levels[-1]-levels[-2]
+        # Allow only arithmetic roundoff at the stated design limits.
+        # e.g. 2*2.65 + .8 subtracts to .7999999999999998.
+        if not ((barrier>=.8 or math.isclose(barrier,.8,rel_tol=0.,abs_tol=1e-12)) and
+                (barrier<=1.5 or math.isclose(barrier,1.5,rel_tol=0.,abs_tol=1e-12))):
+            raise ValueError("open top requires explicit barrier height of .8–1.5 m")
     p=footprint.polygon(); top=levels[-1]
     rings=(footprint.exterior,*footprint.holes)
     keys={(r,i) for r,ring in enumerate(rings) for i in range(len(ring))}

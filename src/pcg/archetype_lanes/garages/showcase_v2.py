@@ -114,7 +114,8 @@ def parking_cases():
                          ("observed_closed","covered",2)):
         for name,w,d,pitch,barrier in (("low",14.4,14.4,2.65,.8),("typical",21.6,14.4,3.2,1.05),("high",28.8,21.6,3.8,1.5)):
             vid=f"parking-{form}-{roof}-v{fv}-{name}"
-            fp=rect("showcase:A05:"+vid,w,d)
+            # Stable physical identity independent of requested Far algorithm.
+            fp=rect(f"showcase:A05:parking-{form}-{roof}-{name}",w,d)
             levels=(0.,pitch,2*pitch,3*pitch) if roof=="covered" else (0.,pitch,2*pitch,2*pitch+barrier)
             yield vid,fp,levels,form,roof,fv
 

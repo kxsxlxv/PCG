@@ -22,8 +22,17 @@ class ShowcaseTests(unittest.TestCase):
             r=s.export(root)
             self.assertEqual(len(r["parking"]),15)
             ready=[x for x in r["parking"] if x["status"]=="research"]
-            self.assertTrue(ready)
+            self.assertEqual(len(ready),15)
             self.assertEqual({(x["envelope"],x["roof"]) for x in ready},{("open","covered"),("open","open_top"),("closed","covered")})
+            by_id={x["variant_id"]:x for x in ready}
+            for size in ("low","typical","high"):
+                a=by_id[f"parking-observed_open-open_top-v1-{size}"]
+                b=by_id[f"parking-observed_open-open_top-v2-{size}"]
+                self.assertEqual(a["actual_far"],1)
+                self.assertEqual(b["actual_far"],1)
+                for tier in s.TIERS:
+                    for k in ("mesh","semantic"):
+                        self.assertEqual(a["tiers"][tier][k]["sha256"],b["tiers"][tier][k]["sha256"])
             for x in ready:
                 self.assertEqual(set(x["tiers"]),set(s.TIERS))
                 for t in s.TIERS:
@@ -35,3 +44,12 @@ class ShowcaseTests(unittest.TestCase):
                         self.assertEqual(len(raw),q[k]["bytes"])
             self.assertEqual(len(json.loads((root/"report.json").read_text())["parking"]),15)
             with self.assertRaises(FileExistsError):s.export(root)
+
+    def test_barrier_roundoff_not_relaxed_range(self):
+        from pcg.archetype_lanes.garages.parking import structure
+        fp=s.rect("showcase:barrier-boundary",14.4,14.4)
+        for h in (.8,1.5):
+            self.assertTrue(structure(fp,(0.,2.65,5.3,5.3+h),envelope="open",roof="open_top",tier="Lite",access=True))
+        for h in (.8-1e-6,1.5+1e-6):
+            with self.assertRaisesRegex(ValueError,"barrier height"):
+                structure(fp,(0.,2.65,5.3,5.3+h),envelope="open",roof="open_top",tier="Lite",access=True)
