@@ -1,0 +1,4284 @@
+[
+  {
+    "id": "osm:way:1264980566",
+    "footprint_digest": "365bc81a6082c149f01b3e5b74f2609b81896d246d08a0b4ebd1451b7f9f3ecb",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980566:facade:0:1",
+      "u": 0.3563951051679255,
+      "U": 3.2063951051679256,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "blue_grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 0.3563951051679255,
+        "U": 3.2063951051679256,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 0.2813951051679255,
+        "U": 0.3563951051679255,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 3.2063951051679256,
+        "U": 3.2813951051679258,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 1.7693951051679255,
+        "U": 1.7933951051679256,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 1.6063951051679255,
+        "U": 1.6963951051679254,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 1.8663951051679257,
+        "U": 1.9563951051679256,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 0.3963951051679255,
+        "U": 0.4463951051679255,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 0.3963951051679255,
+        "U": 0.4463951051679255,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 3.1163951051679257,
+        "U": 3.1663951051679255,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 3.1163951051679257,
+        "U": 3.1663951051679255,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 0.32139510516792547,
+        "U": 3.2413951051679257,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980566:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980566:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "metal"
+  },
+  {
+    "id": "osm:way:1264980564",
+    "footprint_digest": "89da6bc5d23f807ffab15b564ac5de8b4c1a5368d12c00de575c971995f42a44",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980564:facade:0:1",
+      "u": 0.33999999999999986,
+      "U": 3.0586012448023245,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "blue_grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 0.33999999999999986,
+        "U": 3.0586012448023245,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 0.26499999999999985,
+        "U": 0.33999999999999986,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 3.0586012448023245,
+        "U": 3.1336012448023247,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 1.6873006224011622,
+        "U": 1.7113006224011622,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 1.5243006224011624,
+        "U": 1.6143006224011622,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 1.7843006224011622,
+        "U": 1.874300622401162,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 0.37999999999999984,
+        "U": 0.4299999999999999,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 0.37999999999999984,
+        "U": 0.4299999999999999,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 2.9686012448023247,
+        "U": 3.0186012448023245,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 2.9686012448023247,
+        "U": 3.0186012448023245,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 0.3049999999999998,
+        "U": 3.0936012448023247,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980564:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980564:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "concrete"
+  },
+  {
+    "id": "osm:way:1264980560",
+    "footprint_digest": "6f891a2a0f1ed5b70912eab5cd8e47081cc5bec71ff3d876dfbd337ededccdb5",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980560:facade:0:1",
+      "u": 0.39326755277210523,
+      "U": 3.2432675527721053,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "blue_grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 0.39326755277210523,
+        "U": 3.2432675527721053,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 0.3182675527721052,
+        "U": 0.39326755277210523,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 3.2432675527721053,
+        "U": 3.3182675527721055,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 1.8062675527721053,
+        "U": 1.8302675527721053,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 1.6432675527721052,
+        "U": 1.733267552772105,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 1.9032675527721055,
+        "U": 1.9932675527721053,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 0.4332675527721052,
+        "U": 0.48326755277210526,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 0.4332675527721052,
+        "U": 0.48326755277210526,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 3.1532675527721055,
+        "U": 3.2032675527721053,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 3.1532675527721055,
+        "U": 3.2032675527721053,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 0.3582675527721052,
+        "U": 3.2782675527721055,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980560:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980560:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980561",
+    "footprint_digest": "4d4148888940ae7c1e4734920ccfd2f9c6ce61717789117a031d83b083c3e014",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980561:facade:0:1",
+      "u": 0.436856844015161,
+      "U": 3.286856844015161,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "sage",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 0.436856844015161,
+        "U": 3.286856844015161,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 0.361856844015161,
+        "U": 0.436856844015161,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 3.286856844015161,
+        "U": 3.3618568440151613,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 1.849856844015161,
+        "U": 1.873856844015161,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 1.686856844015161,
+        "U": 1.7768568440151609,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 1.9468568440151612,
+        "U": 2.036856844015161,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 0.47685684401516093,
+        "U": 0.526856844015161,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 0.47685684401516093,
+        "U": 0.526856844015161,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 3.1968568440151612,
+        "U": 3.246856844015161,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 3.1968568440151612,
+        "U": 3.246856844015161,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 0.401856844015161,
+        "U": 3.3218568440151612,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980561:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980561:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980557",
+    "footprint_digest": "80eef6323145c0775e446c83ea6f3410c8e77816aa3ad1fd43c978fe67c33642",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980557:facade:0:1",
+      "u": 0.3565555181115636,
+      "U": 3.2065555181115637,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "beige",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 0.3565555181115636,
+        "U": 3.2065555181115637,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 0.2815555181115636,
+        "U": 0.3565555181115636,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 3.2065555181115637,
+        "U": 3.281555518111564,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 1.7695555181115636,
+        "U": 1.7935555181115637,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 1.6065555181115636,
+        "U": 1.6965555181115635,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 1.8665555181115638,
+        "U": 1.9565555181115637,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 0.3965555181115636,
+        "U": 0.44655551811156363,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 0.3965555181115636,
+        "U": 0.44655551811156363,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 3.116555518111564,
+        "U": 3.1665555181115637,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 3.116555518111564,
+        "U": 3.1665555181115637,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 0.3215555181115636,
+        "U": 3.241555518111564,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980557:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980557:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "metal"
+  },
+  {
+    "id": "osm:way:1264980556",
+    "footprint_digest": "7a927cb004d7e8b0f1451192f4fb397f10676365cbeae85b5a0d107374e53bed",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980556:facade:0:1",
+      "u": 0.372887416465965,
+      "U": 3.222887416465965,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 0.372887416465965,
+        "U": 3.222887416465965,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 0.297887416465965,
+        "U": 0.372887416465965,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 3.222887416465965,
+        "U": 3.297887416465965,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 1.785887416465965,
+        "U": 1.809887416465965,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 1.6228874164659652,
+        "U": 1.712887416465965,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 1.882887416465965,
+        "U": 1.9728874164659649,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 0.412887416465965,
+        "U": 0.46288741646596504,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 0.412887416465965,
+        "U": 0.46288741646596504,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 3.132887416465965,
+        "U": 3.182887416465965,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 3.132887416465965,
+        "U": 3.182887416465965,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 0.337887416465965,
+        "U": 3.257887416465965,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980556:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980556:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980552",
+    "footprint_digest": "e510b9831abfa228b45633899da59c41a77b2fdd85756671c9e59ae42b386491",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980552:facade:0:1",
+      "u": 0.3501686833292088,
+      "U": 3.200168683329209,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 0.3501686833292088,
+        "U": 3.200168683329209,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 0.2751686833292088,
+        "U": 0.3501686833292088,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 3.200168683329209,
+        "U": 3.275168683329209,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 1.7631686833292088,
+        "U": 1.7871686833292089,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 1.6001686833292088,
+        "U": 1.6901686833292087,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 1.860168683329209,
+        "U": 1.950168683329209,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 0.3901686833292088,
+        "U": 0.44016868332920883,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 0.3901686833292088,
+        "U": 0.44016868332920883,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 3.110168683329209,
+        "U": 3.160168683329209,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 3.110168683329209,
+        "U": 3.160168683329209,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 0.3151686833292088,
+        "U": 3.235168683329209,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980552:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980552:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "metal"
+  },
+  {
+    "id": "osm:way:1264980554",
+    "footprint_digest": "91fd6de047932a7abfc0c0b318436142e12c3a18e148b65a324f3af5b58338d2",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980554:facade:0:1",
+      "u": 0.3928586261090443,
+      "U": 3.2428586261090446,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 0.3928586261090443,
+        "U": 3.2428586261090446,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 0.3178586261090443,
+        "U": 0.3928586261090443,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 3.2428586261090446,
+        "U": 3.317858626109045,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 1.8058586261090444,
+        "U": 1.8298586261090444,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 1.6428586261090445,
+        "U": 1.7328586261090444,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 1.9028586261090443,
+        "U": 1.9928586261090442,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 0.4328586261090443,
+        "U": 0.48285862610904434,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 0.4328586261090443,
+        "U": 0.48285862610904434,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 3.1528586261090448,
+        "U": 3.2028586261090446,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 3.1528586261090448,
+        "U": 3.2028586261090446,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 0.3578586261090443,
+        "U": 3.2778586261090448,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980554:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980554:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980550",
+    "footprint_digest": "f2fcadbf31442240e6f08f23280f6c207793160b8b15e763d3fdf7e0e3ee52e4",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980550:facade:0:1",
+      "u": 0.35873116680240513,
+      "U": 3.208731166802405,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "brown",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 0.35873116680240513,
+        "U": 3.208731166802405,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 0.2837311668024051,
+        "U": 0.35873116680240513,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 3.208731166802405,
+        "U": 3.283731166802405,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 1.7717311668024052,
+        "U": 1.7957311668024052,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 1.6087311668024054,
+        "U": 1.6987311668024052,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 1.8687311668024051,
+        "U": 1.958731166802405,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 0.3987311668024051,
+        "U": 0.44873116680240516,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 0.3987311668024051,
+        "U": 0.44873116680240516,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 3.118731166802405,
+        "U": 3.168731166802405,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 3.118731166802405,
+        "U": 3.168731166802405,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 0.3237311668024051,
+        "U": 3.243731166802405,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980550:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980550:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "metal"
+  },
+  {
+    "id": "osm:way:1264980548",
+    "footprint_digest": "bf4e627f4830da9417be69191844163952a05ff498d35968110ff4b451097dad",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980548:facade:0:1",
+      "u": 0.3426519165212123,
+      "U": 3.1926519165212124,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "dark_green",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 0.3426519165212123,
+        "U": 3.1926519165212124,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 0.2676519165212123,
+        "U": 0.3426519165212123,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 3.1926519165212124,
+        "U": 3.2676519165212126,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 1.7556519165212123,
+        "U": 1.7796519165212124,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 1.5926519165212123,
+        "U": 1.6826519165212122,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 1.8526519165212125,
+        "U": 1.9426519165212124,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 0.3826519165212123,
+        "U": 0.4326519165212123,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 0.3826519165212123,
+        "U": 0.4326519165212123,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 3.1026519165212125,
+        "U": 3.1526519165212123,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 3.1026519165212125,
+        "U": 3.1526519165212123,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 0.30765191652121227,
+        "U": 3.2276519165212125,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980548:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980548:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980545",
+    "footprint_digest": "54bfb22af45ab136f25aeb9e570f525cd0526bda6836876f699441a35f34e697",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980545:facade:0:1",
+      "u": 0.33999999999999986,
+      "U": 3.176899840369238,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 0.33999999999999986,
+        "U": 3.176899840369238,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 0.26499999999999985,
+        "U": 0.33999999999999986,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 3.176899840369238,
+        "U": 3.251899840369238,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 1.7464499201846189,
+        "U": 1.7704499201846189,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 1.583449920184619,
+        "U": 1.673449920184619,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 1.8434499201846188,
+        "U": 1.9334499201846187,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 0.37999999999999984,
+        "U": 0.4299999999999999,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 0.37999999999999984,
+        "U": 0.4299999999999999,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 3.086899840369238,
+        "U": 3.136899840369238,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 3.086899840369238,
+        "U": 3.136899840369238,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 0.3049999999999998,
+        "U": 3.211899840369238,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980545:facade:0:1:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980545:facade:0:1",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980565",
+    "footprint_digest": "6c982449d1f8f6e4325450ba2671bb5cc3479e9b76c65de6bf7e415fb9cbe96f",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980565:facade:0:3",
+      "u": 0.3400000000000001,
+      "U": 3.1410879722850975,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "blue_grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 0.3400000000000001,
+        "U": 3.1410879722850975,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 0.26500000000000007,
+        "U": 0.3400000000000001,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 3.1410879722850975,
+        "U": 3.2160879722850977,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 1.7285439861425487,
+        "U": 1.7525439861425487,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 1.5655439861425489,
+        "U": 1.6555439861425487,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 1.8255439861425486,
+        "U": 1.9155439861425485,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 0.38000000000000006,
+        "U": 0.4300000000000001,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 0.38000000000000006,
+        "U": 0.4300000000000001,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 3.0510879722850976,
+        "U": 3.1010879722850975,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 3.0510879722850976,
+        "U": 3.1010879722850975,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 0.30500000000000005,
+        "U": 3.1760879722850976,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980565:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980565:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "concrete"
+  },
+  {
+    "id": "osm:way:1264980563",
+    "footprint_digest": "bdfb1b32b92a428064f3d9d295af6ddcd472d31802752c206449fa017e27a140",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980563:facade:0:3",
+      "u": 0.4313067854482864,
+      "U": 3.2813067854482867,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 0.4313067854482864,
+        "U": 3.2813067854482867,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 0.35630678544828637,
+        "U": 0.4313067854482864,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 3.2813067854482867,
+        "U": 3.356306785448287,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 1.8443067854482864,
+        "U": 1.8683067854482864,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 1.6813067854482866,
+        "U": 1.7713067854482865,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 1.9413067854482864,
+        "U": 2.0313067854482862,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 0.47130678544828636,
+        "U": 0.5213067854482863,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 0.47130678544828636,
+        "U": 0.5213067854482863,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 3.191306785448287,
+        "U": 3.2413067854482867,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 3.191306785448287,
+        "U": 3.2413067854482867,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 0.39630678544828635,
+        "U": 3.316306785448287,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980563:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980563:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980562",
+    "footprint_digest": "4fe08718cc06c736df24bff70004892cb7966f2d8a4c77e45971a56d9d4ce4da",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980562:facade:0:3",
+      "u": 0.39452175497930875,
+      "U": 3.244521754979309,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "sage",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 0.39452175497930875,
+        "U": 3.244521754979309,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 0.31952175497930874,
+        "U": 0.39452175497930875,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 3.244521754979309,
+        "U": 3.3195217549793092,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 1.8075217549793088,
+        "U": 1.8315217549793088,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 1.644521754979309,
+        "U": 1.7345217549793088,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 1.9045217549793088,
+        "U": 1.9945217549793086,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 0.4345217549793087,
+        "U": 0.48452175497930877,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 0.4345217549793087,
+        "U": 0.48452175497930877,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 3.154521754979309,
+        "U": 3.204521754979309,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 3.154521754979309,
+        "U": 3.204521754979309,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 0.3595217549793087,
+        "U": 3.279521754979309,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980562:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980562:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980559",
+    "footprint_digest": "9c815b471c9e2839699d1d2c90c48786259162fdaf68dc2b406b54bf5c90458d",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980559:facade:0:3",
+      "u": 0.33999999999999986,
+      "U": 3.092928083971753,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 0.33999999999999986,
+        "U": 3.092928083971753,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 0.26499999999999985,
+        "U": 0.33999999999999986,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 3.092928083971753,
+        "U": 3.167928083971753,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 1.7044640419858763,
+        "U": 1.7284640419858763,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 1.5414640419858765,
+        "U": 1.6314640419858764,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 1.8014640419858763,
+        "U": 1.8914640419858761,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 0.37999999999999984,
+        "U": 0.4299999999999999,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 0.37999999999999984,
+        "U": 0.4299999999999999,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 3.002928083971753,
+        "U": 3.0529280839717527,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 3.002928083971753,
+        "U": 3.0529280839717527,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 0.3049999999999998,
+        "U": 3.127928083971753,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980559:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980559:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980558",
+    "footprint_digest": "d07f9b747a801421d445a58e1b445d43b15a00ece566bfc9a63f0f51b0a96b72",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980558:facade:0:3",
+      "u": 0.3585344056023667,
+      "U": 3.208534405602367,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 0.3585344056023667,
+        "U": 3.208534405602367,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 0.2835344056023667,
+        "U": 0.3585344056023667,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 3.208534405602367,
+        "U": 3.283534405602367,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 1.7715344056023667,
+        "U": 1.7955344056023668,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 1.608534405602367,
+        "U": 1.6985344056023668,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 1.8685344056023667,
+        "U": 1.9585344056023666,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 0.3985344056023667,
+        "U": 0.44853440560236674,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 0.3985344056023667,
+        "U": 0.44853440560236674,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 3.118534405602367,
+        "U": 3.168534405602367,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 3.118534405602367,
+        "U": 3.168534405602367,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 0.3235344056023667,
+        "U": 3.243534405602367,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980558:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980558:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980555",
+    "footprint_digest": "6586c8f9bfb5ef8b06ac034cdbc756e62bc1117c69bd5eac2edc172317cc3e8c",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980555:facade:0:3",
+      "u": 0.36542029243675356,
+      "U": 3.215420292436754,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "repainted"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 0.36542029243675356,
+        "U": 3.215420292436754,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 0.29042029243675355,
+        "U": 0.36542029243675356,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 3.215420292436754,
+        "U": 3.290420292436754,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 1.7784202924367536,
+        "U": 1.8024202924367536,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 1.6154202924367538,
+        "U": 1.7054202924367536,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 1.8754202924367536,
+        "U": 1.9654202924367534,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 0.40542029243675354,
+        "U": 0.4554202924367536,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 0.40542029243675354,
+        "U": 0.4554202924367536,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 3.125420292436754,
+        "U": 3.175420292436754,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 3.125420292436754,
+        "U": 3.175420292436754,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 0.3304202924367535,
+        "U": 3.250420292436754,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980555:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980555:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980553",
+    "footprint_digest": "01c896101081b29e866e504a229525e42550caa33768b4d4f50d96948bc8555c",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980553:facade:0:3",
+      "u": 0.36112020916832654,
+      "U": 3.2111202091683264,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "sage",
+      "condition": "repainted"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 0.36112020916832654,
+        "U": 3.2111202091683264,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 0.28612020916832653,
+        "U": 0.36112020916832654,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 3.2111202091683264,
+        "U": 3.2861202091683266,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 1.7741202091683266,
+        "U": 1.7981202091683266,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 1.6111202091683268,
+        "U": 1.7011202091683266,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 1.8711202091683266,
+        "U": 1.9611202091683264,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 0.4011202091683265,
+        "U": 0.45112020916832657,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 0.4011202091683265,
+        "U": 0.45112020916832657,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 3.1211202091683266,
+        "U": 3.1711202091683264,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 3.1211202091683266,
+        "U": 3.1711202091683264,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 0.3261202091683265,
+        "U": 3.2461202091683266,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980553:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980553:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "metal"
+  },
+  {
+    "id": "osm:way:1264980551",
+    "footprint_digest": "1a7537ef7bb9ba303c4f1563d85c8927f88bd31cc33c8f43ec5742b5a8bb0a6d",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980551:facade:0:3",
+      "u": 0.3814116317262928,
+      "U": 3.231411631726293,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "brown",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 0.3814116317262928,
+        "U": 3.231411631726293,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 0.30641163172629277,
+        "U": 0.3814116317262928,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 3.231411631726293,
+        "U": 3.3064116317262933,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 1.7944116317262928,
+        "U": 1.8184116317262928,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 1.631411631726293,
+        "U": 1.7214116317262929,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 1.8914116317262928,
+        "U": 1.9814116317262926,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 0.42141163172629276,
+        "U": 0.4714116317262928,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 0.42141163172629276,
+        "U": 0.4714116317262928,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 3.1414116317262932,
+        "U": 3.191411631726293,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 3.1414116317262932,
+        "U": 3.191411631726293,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 0.34641163172629275,
+        "U": 3.2664116317262932,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980551:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980551:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "concrete"
+  },
+  {
+    "id": "osm:way:1264980549",
+    "footprint_digest": "cc428a42bc6c3b0829830400f0707e174552902a274c3ac03564a4e1ae106b2e",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980549:facade:0:3",
+      "u": 0.351664167044085,
+      "U": 3.2016641670440853,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "sage",
+      "condition": "repainted"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 0.351664167044085,
+        "U": 3.2016641670440853,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 0.276664167044085,
+        "U": 0.351664167044085,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 3.2016641670440853,
+        "U": 3.2766641670440855,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 1.764664167044085,
+        "U": 1.788664167044085,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 1.6016641670440852,
+        "U": 1.691664167044085,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 1.861664167044085,
+        "U": 1.9516641670440849,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 0.39166416704408497,
+        "U": 0.441664167044085,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 0.39166416704408497,
+        "U": 0.441664167044085,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 3.1116641670440854,
+        "U": 3.1616641670440853,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 3.1116641670440854,
+        "U": 3.1616641670440853,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 0.31666416704408495,
+        "U": 3.2366641670440854,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980549:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980549:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  },
+  {
+    "id": "osm:way:1264980547",
+    "footprint_digest": "39fa8b5872f6e2dea8fc83982ada4eb260362ddcb320d836477e65585119993a",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980547:facade:0:3",
+      "u": 0.3585157373719756,
+      "U": 3.2085157373719757,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "weathered"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 0.3585157373719756,
+        "U": 3.2085157373719757,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 0.2835157373719756,
+        "U": 0.3585157373719756,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 3.2085157373719757,
+        "U": 3.283515737371976,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 1.7715157373719757,
+        "U": 1.7955157373719757,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 1.6085157373719756,
+        "U": 1.6985157373719755,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 1.8685157373719758,
+        "U": 1.9585157373719757,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 0.3985157373719756,
+        "U": 0.44851573737197564,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 0.3985157373719756,
+        "U": 0.44851573737197564,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 3.118515737371976,
+        "U": 3.1685157373719757,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 3.118515737371976,
+        "U": 3.1685157373719757,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 0.3235157373719756,
+        "U": 3.243515737371976,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980547:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980547:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "metal"
+  },
+  {
+    "id": "osm:way:1264980546",
+    "footprint_digest": "ca7e7d0c6c734b3e5f8f0f35aea15b3caffccefcdafe714c48e4bbb95f1eb0cf",
+    "party_edges": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "source_tags": {
+      "building": "garages",
+      "building:levels": "1"
+    },
+    "eave": 2.7,
+    "top": 2.7,
+    "roof": "flat",
+    "floors": 1,
+    "gate": {
+      "facade": "osm:way:1264980546:facade:0:3",
+      "u": 0.3400000000000001,
+      "U": 3.144635019399943,
+      "z": 0.055,
+      "Z": 2.45,
+      "finish": "steel_swing",
+      "color": "grey",
+      "condition": "repainted"
+    },
+    "modules": [
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:garage_row:0",
+        "kind": "garage_row",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 0.3400000000000001,
+        "U": 3.144635019399943,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": false
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_jamb:1",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 0.26500000000000007,
+        "U": 0.3400000000000001,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_jamb:2",
+        "kind": "gate_jamb",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 3.144635019399943,
+        "U": 3.2196350193999432,
+        "z": 0.055,
+        "Z": 2.45,
+        "d0": 0,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_seam:3",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 1.7303175096999714,
+        "U": 1.7543175096999715,
+        "z": 0.08,
+        "Z": 2.4250000000000003,
+        "d0": 0.065,
+        "d1": 0.08,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_seam:4",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 1.5673175096999716,
+        "U": 1.6573175096999715,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_seam:5",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 1.8273175096999714,
+        "U": 1.9173175096999713,
+        "z": 1.0150000000000001,
+        "Z": 1.085,
+        "d0": 0.065,
+        "d1": 0.115,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_seam:6",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 0.38000000000000006,
+        "U": 0.4300000000000001,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_seam:7",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 0.38000000000000006,
+        "U": 0.4300000000000001,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_seam:8",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 3.054635019399943,
+        "U": 3.104635019399943,
+        "z": 0.31,
+        "Z": 0.44,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_seam:9",
+        "kind": "gate_seam",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 3.054635019399943,
+        "U": 3.104635019399943,
+        "z": 2.0650000000000004,
+        "Z": 2.1950000000000003,
+        "d0": 0.065,
+        "d1": 0.095,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:gate_lintel:10",
+        "kind": "gate_lintel",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 0.30500000000000005,
+        "U": 3.179635019399943,
+        "z": 2.45,
+        "Z": 2.5250000000000004,
+        "d0": 0,
+        "d1": 0.065,
+        "material": "concrete",
+        "secondary": true
+      },
+      {
+        "id": "osm:way:1264980546:facade:0:3:a05:downpipe:11",
+        "kind": "downpipe",
+        "facade": "osm:way:1264980546:facade:0:3",
+        "u": 0.07,
+        "U": 0.145,
+        "z": 0.12,
+        "Z": 2.54,
+        "d0": 0,
+        "d1": 0.11,
+        "material": "concrete",
+        "secondary": true
+      }
+    ],
+    "shell": "brick"
+  }
+]
